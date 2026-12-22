@@ -244,6 +244,13 @@ describe('analyzeVisit cat', () => {
     assert.equal(visit.analysis.pet, null);
   });
 
+  it('judges by the chosen cat when the weight matched none', () => {
+    const visit = judge(heavyPee, { cats: [LIGHT_CAT], judgeAsPetId: 1 });
+    assert.equal(visit.petId, null);
+    assert.equal(visit.judgedAsPetId, 1);
+    assert.deepEqual(visit.analysis.pet, DURATION_CAT_RULES);
+  });
+
   it('gives a visit to the lowest pet id when two cats weigh the same', () => {
     const twin = { ...HEAVY_CAT, petId: 5 };
     assert.equal(judge(heavyPee, { cats: [twin, HEAVY_CAT] }).petId, 2);
@@ -323,16 +330,16 @@ describe('analyzeVisit weight', () => {
 });
 
 describe('averageCatWeight', () => {
-  const average = (weightsG: number[], preEntryG = 0) =>
+  const average = (weightsG: number[], preEntryG = 0, hz = HZ) =>
     averageCatWeight({
       weightsG,
-      hz: HZ,
+      hz,
       periods: [{ state: 'occupied', start: 0, end: weightsG.length }],
       preEntryG,
       wasteG: 0,
     });
-  const held = (seconds: number, grams: number) =>
-    Array.from({ length: seconds * HZ }, () => grams);
+  const held = (seconds: number, grams: number, hz = HZ) =>
+    Array.from({ length: seconds * hz }, () => grams);
 
   it('weighs the cat from what was on the box first', () => {
     assert.deepEqual(average(held(50, 5990), 490), {
@@ -351,5 +358,12 @@ describe('averageCatWeight', () => {
   it('needs 40 s on the box', () => {
     assert.equal(average(held(40, 5500)).method, 'average');
     assert.equal(average(held(39, 5500)).method, 'too_short');
+  });
+
+  it('needs 40 s on the box at 7 Hz too', () => {
+    const at7Hz = (seconds: number) =>
+      average(held(seconds, 5500, 7), 0, 7).method;
+    assert.equal(at7Hz(40), 'average');
+    assert.equal(at7Hz(39), 'too_short');
   });
 });

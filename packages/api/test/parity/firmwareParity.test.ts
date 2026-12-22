@@ -77,10 +77,11 @@ function differences(
   if ((got.petId ?? -1) !== want.cat) {
     found.push(`cat ${got.petId ?? -1}, want ${want.cat}`);
   }
-  if (Math.abs((got.wasteG ?? 0) - want.waste) > 1) {
+  // Negated `<=`, so that a NaN fails.
+  if (!(Math.abs((got.wasteG ?? 0) - want.waste) <= 1)) {
     found.push(`waste ${got.wasteG}, want ${want.waste}`);
   }
-  if (want.cat >= 0 && Math.abs((got.catWeightG ?? 0) - want.cat_avg) > 5) {
+  if (want.cat >= 0 && !(Math.abs((got.catWeightG ?? 0) - want.cat_avg) <= 5)) {
     found.push(`cat weight ${got.catWeightG}, want ${want.cat_avg}`);
   }
   const samePeriods =
