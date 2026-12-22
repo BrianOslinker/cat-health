@@ -84,6 +84,8 @@ let device: Record<string, unknown> = SLEEPING;
 let refusal: string | null = null;
 /** While set, answers to such changes wait for it. */
 let held: Promise<void> | null = null;
+/** While set, a change is made but its answer never arrives. */
+let lost = false;
 const requests: string[] = [];
 const queryClients: QueryClient[] = [];
 
@@ -127,6 +129,9 @@ apiClient.defaults.adapter = async (config) => {
   if (method === 'DELETE') {
     firmware = page([sent({ state: 'cancelled' })]);
   }
+  if (method !== 'GET' && lost) {
+    throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+  }
   return respond(firmware);
 };
 
@@ -140,6 +145,7 @@ afterEach(() => {
   device = SLEEPING;
   refusal = null;
   held = null;
+  lost = false;
   requests.splice(0);
 });
 
@@ -238,6 +244,21 @@ describe('the firmware card', () => {
     await latest().findByText('Build 7be20312: Waiting for the box');
     latest().getByText(/around .*19:30/);
     assert.ok(requests.includes('POST /devices/5/firmware/2/send'));
+  });
+
+  it('reads the page again when the answer to a send is lost', async () => {
+    const user = userEvent.setup();
+    await renderCard();
+    lost = true;
+
+    await user.click(button('Send build 7be20312 to the box'));
+    await user.click(button('Send to box'));
+
+    await latest().findByText('Build 7be20312: Waiting for the box');
+    assert.match(
+      screen.getByRole('alert').textContent ?? '',
+      /The update could not be sent/,
+    );
   });
 
   it('says an awake box will collect it shortly', async () => {

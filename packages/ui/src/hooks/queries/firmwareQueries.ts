@@ -39,6 +39,8 @@ function useFirmwareChange<TInput>(
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueryData(queryKey, firmware);
     },
+    // A refusal or a lost answer can leave the card behind what the server has.
+    onError: () => queryClient.invalidateQueries({ queryKey }),
   });
 }
 
