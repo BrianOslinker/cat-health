@@ -25,6 +25,8 @@ export interface HeardBox {
   isLitterbox?: boolean;
   /** From its status topic, whose will says `offline` for a dropped box. */
   awake?: boolean;
+  /** It said `asleep`, and has sent no live check-in since. */
+  asleep?: boolean;
 }
 
 /** The check-in in a message, or undefined when it does not hold one. */
@@ -60,6 +62,11 @@ export function readAwake(payload: Buffer): boolean {
   return payload.toString() === 'online';
 }
 
+/** A box's own word at the end of a connection, which a dropped one lacks. */
+export function readAsleep(payload: Buffer): boolean {
+  return payload.toString() === 'asleep';
+}
+
 /**
  * What every node under an account's prefix last said. The broker replays its
  * retained messages once per connection, so this is where discovery looks, and
@@ -82,7 +89,11 @@ export class HeardBoxes {
 
     const box = this.boxes.get(node);
     if (topic === STATUS_TOPIC) {
-      this.boxes.set(node, { ...box, awake: readAwake(event.payload) });
+      this.boxes.set(node, {
+        ...box,
+        awake: readAwake(event.payload),
+        asleep: readAsleep(event.payload),
+      });
       return;
     }
     if (topic !== CHECK_IN_TOPIC) return;
@@ -95,6 +106,7 @@ export class HeardBoxes {
       ...box,
       isLitterbox: checkIn !== undefined,
       ...(checkIn && supersedes(checkIn, box?.checkIn) ? { checkIn } : {}),
+      ...(checkIn && !checkIn.replayed ? { asleep: false } : {}),
     });
   }
 

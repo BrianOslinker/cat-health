@@ -198,10 +198,20 @@ export interface FirmwareReport {
   slot: number | null;
 }
 
+/** Which update notice a device had read by a check-in that settles it. */
+export interface NoticeReading {
+  /** The send it named, or null for none. */
+  send: string | null;
+  /** When it checked in. */
+  atMs: number;
+}
+
 /** A controller of a device that takes firmware from the app. */
 export interface FirmwareUpdatable {
   /** Null until the device is heard from. */
   firmwareReport(): FirmwareReport | null;
+  /** Null while what the device has read is not settled. */
+  noticeReading(): NoticeReading | null;
   /**
    * Tells the device what is held for it, or that nothing is. Resolves once
    * that is out or has failed; whatever failed is told at the next connection.

@@ -28,7 +28,7 @@ import {
 import type { Database } from '../../database/index.ts';
 import { errorCode } from '../../helpers/errorCode.ts';
 import { getFirmwarePath } from '../../mediaPaths.ts';
-import type { FirmwareReport } from '../devices/types.ts';
+import type { FirmwareReport, NoticeReading } from '../devices/types.ts';
 import { readFirmwareImage, type FirmwareImage } from './readFirmwareImage.ts';
 
 /** Besides the one the device runs and any waiting to be collected. */
@@ -36,6 +36,8 @@ const KEPT_FILES = 3;
 /** No ESP32 slot is larger, whatever a check-in claims. */
 const MAX_SLOT_BYTES = 16 * 1024 * 1024;
 const NAME_CHARS = 100;
+/** A check-in this soon after a send may have left before the notice arrived. */
+const NOTICE_GRACE_MS = 60_000;
 
 /** The names `storeFirmware` gives, so nothing else in the folder is touched. */
 const STORED_NAME = /^\d+\.bin$/;
@@ -313,6 +315,7 @@ export async function getDeviceFirmware(
   db: Kysely<Database>,
   deviceId: number,
   running: string | null,
+  reading: NoticeReading | null,
 ): Promise<GetDeviceFirmwareResponseDTO> {
   const [files, sends] = await Promise.all([
     db
@@ -350,6 +353,11 @@ export async function getDeviceFirmware(
       reason: send.reason,
       sentAt: iso(send.sent_at),
       finishedAt: send.finished_at === null ? null : iso(send.finished_at),
+      unseen:
+        send.state === 'waiting' &&
+        reading !== null &&
+        reading.send !== send.id &&
+        reading.atMs > send.sent_at + NOTICE_GRACE_MS,
     })),
   };
 }

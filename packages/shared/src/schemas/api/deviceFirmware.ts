@@ -52,6 +52,8 @@ export const DeviceFirmwareSendSchema = Type.Object({
   reason: Type.Union([DeviceFirmwareReasonSchema, Type.Null()]),
   sentAt: Timestamp,
   finishedAt: Type.Union([Timestamp, Type.Null()]),
+  /** The send waits and the box has checked in without reading its notice. */
+  unseen: Type.Boolean(),
 });
 export type DeviceFirmwareSendDTO = Static<typeof DeviceFirmwareSendSchema>;
 

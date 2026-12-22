@@ -27,6 +27,7 @@ import type {
   FirmwareReport,
   FirmwareUpdatable,
   MqttTransport,
+  NoticeReading,
   ProviderDeps,
 } from '../../types.ts';
 import {
@@ -39,6 +40,7 @@ import {
 } from './boxContact.ts';
 import {
   CHECK_IN_TOPIC,
+  readAsleep,
   readAwake,
   readCheckIn,
   STATUS_TOPIC,
@@ -87,6 +89,9 @@ export class MqttLitterboxController
   private contact: BoxContact | null = null;
   /** What the box last said, by a live check-in or its status, contact or none. */
   private saidAwake = false;
+  private saidAsleep = false;
+  /** Live check-ins heard since the box last ended a connection. */
+  private liveCheckIns = 0;
   private overdue: NodeJS.Timeout | undefined;
   /** Set by an unreadable check-in and cleared by the next good one. */
   private unreadable = false;
@@ -120,6 +125,7 @@ export class MqttLitterboxController
     const { heard } = this.options;
     if (heard?.checkIn) this.takeCheckIn(heard.checkIn);
     if (heard?.awake !== undefined) this.setAwake(heard.awake);
+    this.saidAsleep = heard?.asleep === true;
     if (!this.contact) this.awaitFirstCheckIn();
     this.stopAnnouncing = this.options.broker.onConnected(
       () => void this.announceFirmware(),
@@ -153,6 +159,19 @@ export class MqttLitterboxController
     if (!checkIn) return null;
     const { fw, project, chip, slot } = checkIn;
     return { build: fw.toLowerCase(), project, chip, slot };
+  }
+
+  /**
+   * At each connection the box first sends a check-in that still names the send
+   * before, and a corrected one a moment later. So its last one counts only
+   * once another has come before it on this connection, or it is asleep.
+   */
+  noticeReading(): NoticeReading | null {
+    if (!this.heard || !(this.saidAsleep || this.liveCheckIns > 1)) return null;
+    const { checkIn, receivedAtMs, replayed } = this.heard;
+    const atMs =
+      checkInTimeMs(checkIn, receivedAtMs) ?? (replayed ? null : receivedAtMs);
+    return atMs === null ? null : { send: checkIn.ota_send, atMs };
   }
 
   announceFirmware(): Promise<void> {
@@ -221,10 +240,17 @@ export class MqttLitterboxController
       case `${topicRoot}/${CHECK_IN_TOPIC}`:
         return this.handleCheckIn(event);
       case `${topicRoot}/${STATUS_TOPIC}`:
-        return this.setAwake(readAwake(event.payload));
+        return this.handleStatus(event.payload);
       case `${topicRoot}/${VISIT_RECORD_TOPIC}`:
         return this.handleVisitRecord(event);
     }
+  }
+
+  private handleStatus(payload: Buffer): void {
+    const awake = readAwake(payload);
+    this.saidAsleep = readAsleep(payload);
+    if (!awake) this.liveCheckIns = 0;
+    this.setAwake(awake);
   }
 
   private handleCheckIn(event: MqttMessageEvent): void {
@@ -241,6 +267,10 @@ export class MqttLitterboxController
       return;
     }
     this.unreadable = false;
+    if (!heard.replayed) {
+      this.liveCheckIns += 1;
+      this.saidAsleep = false;
+    }
     this.takeCheckIn(heard);
   }
 

@@ -244,6 +244,71 @@ describe('sending firmware to a battery box', () => {
     await destroyTestDb(ctx);
   });
 
+  describe('a notice the box has not seen', () => {
+    /** Past the minute in which a check-in may have crossed the notice. */
+    const later = () => nowSeconds() + 120;
+    const sleeps = () => hear(`${NODE}/status`, 'asleep');
+    const unseen = async () => (await sends())[0].unseen;
+
+    beforeEach(async () => {
+      await sleeps();
+      await send(await upload());
+    });
+
+    it('is not told from the first check-in of a connection', async () => {
+      await says({ at: later() });
+
+      assert.equal(await unseen(), false);
+    });
+
+    it('shows once the box sleeps without having named the send', async () => {
+      await says({ at: later() });
+      await sleeps();
+
+      assert.equal(await unseen(), true);
+    });
+
+    it('shows once a second check-in names another send', async () => {
+      await says({ at: later() });
+      await says({ at: later() + 1, ota_send: '0badf00d' });
+
+      assert.equal(await unseen(), true);
+    });
+
+    it('does not show when the second check-in names the send', async () => {
+      await says({ at: later() });
+      const { send: id } = heldNotice();
+      await says({ at: later() + 1, ota_send: id });
+      assert.equal(await unseen(), false);
+      await sleeps();
+
+      assert.equal(await unseen(), false);
+    });
+
+    it('does not show for a check-in within a minute of the send', async () => {
+      await says({ at: nowSeconds() + 30 });
+      await sleeps();
+
+      assert.equal(await unseen(), false);
+    });
+
+    it('is not told from a connection that dropped', async () => {
+      await says({ at: later() });
+      await hear(`${NODE}/status`, 'offline');
+
+      assert.equal(await unseen(), false);
+    });
+
+    it('shows from the retained check-in of a sleeping box', async () => {
+      const retained = checkIn({ at: later() });
+      await reconnect();
+      await hear(`${NODE}/status`, 'asleep', true);
+      await hear(`${NODE}/stats`, retained, true);
+
+      assert.equal(await unseen(), true);
+    });
+  });
+
   describe('the notice', () => {
     it('is left for the box, exactly as it reads it', async () => {
       const image = firmwareImage({ build: BUILD });

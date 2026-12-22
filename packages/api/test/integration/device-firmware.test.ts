@@ -89,6 +89,7 @@ describe('device firmware', () => {
       disconnect: async () => {},
       getStatus: () => 'online',
       firmwareReport: () => report,
+      noticeReading: () => null,
       announceFirmware: async () => {},
     };
     const manager: AccountManager = {

@@ -1266,9 +1266,14 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         if (device.reason === 'missing') {
           return sendControllerFailure(reply, id, device.reason);
         }
-        return getDeviceFirmware(db, id, null);
+        return getDeviceFirmware(db, id, null, null);
       }
-      return getDeviceFirmware(db, id, device.report?.build ?? null);
+      return getDeviceFirmware(
+        db,
+        id,
+        device.report?.build ?? null,
+        device.controller?.noticeReading() ?? null,
+      );
     },
   );
 
@@ -1291,7 +1296,8 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const target = firmwareTarget(device.report);
       const upload = await readFirmwareUpload(request, target);
       await storeFirmware(db, { deviceId: id, target, ...upload }, request.log);
-      return getDeviceFirmware(db, id, target.build);
+      const reading = device.controller?.noticeReading() ?? null;
+      return getDeviceFirmware(db, id, target.build, reading);
     },
   );
 
@@ -1314,7 +1320,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const target = firmwareTarget(device.report);
       await sendFirmware(db, { deviceId: id, fileId, target }, request.log);
       await announceFirmware(id);
-      return getDeviceFirmware(db, id, target.build);
+      return getDeviceFirmware(db, id, target.build, null);
     },
   );
 
@@ -1339,7 +1345,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       await cancelFirmwareSend(db, id);
       await announceFirmware(id);
       const running = device.ok ? device.report?.build : undefined;
-      return getDeviceFirmware(db, id, running ?? null);
+      return getDeviceFirmware(db, id, running ?? null, null);
     },
   );
 
