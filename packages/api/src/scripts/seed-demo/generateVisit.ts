@@ -10,6 +10,13 @@ const RAMP_SAMPLES = 25;
 const PRE_ELIM_SAMPLES = 30;
 const POST_ELIM_SAMPLES = 30;
 const EXIT_SAMPLES = 25;
+/** How long a cat that leaves nothing stands still before it moves about. */
+const LOOK_AROUND_SAMPLES = 40;
+const MOVEMENT_G = 60;
+/** The empty box, still for long enough that the rules measure from it. */
+const REST_SAMPLES = 50;
+/** What a generated cat steps on from. */
+const BOX_G = 0;
 
 export interface VisitScenario {
   eliminationType: LitterboxUseEliminationType;
@@ -48,9 +55,11 @@ function buildNoEliminationStream(catWeightGrams: number): number[] {
   return Array.from({ length: sampleCount }, (_, i) => {
     const edge = Math.min(i, sampleCount - 1 - i, 12);
     if (edge < 12) {
-      return 400 + (catWeightGrams - 400) * (edge / 12);
+      return BOX_G + (catWeightGrams - BOX_G) * (edge / 12);
     }
-    return catWeightGrams + 0.3 * Math.sin(i / 4);
+    return i < LOOK_AROUND_SAMPLES
+      ? catWeightGrams + 0.3 * Math.sin(i / 4)
+      : catWeightGrams + MOVEMENT_G * Math.sin(1.3 * i);
   });
 }
 
@@ -58,9 +67,10 @@ function buildEliminationStream(
   catWeightGrams: number,
   eliminationActiveSeconds: number,
   mode: StreamMode,
+  leftG: number,
 ): number[] {
   const ramp = Array.from({ length: RAMP_SAMPLES }, (_, i) => {
-    return 400 + (catWeightGrams - 400) * (i / (RAMP_SAMPLES - 1));
+    return BOX_G + (catWeightGrams - BOX_G) * (i / (RAMP_SAMPLES - 1));
   });
   const pre = Array.from({ length: PRE_ELIM_SAMPLES }, () => catWeightGrams);
   const elimSamples = Math.round(
@@ -77,7 +87,8 @@ function buildEliminationStream(
     return catWeightGrams + 0.2 * Math.sin(i);
   });
   const exit = Array.from({ length: EXIT_SAMPLES }, (_, i) => {
-    return catWeightGrams - (catWeightGrams - 350) * (i / (EXIT_SAMPLES - 1));
+    const share = i / (EXIT_SAMPLES - 1);
+    return catWeightGrams - (catWeightGrams - BOX_G - leftG) * share;
   });
   return [...ramp, ...pre, ...elim, ...post, ...exit];
 }
@@ -87,12 +98,21 @@ function buildWeightStream(
   eliminationType: LitterboxUseEliminationType,
   eliminationActiveSeconds: number,
   straining: boolean,
+  wasteGrams: number,
 ): number[] {
   const mode = streamModeFor(eliminationType, straining);
-  if (mode === 'no_elimination') {
-    return buildNoEliminationStream(catWeightGrams);
-  }
-  return buildEliminationStream(catWeightGrams, eliminationActiveSeconds, mode);
+  const visit =
+    mode === 'no_elimination'
+      ? buildNoEliminationStream(catWeightGrams)
+      : buildEliminationStream(
+          catWeightGrams,
+          eliminationActiveSeconds,
+          mode,
+          wasteGrams,
+        );
+  const rest = (grams: number) =>
+    Array.from({ length: REST_SAMPLES }, () => grams);
+  return [...rest(BOX_G), ...visit, ...rest(BOX_G + wasteGrams)];
 }
 
 export function generateDemoVisit(
@@ -104,6 +124,7 @@ export function generateDemoVisit(
     scenario.eliminationType,
     scenario.eliminationActiveSeconds,
     scenario.straining,
+    scenario.eliminationWeightGrams,
   );
   const durationSeconds = Math.round(weights.length / SAMPLE_HZ);
   const sampleOffsetsMs = weights.map((_, i) =>
