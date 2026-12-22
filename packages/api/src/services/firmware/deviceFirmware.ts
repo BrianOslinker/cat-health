@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { Kysely, Transaction } from 'kysely';
@@ -16,6 +16,13 @@ const KEPT_FILES = 3;
 /** No ESP32 slot is larger, whatever a check-in claims. */
 const MAX_SLOT_BYTES = 16 * 1024 * 1024;
 const NAME_CHARS = 100;
+
+/** The names `storeFirmware` gives, so nothing else in the folder is touched. */
+const STORED_NAME = /^\d+\.bin$/;
+const TEMPORARY_NAME = /^[\da-f-]{36}\.tmp$/;
+
+/** Temporary files of uploads under way, which are not leftovers. */
+const liveTemporaries = new Set<string>();
 
 interface FirmwareLogger {
   warn(message: string): void;
@@ -91,10 +98,12 @@ export async function storeFirmware(
   }
 
   const md5 = createHash('md5').update(data).digest('hex');
-  const temporary = join(getFirmwarePath(), `${randomUUID()}.tmp`);
+  const temporaryName = `${randomUUID()}.tmp`;
+  const temporary = join(getFirmwarePath(), temporaryName);
   const discard = (path: string) => rm(path, { force: true }).catch(() => {});
   let added: string | undefined;
   let pruned: number[];
+  liveTemporaries.add(temporaryName);
   try {
     await mkdir(getFirmwarePath(), { recursive: true });
     await writeFile(temporary, data, { mode: 0o600, flag: 'wx' });
@@ -158,16 +167,58 @@ export async function storeFirmware(
     );
   } finally {
     await discard(temporary);
+    liveTemporaries.delete(temporaryName);
   }
 
   // Only once the rows are gone for good, so none is left without its file.
+  await removeFiles(
+    pruned.map((fileId) => `${fileId}.bin`),
+    logger,
+  );
+}
+
+async function removeFiles(
+  names: string[],
+  logger: FirmwareLogger,
+): Promise<void> {
   await Promise.all(
-    pruned.map((fileId) =>
-      rm(firmwareFilePath(fileId), { force: true }).catch(() => {
-        logger.warn(`Firmware file ${fileId} could not be removed`);
+    names.map((name) =>
+      rm(join(getFirmwarePath(), name), { force: true }).catch(() => {
+        logger.warn(`Firmware file ${name} could not be removed`);
       }),
     ),
   );
+}
+
+/**
+ * Removes the files a crash left behind, which hold the household's Wi-Fi
+ * password. The folder is read before the rows, so an upload that finishes in
+ * between has its row by then. Never throws: it must not stop the app starting.
+ */
+export async function clearStrayFirmware(
+  db: Kysely<Database>,
+  logger: FirmwareLogger,
+): Promise<void> {
+  try {
+    const names = await readdir(getFirmwarePath());
+    const rows = await db
+      .selectFrom('device_firmware_file')
+      .select('id')
+      .execute();
+    const known = new Set(rows.map((row) => `${row.id}.bin`));
+    const strays = names.filter((name) =>
+      TEMPORARY_NAME.test(name)
+        ? !liveTemporaries.has(name)
+        : STORED_NAME.test(name) && !known.has(name),
+    );
+    await removeFiles(strays, logger);
+  } catch (error) {
+    const code = errorCode(error) ?? 'unknown';
+    if (code === 'ENOENT') return;
+    logger.warn(
+      `Leftover firmware files could not be cleared: ${describeCause(error, code)}`,
+    );
+  }
 }
 
 /** An error's name and code. Its message can name paths. */

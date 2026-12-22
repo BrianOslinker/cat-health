@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import fs, {
+  mkdir,
+  readdir,
+  readFile,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -12,6 +19,7 @@ import type {
   FirmwareReport,
   FirmwareUpdatable,
 } from '../../src/services/devices/types.ts';
+import { clearStrayFirmware } from '../../src/services/firmware/deviceFirmware.ts';
 import { firmwareImage } from '../helpers/firmwareImage.ts';
 import { insertDevice, insertProviderAccount } from '../helpers/fixtures.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
@@ -519,6 +527,55 @@ describe('device firmware', () => {
 
     assert.equal((await listed()).files.length, 1);
     assert.equal((await onDisk()).length, 1);
+  });
+
+  describe('at start-up', () => {
+    const logger = { warn: () => {} };
+
+    it('clears what a crash left behind and nothing else', async () => {
+      const { files } = await uploaded(imageOf('11111111'));
+      const kept = [`${files[0].id}.bin`, 'notes.txt'];
+      for (const name of [
+        '999.bin',
+        '0b6f3f9e-2f0c-4c39-9f0e-0a4b7f6f1a11.tmp',
+        'notes.txt',
+      ]) {
+        await writeFile(join(folder, name), 'left');
+      }
+
+      await clearStrayFirmware(ctx.db, logger);
+
+      assert.deepEqual((await onDisk()).sort(), kept.sort());
+    });
+
+    it('does nothing without a folder', async () => {
+      await clearStrayFirmware(ctx.db, logger);
+
+      assert.deepEqual(await onDisk(), []);
+    });
+
+    it('leaves an upload under way alone', async (t) => {
+      // Clears the folder while the upload's temporary file is there.
+      const write = fs.writeFile;
+      const { mock } = t.mock.method(
+        fs,
+        'writeFile',
+        async (...args: Parameters<typeof fs.writeFile>) => {
+          await write(...args);
+          await clearStrayFirmware(ctx.db, logger);
+        },
+      );
+      syncBuiltinESMExports();
+      try {
+        await uploaded(imageOf('11111111'));
+      } finally {
+        mock.restore();
+        syncBuiltinESMExports();
+      }
+
+      assert.equal(mock.callCount(), 1);
+      assert.equal((await onDisk()).length, 1);
+    });
   });
 
   it('forgets files and history with the device', async () => {

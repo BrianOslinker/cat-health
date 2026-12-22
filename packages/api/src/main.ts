@@ -13,6 +13,7 @@ import { EventBus } from './services/devices/EventBus.ts';
 import { IntegrationManager } from './services/devices/IntegrationManager.ts';
 import { loadAccountOverrides } from './services/devices/accountOverrides.ts';
 import { EventMediaCoordinator } from './services/media/EventMediaCoordinator.ts';
+import { clearStrayFirmware } from './services/firmware/deviceFirmware.ts';
 import { pruneTempFiles } from './services/media/tempFiles.ts';
 import { RecognitionService } from './services/recognition/RecognitionService.ts';
 import { CameraPreviewService } from './services/devices/cameraPreview/CameraPreviewService.ts';
@@ -26,6 +27,7 @@ await fs.mkdir(getMediaTempPath(), { recursive: true });
 
 const db = createDb();
 await migrateToLatest(db);
+await clearStrayFirmware(db, console);
 
 const eventBus = new EventBus();
 const accountOverrides = loadAccountOverrides();
