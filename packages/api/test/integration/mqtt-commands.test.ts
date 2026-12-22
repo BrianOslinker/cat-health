@@ -287,8 +287,12 @@ describe('MqttAccountManager commands', () => {
       const manager = integrationManager.getAccountManager(account.id);
       assert.ok(manager instanceof MqttAccountManager);
       managers.push(manager);
+      // setTimeout is mocked, so the wait is bounded in turns of the loop.
       const spinUntil = async (condition: () => boolean) => {
-        while (!condition()) await new Promise(setImmediate);
+        for (let i = 0; i < 100_000 && !condition(); i += 1) {
+          await new Promise(setImmediate);
+        }
+        assert.ok(condition(), 'the broker was not heard from');
       };
       await spinUntil(() =>
         own.received.some((message) => message.topic.endsWith('/caught-up')),
