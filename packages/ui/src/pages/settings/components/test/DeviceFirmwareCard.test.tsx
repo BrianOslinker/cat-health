@@ -275,6 +275,34 @@ describe('the firmware card', () => {
       await focusOn(screen.getByRole('status'));
     });
 
+    it('goes to the refusal of a send, with the dialog closed', async () => {
+      const user = userEvent.setup();
+      await renderCard();
+      refusal = 'The box already runs this firmware';
+
+      await user.click(button('Send build 7be20312 to the box'));
+      await user.click(button('Send to box'));
+
+      const alert = await screen.findByRole('alert');
+      assert.match(alert.textContent ?? '', /already runs this firmware/);
+      await focusOn(alert);
+      assert.equal(screen.queryByRole('dialog'), null);
+    });
+
+    it('goes to the refusal of a cancel, with the update still waiting', async () => {
+      const user = userEvent.setup();
+      firmware = page([sent()]);
+      await renderCard();
+      refusal = 'Device 5 not found';
+
+      await user.click(button('Cancel update'));
+
+      const alert = await screen.findByRole('alert');
+      assert.match(alert.textContent ?? '', /Device 5 not found/);
+      await focusOn(alert);
+      latest().getByText('Build 7be20312: Waiting for the box');
+    });
+
     it('goes to the latest update after a cancel', async () => {
       const user = userEvent.setup();
       firmware = page([sent()]);

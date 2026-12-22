@@ -84,6 +84,7 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
 
   const status = React.useRef<HTMLDivElement>(null);
   const uploadButton = React.useRef<HTMLButtonElement>(null);
+  const failureNote = React.useRef<HTMLDivElement>(null);
   const sendButton = React.useRef<HTMLButtonElement | null>(null);
   const focusNext = React.useRef<React.RefObject<HTMLElement | null>>(null);
   // An action disables or removes the button that had focus. It moves on once
@@ -118,8 +119,9 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
     if (!confirming) return;
     forget();
     send.mutate(confirming.id, {
-      onSettled: () => {
-        focusNext.current = status;
+      onSettled: (_, error) => {
+        // Focusing the message also scrolls to it, far as it is from the list.
+        focusNext.current = error ? failureNote : status;
         setConfirming(null);
       },
     });
@@ -203,8 +205,8 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
             onClick={() => {
               forget();
               cancel.mutate(undefined, {
-                onSettled: () => {
-                  focusNext.current = status;
+                onSettled: (_, error) => {
+                  focusNext.current = error ? failureNote : status;
                 },
               });
             }}
@@ -213,7 +215,12 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
           </Button>
         ) : null}
 
-        <Callout tone="error" message={failure()} />
+        <Callout
+          ref={failureNote}
+          tabIndex={-1}
+          tone="error"
+          message={failure()}
+        />
 
         <Button
           ref={uploadButton}
