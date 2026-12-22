@@ -1,0 +1,65 @@
+import * as React from 'react';
+
+import { Callout } from '@/components/ui/Callout';
+
+import './WeightGoalStatus.css';
+
+export interface WeightGoalStatusProps {
+  /** A fast-loss warning, shown in place of the goal. */
+  alert: { title: string; loss: string; action: string } | null;
+  /** The distance to the goal, or what stands in for it. */
+  label: string;
+  /** Whether `label` is a quiet prompt rather than a reading. */
+  muted?: boolean;
+  /** The bar from the goal to her weight; null when there is no reading to place. */
+  bar: { position: number; goalLabel: string } | null;
+}
+
+/** What the weight card says under the weight: the warning, or how far she is from her goal. */
+const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
+  alert,
+  label,
+  muted = false,
+  bar,
+}) => {
+  if (alert) {
+    return (
+      <div className="weight-goal-status">
+        <Callout tone="warning" className="weight-goal-alert">
+          <strong>{alert.title}</strong>
+          <span>{alert.loss}</span>
+          <span>{alert.action}</span>
+        </Callout>
+      </div>
+    );
+  }
+
+  return (
+    <div className="weight-goal-status">
+      <p className={muted ? 'weight-goal-label muted' : 'weight-goal-label'}>
+        {label}
+      </p>
+      {bar && (
+        <div
+          className="weight-goal-bar"
+          style={
+            {
+              '--weight-goal-start': `${Math.min(50, bar.position)}%`,
+              '--weight-goal-length': `${Math.abs(bar.position - 50)}%`,
+              '--weight-goal-position': `${bar.position}%`,
+            } as React.CSSProperties
+          }
+        >
+          <div className="weight-goal-track" aria-hidden>
+            <span className="weight-goal-gap" />
+            <span className="weight-goal-tick" />
+            <span className="weight-goal-dot" />
+          </div>
+          <span className="weight-goal-value">{bar.goalLabel}</span>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default WeightGoalStatus;

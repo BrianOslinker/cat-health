@@ -17,6 +17,7 @@ export function useUpdateSettings() {
       queryClient.invalidateQueries({ queryKey: ['settings'] });
       for (const trendKey of [
         'weightTrends',
+        'weightStatus',
         'waterTrends',
         'foodTrends',
         'litterboxTrends',

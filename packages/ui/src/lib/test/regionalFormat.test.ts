@@ -6,6 +6,7 @@ import {
   formatDate,
   formatDateNumeric,
   formatDateTime,
+  formatDayMonth,
   formatEventTime,
   formatEventTimeOfDay,
   formatNumber,
@@ -53,6 +54,12 @@ describe('regionalFormat', () => {
       formatDateNumeric(date, prefsFor({ date_format: 'YMD' })),
       /^2024-06-15$/,
     );
+  });
+
+  it('names the month of a day shown without its year', () => {
+    clearRegionalFormatCaches();
+    const date = new Date('2026-12-04T12:00:00Z');
+    assert.match(formatDayMonth(date, prefsFor()), /^(4 Dec|Dec 4)$/);
   });
 
   it('applies explicit date format to formatDate and formatDateTime', () => {

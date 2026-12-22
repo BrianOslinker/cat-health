@@ -31,6 +31,12 @@ export interface WeightTrendCardViewProps {
   emptyLabel: string;
   /** Placeholder shown when the header weight is unavailable (e.g. "-.-- kg"). */
   placeholder: string;
+  /** What stands between the weight and the chart: the goal, or a warning. */
+  goal?: React.ReactNode;
+  /** Accessible label for the interactive card. */
+  ariaLabel: string;
+  /** Opens the goal; the card is a plain one without it. */
+  onOpen?: () => void;
 }
 
 const CHART_WIDTH = 300;
@@ -221,14 +227,36 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
   state,
   emptyLabel,
   placeholder,
+  goal,
+  ariaLabel,
+  onOpen,
 }) => {
+  const interactive: React.ComponentProps<typeof Card> = onOpen
+    ? {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': ariaLabel,
+        onClick: onOpen,
+        onKeyDown: (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          onOpen();
+        },
+      }
+    : {};
+  const className = cn(
+    'weight-trend-card',
+    onOpen && 'weight-trend-card--interactive',
+  );
+
   if (state.status === 'empty') {
     return (
-      <Card className="weight-trend-card">
+      <Card className={className} {...interactive}>
         <CardHeader>
           <Scale style={{ marginRight: 'auto' }} />
           <span className="weight-value">{placeholder}</span>
         </CardHeader>
+        {goal}
         <CardContent noPadding empty className="weight-chart-slot">
           <p>{emptyLabel}</p>
         </CardContent>
@@ -295,7 +323,7 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
   const linePath = createSmoothLinePath(chartPoints);
 
   return (
-    <Card className="weight-trend-card">
+    <Card className={className} {...interactive}>
       <CardHeader>
         <Scale style={{ marginRight: 'auto' }} />
         <div className="weight-trend-info">
@@ -310,6 +338,7 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
           <div className="weight-time">{timeLabel}</div>
         </div>
       </CardHeader>
+      {goal}
       <CardContent noPadding className="weight-chart-slot">
         <svg
           viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}

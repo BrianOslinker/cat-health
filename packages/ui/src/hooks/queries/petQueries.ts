@@ -15,6 +15,8 @@ import {
   getPetFoodTrends,
   getPetLitterboxTrends,
   getPetDietaryNeeds,
+  getWeightStatuses,
+  dismissWeightAlert,
   putPetDietaryNeeds,
   updateEvent,
   getPet,
@@ -131,6 +133,24 @@ export function usePetWeightTrends(petId: number, days: number) {
   });
 }
 
+/** Every pet's weight status, in one request the switcher and the weight card share. */
+export function useWeightStatuses() {
+  const { timezone } = useRegionalPreferences();
+  return useQuery({
+    queryKey: ['weightStatus', timezone],
+    queryFn: () => getWeightStatuses(timezone),
+  });
+}
+
+export function useDismissWeightAlert(petId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => dismissWeightAlert(petId),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['weightStatus'] }),
+  });
+}
+
 export function usePetWaterTrends(petId: number, days: number) {
   const { timezone } = useRegionalPreferences();
   return useQuery({
@@ -239,6 +259,7 @@ function invalidatePetHistory(
   for (const trendKey of TREND_KEYS) {
     queryClient.invalidateQueries({ queryKey: [trendKey, petId] });
   }
+  queryClient.invalidateQueries({ queryKey: ['weightStatus'] });
 }
 
 export function useSetPetPresence(petId: number) {
@@ -304,6 +325,7 @@ export function useSavePetDietaryNeeds(petId: number) {
       queryClient.setQueryData(['dietaryNeeds', petId, timezone], needs);
       queryClient.invalidateQueries({ queryKey: ['foodTrends', petId] });
       queryClient.invalidateQueries({ queryKey: ['waterTrends', petId] });
+      queryClient.invalidateQueries({ queryKey: ['weightStatus'] });
     },
   });
 }

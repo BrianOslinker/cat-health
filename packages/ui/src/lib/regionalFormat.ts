@@ -155,6 +155,22 @@ export function formatDate(
   return formatter.format(date);
 }
 
+/** A recent day without its year, the month in letters so day and month cannot be mixed up. */
+export function formatDayMonth(
+  date: Date,
+  prefs: ResolvedRegionalPreferences,
+): string {
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  return getDateTimeFormatter('day-month', resolveDateFormatLocale(prefs), {
+    day: 'numeric',
+    month: 'short',
+    timeZone: prefs.timezone,
+  }).format(date);
+}
+
 export function formatDateNumeric(
   date: Date,
   prefs: ResolvedRegionalPreferences,

@@ -9,6 +9,7 @@ import i18n from '@/i18n';
 import {
   formatDate,
   formatDateNumeric,
+  formatDayMonth,
   formatDateTime,
   formatEventTime,
   formatEventTimeOfDay,
@@ -35,6 +36,7 @@ function buildFormatters(prefs: ResolvedRegionalPreferences): Formatters {
     formatTime: (date) => formatTime(date, prefs),
     formatDate: (date, style) => formatDate(date, prefs, style),
     formatDateNumeric: (date) => formatDateNumeric(date, prefs),
+    formatDayMonth: (date) => formatDayMonth(date, prefs),
     formatDateTime: (date) => formatDateTime(date, prefs),
     formatEventTime: (date, precision) =>
       formatEventTime(date, precision, prefs, eventTimeLabels()),

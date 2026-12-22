@@ -1343,5 +1343,30 @@
     "preview_error": "Could not preview the changes.",
     "save_error": "Could not save the rules.",
     "rescore_error": "The rules were saved, but past visits weren't re-scored."
+  },
+  "weight_goal": {
+    "above_goal": "{{grams}} g above goal",
+    "below_goal": "{{grams}} g below goal",
+    "well_below_goal": "{{grams}} g below goal. Check with your vet.",
+    "at_goal": "At goal",
+    "kilograms": "{{weight}} kg",
+    "set_goal": "Set a goal weight",
+    "last_weighed": "Last weighed {{date}}",
+    "alert_title": "Lost weight quickly",
+    "alert_loss": "Down {{grams}} g ({{percent}}%) since {{date}}.",
+    "alert_call_vet": "Call your vet.",
+    "alert_not_eating": "Eating little or nothing for 24 hours?",
+    "alert_not_eating_action": "Call your vet today.",
+    "dismiss_alert": "Dismiss warning",
+    "dismiss_error": "Could not dismiss the warning. Try again.",
+    "card_label": "{{pet}}'s weight and goal. {{status}}",
+    "field_label_goal": "Goal weight",
+    "field_description": "Optional. Ask your vet for a healthy goal.",
+    "field_shared_note": "Also used by the \"Lose weight\" food setting. Leave empty for no goal.",
+    "preview_above": "{{grams}} g above the current weight, {{weight}} kg",
+    "preview_below": "{{grams}} g below the current weight, {{weight}} kg",
+    "preview_same": "Same as the current weight, {{weight}} kg",
+    "save_error": "Could not save the goal weight. Try again.",
+    "pet_has_alert": "{{pet}}, lost weight quickly"
   }
 }

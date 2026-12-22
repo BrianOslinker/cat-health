@@ -1,0 +1,45 @@
+.weight-goal-sheet {
+  .weight-goal-sheet-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: var(--font-bold);
+    line-height: var(--line-height-tight);
+    color: var(--color-text);
+
+    svg {
+      width: 1.25em;
+      height: 1.25em;
+      color: var(--color-primary);
+    }
+  }
+
+  .weight-goal-sheet-field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+
+  .weight-goal-sheet-input {
+    width: 6rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .weight-goal-sheet-unit,
+  .weight-goal-sheet-note {
+    font-size: var(--text-sm);
+    color: var(--color-text-light);
+  }
+
+  .weight-goal-sheet-preview {
+    font-size: var(--text-sm);
+    color: var(--color-text);
+  }
+
+  .weight-goal-sheet-preview,
+  .weight-goal-sheet-note {
+    margin: 0;
+  }
+}

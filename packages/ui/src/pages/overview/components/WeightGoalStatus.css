@@ -1,0 +1,81 @@
+.weight-goal-status {
+  padding-top: var(--space-md);
+
+  .weight-goal-label {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    line-height: var(--line-height-tight);
+    color: var(--color-text);
+
+    &.muted {
+      font-weight: var(--font-normal);
+      color: var(--color-text-light);
+    }
+  }
+
+  .weight-goal-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2xs);
+    padding: var(--space-xs) var(--space-xs) 0;
+  }
+
+  .weight-goal-track {
+    position: relative;
+    width: 100%;
+    height: 1.25rem;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: calc(50% - 1px) 0 auto;
+      height: 2px;
+      background: var(--color-border-hover);
+    }
+  }
+
+  .weight-goal-gap {
+    position: absolute;
+    top: calc(50% - 3px);
+    left: var(--weight-goal-start);
+    width: var(--weight-goal-length);
+    height: 6px;
+    background: var(--color-primary);
+  }
+
+  .weight-goal-tick {
+    position: absolute;
+    top: 0;
+    left: calc(50% - 1px);
+    width: 2px;
+    height: 100%;
+    background: var(--color-text);
+  }
+
+  .weight-goal-dot {
+    position: absolute;
+    top: calc(50% - 5px);
+    left: calc(var(--weight-goal-position) - 5px);
+    width: 10px;
+    height: 10px;
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+  }
+
+  .weight-goal-value {
+    font-size: var(--text-xs);
+    line-height: var(--line-height-tight);
+    color: var(--color-text-light);
+  }
+
+  .weight-goal-alert {
+    padding: var(--space-sm);
+
+    .callout-body {
+      display: flex;
+      flex-direction: column;
+    }
+  }
+}

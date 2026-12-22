@@ -1272,5 +1272,30 @@
     "preview_error": "Modificările nu au putut fi previzualizate.",
     "save_error": "Regulile nu au putut fi salvate.",
     "rescore_error": "Regulile au fost salvate, dar vizitele trecute nu au fost reevaluate."
+  },
+  "weight_goal": {
+    "above_goal": "{{grams}} g peste țintă",
+    "below_goal": "{{grams}} g sub țintă",
+    "well_below_goal": "{{grams}} g sub țintă. Întreabă medicul veterinar.",
+    "at_goal": "La țintă",
+    "kilograms": "{{weight}} kg",
+    "set_goal": "Setează o greutate țintă",
+    "last_weighed": "Cântărire: {{date}}",
+    "alert_title": "A slăbit rapid",
+    "alert_loss": "Minus {{grams}} g ({{percent}}%) din {{date}}.",
+    "alert_call_vet": "Sună medicul veterinar.",
+    "alert_not_eating": "Mănâncă puțin sau deloc de 24 de ore?",
+    "alert_not_eating_action": "Sună medicul veterinar azi.",
+    "dismiss_alert": "Închide avertismentul",
+    "dismiss_error": "Avertismentul nu a putut fi închis. Încearcă din nou.",
+    "card_label": "{{pet}}: greutate și țintă. {{status}}",
+    "field_label_goal": "Greutate țintă",
+    "field_description": "Opțional. Întreabă medicul veterinar care este o țintă sănătoasă.",
+    "field_shared_note": "Folosită și de setarea de hrană pentru slăbire. Lasă gol pentru nicio țintă.",
+    "preview_above": "Cu {{grams}} g peste greutatea actuală, {{weight}} kg",
+    "preview_below": "Cu {{grams}} g sub greutatea actuală, {{weight}} kg",
+    "preview_same": "La fel ca greutatea actuală, {{weight}} kg",
+    "save_error": "Greutatea țintă nu a putut fi salvată. Încearcă din nou.",
+    "pet_has_alert": "{{pet}}, a slăbit rapid"
   }
 }

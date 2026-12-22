@@ -578,6 +578,7 @@ export function useRescoreLitterboxVisits(deviceId: number) {
         ['event'],
         ['litterboxTrends'],
         ['weightTrends'],
+        ['weightStatus'],
       ]) {
         void queryClient.invalidateQueries({ queryKey });
       }

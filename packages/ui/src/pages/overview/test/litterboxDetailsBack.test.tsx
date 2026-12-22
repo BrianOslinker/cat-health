@@ -24,7 +24,7 @@ const NO_VISITS: LitterboxTrendsResponseDTO = {
 
 /* Installed for the life of the process, so no request reaches the network. */
 apiClient.defaults.adapter = async (config) => ({
-  data: NO_VISITS,
+  data: config.url?.endsWith('/weight-status') ? [] : NO_VISITS,
   status: 200,
   statusText: 'OK',
   headers: {},

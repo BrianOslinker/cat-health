@@ -25,6 +25,7 @@ import type {
   GetEventMediaResponseDTO,
   EventType,
   GetDietaryNeedsResponse,
+  GetWeightStatusesResponseDTO,
   PutDietaryNeedsRequest,
 } from 'shared';
 
@@ -307,4 +308,18 @@ export async function putPetDietaryNeeds(
     { params: { timezone } },
   );
   return data;
+}
+
+/** Every pet's latest weight, goal and fast-loss warning. */
+export async function getWeightStatuses(timezone: string) {
+  const { data } = await apiClient.get<GetWeightStatusesResponseDTO>(
+    '/pets/weight-status',
+    { params: { timezone } },
+  );
+  return data;
+}
+
+/** Ends a pet's fast-loss warning until she loses more. */
+export async function dismissWeightAlert(petId: number) {
+  await apiClient.post(`/pets/${petId}/weight-alert/dismiss`);
 }

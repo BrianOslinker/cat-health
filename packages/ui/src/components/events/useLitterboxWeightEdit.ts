@@ -81,6 +81,7 @@ export function useLitterboxWeightEdit(
       await queryClient.invalidateQueries({
         queryKey: ['weightTrends', parentEvent.pet_id],
       });
+      await queryClient.invalidateQueries({ queryKey: ['weightStatus'] });
     }
   }, [parentEvent, queryClient]);
 

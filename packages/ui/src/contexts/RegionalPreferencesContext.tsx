@@ -10,6 +10,8 @@ export interface Formatters {
   formatTime: (date: Date) => string;
   formatDate: (date: Date, style?: DateDisplayStyle) => string;
   formatDateNumeric: (date: Date) => string;
+  /** A recent day without its year. */
+  formatDayMonth: (date: Date) => string;
   formatDateTime: (date: Date) => string;
   /** An event's time as exactly as it is known. */
   formatEventTime: (date: Date, precision: TimestampPrecision | null) => string;

@@ -2,10 +2,11 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { cn } from '@/lib/utils';
-import { Cat, Plus } from 'lucide-react';
+import { Cat, Plus, TriangleAlert } from 'lucide-react';
 import { Spinner } from '@/components/ui/Spinner';
 
 import { usePetContext } from '@/hooks/context/usePetContext';
+import { useWeightStatuses } from '@/hooks/queries/petQueries';
 import { Button } from '../ui/Button';
 
 import Avatar from '@/components/ui/Avatar';
@@ -21,6 +22,11 @@ const PetSelector: React.FC<PetSelectorProps> = ({ variant = 'desktop' }) => {
   const navigate = useNavigate();
   const { pets, isLoading, error, selectedPet, setSelectedPet } =
     usePetContext();
+  const { data: weightStatuses } = useWeightStatuses();
+  const hasWeightAlert = (petId: number) =>
+    weightStatuses?.some(
+      (status) => status.pet_id === petId && status.alert !== null,
+    ) ?? false;
 
   if (isLoading) {
     return (
@@ -70,7 +76,11 @@ const PetSelector: React.FC<PetSelectorProps> = ({ variant = 'desktop' }) => {
           variant="ghost"
           className={cn('item', selectedPet?.id === pet.id && 'active')}
           onClick={() => setSelectedPet(pet)}
-          title={pet.name}
+          title={
+            hasWeightAlert(pet.id)
+              ? t('weight_goal.pet_has_alert', { pet: pet.name })
+              : pet.name
+          }
         >
           <Avatar
             src={pet.avatar_url}
@@ -80,6 +90,12 @@ const PetSelector: React.FC<PetSelectorProps> = ({ variant = 'desktop' }) => {
             className="pet-selector-avatar"
           />
           <label>{pet.name}</label>
+          {hasWeightAlert(pet.id) && (
+            <span className="pet-selector-alert">
+              <TriangleAlert size={12} aria-hidden />
+              <span className="sr-only">{t('weight_goal.alert_title')}</span>
+            </span>
+          )}
         </Button>
       ))}
     </ul>
