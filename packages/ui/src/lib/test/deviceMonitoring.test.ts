@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { DeviceType } from 'shared';
+import type { DeviceSignalKey, DeviceType } from 'shared';
 
 import {
   deviceInactiveReason,
+  devicePollMs,
   filterMonitoringDevices,
   isMonitoringDevice,
   isRosterDevice,
@@ -187,5 +188,28 @@ describe('partitionRoster', () => {
       partitionRoster([rosterDevice('camera', { enabled: false })]).emptyReason,
       'none-owned',
     );
+  });
+});
+
+describe('devicePollMs', () => {
+  const reporting = (key: DeviceSignalKey) => ({
+    signals: [
+      {
+        key,
+        label_key: `devices.signals.${key}` as const,
+        value: { kind: 'none' as const },
+        display: { kind: 'none' as const },
+        icon: 'check' as const,
+        category: 'primary' as const,
+      },
+    ],
+  });
+
+  it('reads a box that sleeps again, since it changes with time alone', () => {
+    assert.equal(devicePollMs([reporting('firmware')]), 30_000);
+  });
+
+  it('leaves other devices to be read when the page asks', () => {
+    assert.equal(devicePollMs([reporting('water_level')]), false);
   });
 });

@@ -1,3 +1,4 @@
+import { DEVICE_SIGNAL_KEYS } from 'shared';
 import type { DeviceType } from 'shared';
 
 // Denylist on purpose: a new DeviceType defaults to "monitoring" (full tab
@@ -87,4 +88,24 @@ export function partitionRoster<
     roster,
     emptyReason: ownsMonitoringDevice ? 'all-switched-off' : 'none-owned',
   };
+}
+
+/** How often a list holding a box that sleeps is read again. */
+const SLEEPING_BOX_POLL_MS = 30_000;
+
+/**
+ * A box that sleeps wakes, falls asleep and goes overdue with nobody touching
+ * the page. Its build or its sleep signal is what says a device is one.
+ */
+export function devicePollMs(
+  devices: readonly { signals?: readonly { key: string }[] }[],
+): number | false {
+  const sleeps = devices.some((device) =>
+    device.signals?.some(
+      (signal) =>
+        signal.key === DEVICE_SIGNAL_KEYS.SLEEP ||
+        signal.key === DEVICE_SIGNAL_KEYS.FIRMWARE,
+    ),
+  );
+  return sleeps ? SLEEPING_BOX_POLL_MS : false;
 }

@@ -364,3 +364,30 @@ describe('deviceSlotSignature', () => {
     assert.notEqual(one, two);
   });
 });
+
+describe('rankDeviceSignals of a box that sleeps', () => {
+  it('keeps sleep on a meta line, never the gauge, and calls for no attention', () => {
+    const slots = rankDeviceSignals([signal(DEVICE_SIGNAL_KEYS.SLEEP)]);
+
+    assert.equal(slots.gauge, null);
+    assert.deepEqual(
+      slots.meta.map((entry) => entry.signal.key),
+      [DEVICE_SIGNAL_KEYS.SLEEP],
+    );
+    assert.equal(slots.attention, null);
+    assert.equal(slots.stale, false);
+  });
+
+  it('keeps the build and the voltage off the card', () => {
+    const slots = rankDeviceSignals([
+      signal(DEVICE_SIGNAL_KEYS.BATTERY_VOLTAGE, { category: 'drawer' }),
+      signal(DEVICE_SIGNAL_KEYS.SIGNAL_STRENGTH, { category: 'drawer' }),
+      signal(DEVICE_SIGNAL_KEYS.FIRMWARE, { category: 'drawer' }),
+    ]);
+
+    assert.deepEqual(
+      slots.drawer.map((entry) => entry.key),
+      [DEVICE_SIGNAL_KEYS.SIGNAL_STRENGTH],
+    );
+  });
+});

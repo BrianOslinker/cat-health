@@ -212,6 +212,12 @@
     text-overflow: ellipsis;
   }
 
+  /* A line that is one sentence, with no reading beside it. */
+  .device-card-meta-sentence {
+    grid-column: 2 / -1;
+    min-width: 0;
+  }
+
   /* Pinned, so a line without a bar cannot slide its value into column 3. */
   .device-card-meta-bar {
     grid-column: 3;

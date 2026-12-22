@@ -1,3 +1,4 @@
+import { devicePollMs } from '@/lib/deviceMonitoring';
 import {
   getDevice,
   getDeviceEvents,
@@ -60,6 +61,7 @@ export function useDevices() {
   return useQuery({
     queryKey: ['devices'],
     queryFn: () => getDevices(),
+    refetchInterval: (query) => devicePollMs(query.state.data ?? []),
   });
 }
 

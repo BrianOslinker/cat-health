@@ -25,6 +25,12 @@ const META_SLOTS = 2;
 const RANKABLE = new Set(['primary', 'drawer_ranked']);
 const DRAWER = new Set(['drawer', 'drawer_ranked']);
 
+/** Diagnostics for the device's own page: the card has no glyph that reads them. */
+const PAGE_ONLY: ReadonlySet<string> = new Set([
+  DEVICE_SIGNAL_KEYS.BATTERY_VOLTAGE,
+  DEVICE_SIGNAL_KEYS.FIRMWARE,
+]);
+
 export interface RankedSignal {
   signal: DeviceSignal;
   tone: SignalTone;
@@ -95,7 +101,9 @@ export const isOffline = (signals: readonly DeviceSignal[]): boolean =>
 export function rankDeviceSignals(
   signals: readonly DeviceSignal[] = [],
 ): DeviceSlots {
-  const drawer = signals.filter((signal) => DRAWER.has(signal.category));
+  const drawer = signals.filter(
+    (signal) => DRAWER.has(signal.category) && !PAGE_ONLY.has(signal.key),
+  );
 
   const ranked = signals
     .filter((signal) => RANKABLE.has(signal.category))
@@ -116,16 +124,17 @@ export function rankDeviceSignals(
    * Offline is pinned to the first meta line rather than taking the gauge. The
    * gauge still names the device's own top metric, which reads as "we cannot
    * tell you this any more" — more informative than a gauge labelled "Offline".
+   * Sleep is pinned too: it is a state of the device, with nothing to gauge.
    */
   const offline = ranked.find((entry) => isOfflineSignal(entry.signal));
-  const rest = offline ? ranked.filter((entry) => entry !== offline) : ranked;
+  const sleep = ranked.find(
+    (entry) => entry.signal.key === DEVICE_SIGNAL_KEYS.SLEEP,
+  );
+  const pinned = [offline, sleep].filter((entry) => entry !== undefined);
+  const rest = ranked.filter((entry) => !pinned.includes(entry));
 
   const gauge = rest[0] ?? null;
-  const remaining = rest.slice(1);
-  const meta = (offline ? [offline, ...remaining] : remaining).slice(
-    0,
-    META_SLOTS,
-  );
+  const meta = [...pinned, ...rest.slice(1)].slice(0, META_SLOTS);
 
   return {
     gauge,

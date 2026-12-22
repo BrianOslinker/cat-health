@@ -106,3 +106,29 @@ describe('DeviceHeader status pill', () => {
     assert.ok(screen.getByText('Account disabled'));
   });
 });
+
+describe('DeviceHeader of a box that sleeps', () => {
+  it('says it is asleep instead of online', async (t) => {
+    t.mock.timers.enable({
+      apis: ['Date'],
+      now: Date.parse('2026-12-22T06:00:00.000Z'),
+    });
+    await renderHeader(
+      device({
+        signals: [
+          {
+            key: 'sleep',
+            label_key: 'devices.signals.sleep',
+            value: { kind: 'timestamp', value: '2026-12-22T06:40:00.000Z' },
+            display: { kind: 'none' },
+            icon: 'clock',
+            category: 'primary',
+          },
+        ],
+      }),
+    );
+
+    assert.ok(screen.getByText(/^Asleep, next check-in by /));
+    assert.equal(screen.queryByText('Online'), null);
+  });
+});

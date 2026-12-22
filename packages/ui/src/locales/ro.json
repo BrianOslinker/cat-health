@@ -952,6 +952,8 @@
         "weak": "Slab",
         "very_weak": "Foarte slab"
       },
+      "sleep_next": "În repaus, următoarea raportare până la {{time}}",
+      "sleep_overdue": "În repaus, raportarea era așteptată la {{time}}",
       "signal_strength_summary": "{{quality}} ({{dbm}} dBm)"
     },
     "controls": {

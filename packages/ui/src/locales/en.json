@@ -1114,6 +1114,8 @@
         "weak": "Weak",
         "very_weak": "Very weak"
       },
+      "sleep_next": "Asleep, next check-in by {{time}}",
+      "sleep_overdue": "Asleep, check-in was due at {{time}}",
       "signal_strength_summary": "{{quality}} ({{dbm}} dBm)",
       "storage": "Storage",
       "recording": "Recording"

@@ -2,7 +2,8 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { ListChecks, Pencil } from 'lucide-react';
-import type { GetDeviceResponseDTO } from 'shared';
+import { DEVICE_SIGNAL_KEYS, type GetDeviceResponseDTO } from 'shared';
+import { SleepSummary } from '@/components/devices/SleepSummary';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import {
@@ -69,19 +70,26 @@ export const DeviceHeader: React.FC<DeviceHeaderProps> = ({
   const inactiveReason = deviceInactiveReason(device);
   const disabled = inactiveReason !== null;
 
-  const statusLabel = disabled
-    ? t(
-        inactiveReason === 'account'
-          ? 'devices.status.account_disabled'
-          : 'devices.status.disabled',
-      )
-    : device.status === 'offline'
-      ? lastSeenDate != null
+  const sleep = device.signals?.find(
+    (signal) => signal.key === DEVICE_SIGNAL_KEYS.SLEEP,
+  );
+
+  const connectivityLabel = (): React.ReactNode => {
+    if (inactiveReason === 'account') {
+      return t('devices.status.account_disabled');
+    }
+    if (disabled) return t('devices.status.disabled');
+    if (device.status === 'offline') {
+      return lastSeenDate != null
         ? t('devices.last_seen', {
             time: lastSeenRelative ?? lastSeenAbsolute ?? '—',
           })
-        : t('devices.never_seen')
-      : t(`devices.status.${device.status ?? 'unknown'}`);
+        : t('devices.never_seen');
+    }
+    if (sleep) return <SleepSummary value={sleep.value} />;
+    return t(`devices.status.${device.status ?? 'unknown'}`);
+  };
+  const statusLabel = connectivityLabel();
 
   return (
     <AppHeader className={cn('device-header', className)}>

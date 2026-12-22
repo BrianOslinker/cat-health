@@ -44,10 +44,11 @@ const pageResolutionOrder: DevicePageMatch[] = [
   'type',
 ];
 
-/** Presence, which the page header already states. */
+/** Presence and sleep, which the page header already states. */
 const PRESENCE_KEYS: ReadonlySet<string> = new Set([
   DEVICE_SIGNAL_KEYS.OFFLINE,
   DEVICE_SIGNAL_KEYS.LAST_SEEN,
+  DEVICE_SIGNAL_KEYS.SLEEP,
 ]);
 
 /**

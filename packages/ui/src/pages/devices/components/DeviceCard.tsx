@@ -14,6 +14,7 @@ import { Meter } from '@/components/ui/Meter';
 import { SignalStrength } from '@/components/ui/SignalStrength';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { SignalValue } from '@/components/devices/SignalValue';
+import { SleepSummary } from '@/components/devices/SleepSummary';
 import { getSignalIcon } from '@/components/devices/signalIcons';
 import { useDeviceSlots } from '@/hooks/useDeviceSlots';
 import { useHeldPrevious } from '@/hooks/useHeldPrevious';
@@ -191,8 +192,16 @@ const MetaSignalLine: React.FC<{ entry: RankedSignal }> = ({ entry }) => {
       <span className="device-card-meta-icon" aria-hidden="true">
         {getSignalIcon(signal.icon)}
       </span>
-      <span className="device-card-meta-label">{label}</span>
-      <MetaReading signal={signal} tone={tone} label={label} />
+      {signal.key === DEVICE_SIGNAL_KEYS.SLEEP ? (
+        <span className="device-card-meta-sentence">
+          <SleepSummary value={signal.value} />
+        </span>
+      ) : (
+        <>
+          <span className="device-card-meta-label">{label}</span>
+          <MetaReading signal={signal} tone={tone} label={label} />
+        </>
+      )}
     </div>
   );
 };

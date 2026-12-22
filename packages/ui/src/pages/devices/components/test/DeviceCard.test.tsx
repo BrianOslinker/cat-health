@@ -8,6 +8,7 @@ import {
   type DeviceListItemDTO,
   type DeviceSignal,
   type DeviceSignalKey,
+  type GetSettingsResponseDTO,
 } from 'shared';
 
 import DeviceCard, { type DeviceCardPreview } from '../DeviceCard.tsx';
@@ -104,12 +105,16 @@ function cardTree(
 async function renderCard(
   overrides: Partial<DeviceListItemDTO> = {},
   preview?: DeviceCardPreview,
+  settings: Partial<GetSettingsResponseDTO> = {},
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
   queryClients.push(client);
-  client.setQueryData(['settings'], createDefaultSettingsResponse());
+  client.setQueryData(['settings'], {
+    ...createDefaultSettingsResponse(),
+    ...settings,
+  });
 
   const view = await renderWithProviders(cardTree(client, overrides, preview), {
     router: { initialEntries: ['/devices'] },
@@ -344,5 +349,59 @@ describe('DeviceCard', () => {
   it('keeps the type icon when no preview cell is passed', async () => {
     await renderCard({ camera_link: { camera_id: 9 } });
     assert.deepEqual(previewCells(), []);
+  });
+});
+
+describe('DeviceCard of a box that sleeps', () => {
+  /* 15:00 on 22 December in the household, nine hours ahead of UTC. */
+  const NOW = Date.parse('2026-12-22T06:00:00.000Z');
+  const household = { timezone: 'Asia/Tokyo', time_format: 'h24' } as const;
+
+  const asleepUntil = (value: string) =>
+    signal(DEVICE_SIGNAL_KEYS.SLEEP, {
+      value: { kind: 'timestamp', value },
+      icon: 'clock',
+    });
+
+  const renderBox = (signals: DeviceSignal[]) =>
+    renderCard({ type: 'litterbox', signals }, undefined, household);
+
+  it('says when the next check-in is due, in the household time zone', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: NOW });
+    await renderBox([asleepUntil('2026-12-22T06:40:00.000Z')]);
+
+    assert.ok(within(card()).getByText('Asleep, next check-in by 15:40'));
+  });
+
+  it('says a late check-in was due, rather than naming a next one in the past', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: NOW });
+    await renderBox([asleepUntil('2026-12-22T05:40:00.000Z')]);
+
+    assert.ok(within(card()).getByText('Asleep, check-in was due at 14:40'));
+  });
+
+  it('names the day of a check-in that is not due today', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: NOW });
+    await renderBox([asleepUntil('2026-12-22T18:40:00.000Z')]);
+
+    assert.ok(
+      within(card()).getByText('Asleep, next check-in by Dec 23, 2026, 03:40'),
+    );
+  });
+
+  it('reads offline, and nothing of sleep, once the box is overdue', async () => {
+    await renderCard({
+      type: 'litterbox',
+      status: 'offline',
+      signals: [
+        signal(DEVICE_SIGNAL_KEYS.OFFLINE, {
+          value: { kind: 'timestamp', value: '2026-12-21T06:00:00.000Z' },
+          severity: { kind: 'hours', value: 24 },
+        }),
+      ],
+    });
+
+    assert.ok(within(card()).getByText('Offline'));
+    assert.equal(within(card()).queryByText(/Asleep/), null);
   });
 });
