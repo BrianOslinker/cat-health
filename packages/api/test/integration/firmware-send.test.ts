@@ -87,11 +87,15 @@ describe('sending firmware to a battery box', () => {
   };
 
   /** Points the account at a new broker and waits for the app to subscribe. */
-  const connectTo = async (next: MockBroker, start: () => Promise<void>) => {
+  const connectTo = async (
+    next: MockBroker,
+    start: () => Promise<void>,
+    options: { keep_messages?: boolean } = {},
+  ) => {
     broker = next;
     await ctx.db
       .updateTable('provider_account')
-      .set({ config: { url: next.url } })
+      .set({ config: { url: next.url, ...options } })
       .where('id', '=', accountId)
       .execute();
     await start();
@@ -126,14 +130,14 @@ describe('sending firmware to a battery box', () => {
     return found;
   };
 
-  const hear = async (topic: string, payload: string) => {
+  const hear = async (topic: string, payload: string, retain = false) => {
     const marker = `cathealth/marker/${Math.random()}`;
     let passed = false;
     const listen = (event: { topic: string }) => {
       passed ||= event.topic === marker;
     };
     eventBus.subscribe('mqtt.message', listen);
-    broker.publish(topic, payload);
+    broker.publish(topic, payload, retain);
     broker.publish(marker, '');
     await waitFor(() => passed, `${topic} to arrive`);
     eventBus.unsubscribe('mqtt.message', listen);
@@ -154,6 +158,12 @@ describe('sending firmware to a battery box', () => {
     assert.deepEqual([last.retain, last.qos], [true, 1]);
     return last.payload.toString();
   };
+  /** Without prompting the app, which would clear it whatever the result did. */
+  const noticeCleared = () =>
+    waitFor(
+      () => notices().at(-1)?.payload.length === 0,
+      'the notice to be cleared',
+    );
   const heldNotice = () => {
     const notice: Notice = JSON.parse(lastNotice());
     return notice;
@@ -453,10 +463,13 @@ describe('sending firmware to a battery box', () => {
       ['failed', 'checksum'],
     ] as const) {
       it(`is ${state}${reason ? ` with the reason ${reason}` : ''}`, async () => {
-        await says({ ota_send: id, ota_result: state, ota_reason: reason });
+        await hear(
+          `${NODE}/stats`,
+          checkIn({ ota_send: id, ota_result: state, ota_reason: reason }),
+        );
+        await noticeCleared();
 
         assert.deepEqual(await outcome(), { state, reason, finished: true });
-        assert.equal(lastNotice(), '');
       });
     }
 
@@ -569,6 +582,71 @@ describe('sending firmware to a battery box', () => {
         assert.equal((await outcome()).state, 'installed');
       });
     }
+  });
+
+  describe('a result from while the app was off', () => {
+    const endedAt = (nowSeconds() - 1800) * 1000;
+    let result: string;
+
+    /** Stops the app with a send waiting, and starts it on a new broker. */
+    const restart = async (
+      options: { keep_messages?: boolean },
+      queued: { topic: string; payload: Buffer }[] = [],
+    ) => {
+      await app.close();
+      await integrationManager.shutdown();
+      await broker.close();
+      integrationManager = createTestIntegrationManager(ctx.db, { eventBus });
+      await connectTo(
+        await startMockBroker({ answer: () => 0, queued }),
+        () => integrationManager.initialize(),
+        options,
+      );
+      app = await createTestApp(ctx, { integrationManager });
+    };
+
+    const endsOnce = async (retain: boolean) => {
+      await noticeCleared();
+      const ended = await sends();
+      assert.equal(ended.length, 1);
+      assert.equal(ended[0].state, 'went_back');
+      assert.equal(ended[0].reason, 'wifi');
+      assert.equal(ended[0].finishedAt, new Date(endedAt).toISOString());
+
+      await hear(`${NODE}/stats`, result, retain);
+      await (await box()).announceFirmware();
+      assert.deepEqual(await sends(), ended);
+      assert.equal(lastNotice(), '');
+    };
+
+    beforeEach(async () => {
+      await send(await upload());
+      await ctx.db
+        .updateTable('device_firmware_send')
+        .set({ sent_at: endedAt - 60_000 })
+        .execute();
+      result = checkIn({
+        at: endedAt / 1000,
+        ota_send: heldNotice().send,
+        ota_result: 'went_back',
+        ota_reason: 'wifi',
+      });
+    });
+
+    it('ends the send once when the broker replays the retained check-in', async () => {
+      await restart({});
+      await hear(`${NODE}/stats`, result, true);
+
+      await endsOnce(true);
+    });
+
+    it('ends the send once when the broker held the check-in for the app', async () => {
+      await restart({ keep_messages: true }, [
+        { topic: `${NODE}/stats`, payload: Buffer.from(result) },
+      ]);
+
+      await endsOnce(false);
+    });
   });
 
   describe('the download', () => {
