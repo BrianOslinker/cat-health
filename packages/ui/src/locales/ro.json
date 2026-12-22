@@ -1214,7 +1214,7 @@
       "waiting": "Se așteaptă litiera",
       "waiting_reason": "În așteptare: litiera a spus că nu încă ({{reason}})",
       "installed": "Instalată",
-      "installed_reason": "Instalată, deși nu a trecut propriul test ({{reason}}): nu exista o versiune anterioară la care să revină",
+      "installed_reason": "Instalată, deși nu a trecut propriul test ({{reason}})",
       "went_back": "A revenit la versiunea anterioară",
       "went_back_reason": "A revenit la versiunea anterioară: {{reason}}",
       "failed": "Eșuată",

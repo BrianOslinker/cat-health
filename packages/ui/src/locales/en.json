@@ -1288,7 +1288,7 @@
       "waiting": "Waiting for the box",
       "waiting_reason": "Waiting: the box said not yet ({{reason}})",
       "installed": "Installed",
-      "installed_reason": "Installed, although it failed its own test ({{reason}}): there was no earlier version to return to",
+      "installed_reason": "Installed, although it didn't pass its own test ({{reason}})",
       "went_back": "Went back to the earlier version",
       "went_back_reason": "Went back: {{reason}}",
       "failed": "Failed",

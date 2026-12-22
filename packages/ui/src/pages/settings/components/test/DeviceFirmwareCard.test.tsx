@@ -424,7 +424,7 @@ describe('the firmware card', () => {
     screen.getByText("Build b2: Went back: couldn't reach the broker");
     screen.getByText('Build b3: Failed: the downloaded file was damaged');
     screen.getByText(
-      "Build b4: Installed, although it failed its own test (the scale didn't respond): there was no earlier version to return to",
+      "Build b4: Installed, although it didn't pass its own test (the scale didn't respond)",
     );
   });
 
