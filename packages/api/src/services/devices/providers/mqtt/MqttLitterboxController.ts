@@ -1,0 +1,226 @@
+import {
+  decodeLitterboxVisitFrame,
+  type BoxCheckIn,
+  type DeviceStatus,
+  type LitterboxVisitTrailer,
+} from 'shared';
+import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
+import type { BoxCheckInEvent, MqttMessageEvent } from '../../EventBus.ts';
+import type { Device, DeviceController, ProviderDeps } from '../../types.ts';
+import {
+  contactFrom,
+  contactFromVisit,
+  offlineAtMs,
+  type BoxContact,
+} from './boxContact.ts';
+import {
+  CHECK_IN_TOPIC,
+  readAwake,
+  readCheckIn,
+  STATUS_TOPIC,
+  supersedes,
+  type HeardBox,
+  type HeardCheckIn,
+} from './heardBoxes.ts';
+
+const VISIT_RECORD_TOPIC = 'visit/last';
+/** The interval a box is judged by until its check-in names its own. */
+const DEFAULT_HEARTBEAT_S = 3600;
+/** How long the broker has to replay a check-in before the stored one counts. */
+const FIRST_CHECK_IN_WAIT_MS = 60_000;
+
+export interface MqttLitterboxOptions {
+  /** `<prefix>/<node>`, the root of everything the box publishes. */
+  topicRoot: string;
+  /** What the box said before this controller was made. */
+  heard?: HeardBox;
+}
+
+/**
+ * One litter box that sleeps and reaches the broker only when it wakes. It is
+ * online for as long as it checks in on schedule, asleep or not, and offline
+ * once `offlineAtMs` has passed. Its visit records take the same path as those
+ * of a box that stays connected.
+ */
+export class MqttLitterboxController implements DeviceController {
+  readonly deviceId: number;
+  private readonly deps: ProviderDeps;
+  private readonly accountId: number;
+  private readonly options: MqttLitterboxOptions;
+  /** From the last run, or from before the account last lost its broker. */
+  private readonly storedContactMs: number | null;
+  private readonly visits: LitterboxVisitTracker;
+  private readonly onMqttMessage = (event: MqttMessageEvent) =>
+    this.handleMessage(event);
+  private heard: HeardCheckIn | undefined;
+  private contact: BoxContact | null = null;
+  /** What the status topic said before there was a contact to put it on. */
+  private saidAwake = false;
+  private overdue: NodeJS.Timeout | undefined;
+  /** Set by an unreadable check-in and cleared by the next good one. */
+  private unreadable = false;
+
+  constructor(
+    device: Device,
+    deps: ProviderDeps,
+    options: MqttLitterboxOptions,
+  ) {
+    this.deviceId = device.id;
+    this.accountId = device.provider_account_id;
+    this.storedContactMs = device.last_seen;
+    this.deps = deps;
+    this.options = options;
+    this.visits = new LitterboxVisitTracker(this.deviceId, {
+      db: deps.db,
+      eventBus: deps.eventBus,
+      logger: deps.logger,
+      readCounters: () => ({}),
+    });
+  }
+
+  async connect(): Promise<void> {
+    this.deps.eventBus.unsubscribe('mqtt.message', this.onMqttMessage);
+    this.deps.eventBus.subscribe('mqtt.message', this.onMqttMessage);
+
+    const { heard } = this.options;
+    if (heard?.checkIn) this.takeCheckIn(heard.checkIn);
+    if (heard?.awake !== undefined) this.setAwake(heard.awake);
+    if (!this.contact) this.awaitFirstCheckIn();
+  }
+
+  async disconnect(): Promise<void> {
+    this.deps.eventBus.unsubscribe('mqtt.message', this.onMqttMessage);
+    clearTimeout(this.overdue);
+    this.visits.dispose();
+    this.deps.presence.reportOffline(this.deviceId);
+  }
+
+  getStatus(): DeviceStatus {
+    if (!this.contact) return 'unknown';
+    return Date.now() < offlineAtMs(this.contact) ? 'online' : 'offline';
+  }
+
+  lastCheckIn(): BoxCheckIn | null {
+    return this.heard?.checkIn ?? null;
+  }
+
+  /** When the box was last there, or null until it is heard from. */
+  lastContact(): BoxContact | null {
+    return this.contact;
+  }
+
+  private handleMessage(event: MqttMessageEvent): void {
+    if (event.accountId !== this.accountId) return;
+    const { topicRoot } = this.options;
+    switch (event.topic) {
+      case `${topicRoot}/${CHECK_IN_TOPIC}`:
+        return this.handleCheckIn(event);
+      case `${topicRoot}/${STATUS_TOPIC}`:
+        return this.setAwake(readAwake(event.payload));
+      case `${topicRoot}/${VISIT_RECORD_TOPIC}`:
+        return this.handleVisitRecord(event);
+    }
+  }
+
+  private handleCheckIn(event: MqttMessageEvent): void {
+    // An empty message is a retained one being cleared.
+    if (event.payload.length === 0) return;
+    const heard = readCheckIn(event, Date.now());
+    if (!heard) {
+      if (!this.unreadable) {
+        this.deps.logger.warn(
+          `[Litterbox ${this.deviceId}] ${event.topic}: check-in not usable`,
+        );
+      }
+      this.unreadable = true;
+      return;
+    }
+    this.unreadable = false;
+    this.takeCheckIn(heard);
+  }
+
+  private takeCheckIn(heard: HeardCheckIn): void {
+    if (!supersedes(heard, this.heard)) return;
+    this.heard = heard;
+    const { checkIn, receivedAtMs, replayed } = heard;
+    const previous = this.contact ?? this.storedContact(checkIn.heartbeat_s);
+    this.setContact(contactFrom(checkIn, receivedAtMs, replayed, previous));
+
+    const event: BoxCheckInEvent = { deviceId: this.deviceId, checkIn };
+    this.deps.eventBus.publish('box.checkin', event);
+  }
+
+  private handleVisitRecord(event: MqttMessageEvent): void {
+    const decoded = decodeLitterboxVisitFrame(event.payload);
+    if (!decoded.ok) {
+      this.deps.logger.warn(
+        `[Litterbox ${this.deviceId}] ${event.topic}: visit record not usable (${decoded.reason})`,
+      );
+      return;
+    }
+    this.takeVisitTime(decoded.frame.trailer);
+    this.visits
+      .ingestFrame(decoded.frame, event.payload)
+      .then((outcome) => {
+        this.deps.logger.log(
+          `[Litterbox ${this.deviceId}] ${event.topic}: ${outcome}`,
+        );
+      })
+      .catch((error) => {
+        this.deps.logger.error(
+          `[Litterbox ${this.deviceId}] ${event.topic}: ingest failed`,
+          error,
+        );
+      });
+  }
+
+  /** Only a contact already known is moved: a visit names no interval. */
+  private takeVisitTime({ clock_valid, ended }: LitterboxVisitTrailer): void {
+    if (!clock_valid || !this.contact) return;
+    this.setContact(contactFromVisit(ended * 1000, Date.now(), this.contact));
+  }
+
+  private setAwake(awake: boolean): void {
+    this.saidAwake = awake;
+    if (this.contact) this.contact = { ...this.contact, awake };
+  }
+
+  private setContact(contact: BoxContact | null): void {
+    if (!contact || contact === this.contact) return;
+    this.contact = contact;
+    if (Date.now() < offlineAtMs(contact)) {
+      this.deps.presence.reportOnline(this.deviceId, contact.atMs);
+    }
+    this.watch(contact, 0);
+  }
+
+  private storedContact(heartbeatS: number): BoxContact | null {
+    if (this.storedContactMs === null) return null;
+    return { atMs: this.storedContactMs, heartbeatS, awake: this.saidAwake };
+  }
+
+  /**
+   * A broker that has lost its retained check-in leaves a box nothing to be
+   * judged by, and a status stored as online would stand for ever.
+   */
+  private awaitFirstCheckIn(): void {
+    const stored = this.storedContact(DEFAULT_HEARTBEAT_S);
+    if (stored) this.watch(stored, FIRST_CHECK_IN_WAIT_MS);
+  }
+
+  /** Reports the box offline when `contact` runs out, `minWaitMs` from now at the soonest. */
+  private watch(contact: BoxContact, minWaitMs: number): void {
+    clearTimeout(this.overdue);
+    const lost = () =>
+      this.deps.presence.reportOffline(this.deviceId, {
+        lastActivityMs: contact.atMs,
+      });
+    const waitMs = Math.max(offlineAtMs(contact) - Date.now(), minWaitMs);
+    if (waitMs <= 0) {
+      lost();
+      return;
+    }
+    this.overdue = setTimeout(lost, waitMs);
+    this.overdue.unref();
+  }
+}

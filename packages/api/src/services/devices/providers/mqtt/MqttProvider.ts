@@ -13,13 +13,11 @@ export class MqttProvider implements DeviceProvider {
   readonly name = 'mqtt';
   readonly category = 'service';
   readonly internal = false;
-  /*
-   * The account is a broker connection, not yet a source of hardware. Device
-   * discovery under our own topic prefix comes later; until then an account
-   * legally owns nothing, the same shape an inference account has.
-   */
+  /** A broker connection first; the devices it owns are litter boxes that sleep. */
   readonly capabilities: ProviderCapabilities = {
-    supported_device_types: [],
+    supports_discovery: true,
+    supported_device_types: ['litterbox'],
+    supports_visit_rules: true,
     offers_mqtt_transport: true,
   };
   /** A broker on the LAN: come back quickly, and nobody upstream to spare. */

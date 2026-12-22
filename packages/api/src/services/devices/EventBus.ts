@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import type { EventType } from 'shared';
+import type { BoxCheckIn, EventType } from 'shared';
 
 export interface ActivityStartEvent {
   deviceId: number;
@@ -39,6 +39,17 @@ export interface MqttMessageEvent {
   topic: string;
   payload: Buffer;
   retain: boolean;
+  /** Possibly kept by the broker since before this connection, though not retained. */
+  held?: boolean;
+}
+
+/**
+ * A battery box's newest check-in, published as `box.checkin`. The same one
+ * comes again whenever the broker replays it or the device is reloaded.
+ */
+export interface BoxCheckInEvent {
+  deviceId: number;
+  checkIn: BoxCheckIn;
 }
 
 /**

@@ -8,8 +8,10 @@ import { startMockBroker, type MockBroker } from './mockBroker.ts';
 describe('MqttProvider', () => {
   const provider = new MqttProvider();
 
-  it('registers no device types yet', () => {
-    assert.deepEqual(provider.capabilities.supported_device_types, []);
+  it('registers litter boxes and nothing else', () => {
+    assert.deepEqual(provider.capabilities.supported_device_types, [
+      'litterbox',
+    ]);
   });
 
   it('accepts a bare broker URL and every supported scheme', () => {

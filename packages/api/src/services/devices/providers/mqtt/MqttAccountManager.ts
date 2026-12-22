@@ -1,7 +1,10 @@
 import mqtt, { type MqttClient } from 'mqtt';
 import {
+  isValidMqttNode,
+  MqttLitterboxConfigSchema,
   MqttRuntimeStateSchema,
   parseWithSchema,
+  type DeviceType,
   type MqttAccountConfig,
   type MqttRuntimeState,
 } from 'shared';
@@ -37,17 +40,21 @@ import {
   type MqttCommand,
 } from './mqttCommands.ts';
 import { HeldCommandGate } from './HeldCommandGate.ts';
+import { HeardBoxes } from './heardBoxes.ts';
+import { MqttLitterboxController } from './MqttLitterboxController.ts';
 import { ProviderPermanentError } from '../../providerFailure.ts';
 
 const OFFLINE_ANNOUNCE_TIMEOUT_MS = 1_000;
+/** How long after subscribing the retained check-ins may take to arrive. */
+const RETAINED_WAIT_MS = 1_000;
 
 /**
  * Owns the one connection to a broker. Ingest, Home Assistant publishing and
  * the diagnostic-blob path all multiplex over it. It subscribes to the
  * account's topic prefix and republishes what devices send on the EventBus as
  * `mqtt.message`, publishes for the app under the prefix's hub node, and
- * carries out the device commands sent there when it accepts them. It
- * registers no devices yet.
+ * carries out the device commands sent there when it accepts them. Its
+ * devices are the battery litter boxes that check in under the prefix.
  */
 export class MqttAccountManager implements AccountManager {
   readonly accountId: number;
@@ -59,6 +66,10 @@ export class MqttAccountManager implements AccountManager {
   private lastFailure: unknown = null;
   private readonly connectedListeners = new Set<() => void>();
   private transport: MqttTransport | undefined;
+  private readonly controllers = new Map<number, MqttLitterboxController>();
+  private readonly heardBoxes: HeardBoxes;
+  /** Settles once the broker has had time to replay what it retains. */
+  private replayed: Promise<void> = Promise.resolve();
 
   constructor(account: ProviderAccount, deps: AccountDeps) {
     this.accountId = account.id;
@@ -68,6 +79,7 @@ export class MqttAccountManager implements AccountManager {
       throw new Error('MQTT account config must include a broker URL');
     }
     this.config = config;
+    this.heardBoxes = new HeardBoxes(topicPrefixOf(config));
     this.runtime = {
       ...(parseWithSchema(MqttRuntimeStateSchema, account.runtime_state) ?? {}),
     };
@@ -78,9 +90,12 @@ export class MqttAccountManager implements AccountManager {
    * a broker that is down at startup must not hold every other account's
    * initialization hostage. Reconnects are off; a closed connection is
    * reported through `deps.health`, whose backoff is the only retry.
+   * The controllers come first, because a broker hands over the messages it
+   * kept as soon as it accepts the connection.
    */
   async initialize(): Promise<void> {
     const clientId = await this.ensureClientId();
+    await this.createControllers();
     const availability = hubAvailabilityTopic(this.config, clientId);
     const ownTopics = `${hubTopicRoot(this.config)}/`;
     const client = mqtt.connect(
@@ -98,6 +113,10 @@ export class MqttAccountManager implements AccountManager {
       }),
     );
     const gate = this.heldCommandGate(clientId);
+    let replayDone = () => {};
+    this.replayed = new Promise((resolve) => {
+      replayDone = resolve;
+    });
     client.on('connect', () => {
       this.lastFailure = null;
       this.deps.logger.log(
@@ -114,6 +133,7 @@ export class MqttAccountManager implements AccountManager {
     });
     client.on('close', () => {
       gate?.close();
+      replayDone();
       if (this.client !== client) return;
       const cause = this.lastFailure;
       const reason = cause
@@ -141,7 +161,10 @@ export class MqttAccountManager implements AccountManager {
         topic,
         payload,
         retain: packet.retain,
+        ...(gate?.holding ? { held: true } : {}),
       };
+      // Before the bus, so a controller made while it runs is handed this too.
+      this.heardBoxes.note(event, Date.now());
       this.deps.eventBus.publish('mqtt.message', event);
     });
     // Queued until CONNACK and re-sent by MQTT.js after every reconnect.
@@ -150,8 +173,10 @@ export class MqttAccountManager implements AccountManager {
         this.deps.logger.warn(
           `MQTT account ${this.accountId} could not subscribe: ${error.message}`,
         );
+        replayDone();
         return;
       }
+      setTimeout(replayDone, RETAINED_WAIT_MS).unref();
       gate?.ask(client);
     });
     this.client = client;
@@ -159,16 +184,17 @@ export class MqttAccountManager implements AccountManager {
   }
 
   /**
-   * A kept session hands over the commands sent while the app was off, which
-   * must not run now. A clean session holds none, so it needs no gate.
+   * A kept session hands over what was sent while the app was off: commands
+   * that must not run now, and check-ins that are not new. A clean session
+   * holds none, so it needs no gate.
    */
   private heldCommandGate(clientId: string): HeldCommandGate | undefined {
-    const { keep_messages, accept_commands } = this.config;
-    if (!keep_messages || !accept_commands || !this.deps.controls) return;
+    if (!this.config.keep_messages) return;
     return new HeldCommandGate(
       hubCatchUpTopic(this.config, clientId),
       this.accountId,
       this.deps.logger,
+      this.config.accept_commands === true && this.deps.controls !== undefined,
     );
   }
 
@@ -254,9 +280,17 @@ export class MqttAccountManager implements AccountManager {
 
   /**
    * The will only speaks for a connection that drops, so a shutdown says
-   * `offline` itself before hanging up.
+   * `offline` itself before hanging up. The controllers listen until it has.
    */
   async shutdown(): Promise<void> {
+    await this.disconnect();
+    for (const controller of this.controllers.values()) {
+      await controller.disconnect();
+    }
+    this.controllers.clear();
+  }
+
+  private async disconnect(): Promise<void> {
     const client = this.client;
     this.client = null;
     this.connectedListeners.clear();
@@ -336,13 +370,81 @@ export class MqttAccountManager implements AccountManager {
     return this.runtime.client_id;
   }
 
+  private async createControllers(): Promise<void> {
+    const devices = await this.deps.db
+      .selectFrom('device')
+      .selectAll()
+      .where('provider_account_id', '=', this.accountId)
+      .where('enabled', '=', 1)
+      .execute();
+    for (const device of devices) {
+      try {
+        this.instantiateDeviceController(device);
+      } catch (error) {
+        this.deps.logger.error(
+          `MQTT account ${this.accountId}: device ${device.id} could not be loaded:`,
+          error,
+        );
+      }
+    }
+  }
+
   async discoverDevices(): Promise<DiscoveredDevice[]> {
-    return [];
+    await this.replayed;
+    return this.heardBoxes.litterboxes().map((node) => ({
+      externalId: node,
+      name: node,
+      type: 'litterbox',
+      config: { node },
+    }));
   }
 
   instantiateDeviceController(device: Device): DeviceController {
-    throw new Error(
-      `Unsupported device type for MQTT provider: ${device.type}`,
-    );
+    const existing = this.controllers.get(device.id);
+    if (existing) return existing;
+
+    if (device.type !== 'litterbox') {
+      throw new Error(
+        `Unsupported device type for MQTT provider: ${device.type}`,
+      );
+    }
+    const node = boxNodeOf(device.config);
+    const controller = new MqttLitterboxController(device, this.deps, {
+      topicRoot: `${topicPrefixOf(this.config)}/${node}`,
+      heard: this.heardBoxes.get(node),
+    });
+    this.controllers.set(device.id, controller);
+    controller.connect().catch((error) => {
+      this.deps.logger.error(
+        `MQTT account ${this.accountId}: device ${device.id} failed to start:`,
+        error,
+      );
+    });
+    return controller;
   }
+
+  async invalidateDeviceController(deviceId: number): Promise<void> {
+    const controller = this.controllers.get(deviceId);
+    if (!controller) return;
+    this.controllers.delete(deviceId);
+    await controller.disconnect();
+  }
+
+  async validateDeviceConfig({
+    config,
+  }: {
+    type: DeviceType;
+    config: unknown;
+  }): Promise<void> {
+    boxNodeOf(config);
+  }
+}
+
+/** The topic level a registered box publishes on; throws without a usable one. */
+function boxNodeOf(config: unknown): string {
+  const node = parseWithSchema(MqttLitterboxConfigSchema, config)?.node;
+  if (node === undefined || !isValidMqttNode(node)) {
+    throw new Error('Device config must name the MQTT node of the box');
+  }
+  return node;
 }

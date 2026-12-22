@@ -379,7 +379,8 @@ describe('litter box rules API', () => {
     const flagged = res
       .json<{ name: string; capabilities: { supports_visit_rules?: true } }[]>()
       .filter((provider) => provider.capabilities.supports_visit_rules)
-      .map((provider) => provider.name);
-    assert.deepEqual(flagged, ['esphome']);
+      .map((provider) => provider.name)
+      .sort();
+    assert.deepEqual(flagged, ['esphome', 'mqtt']);
   });
 });
