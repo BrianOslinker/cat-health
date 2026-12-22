@@ -293,6 +293,12 @@ export interface DeviceProvider {
     nextConfig: unknown;
   }): boolean;
   /**
+   * The `external_id` a device with this config goes by, asked when an edit
+   * points the row at other hardware. Omit when the id does not come from the
+   * config.
+   */
+  externalIdFor?(config: unknown): string | undefined;
+  /**
    * Try the config against the remote before it is written. Account create
    * and config PATCH both call this; throw with a user-facing message to
    * reject the write with 400. Omit when the provider has nothing to reach
@@ -370,6 +376,8 @@ export interface DeviceIntegrationContext {
     providerName: string,
     args: { previousConfig: unknown; nextConfig: unknown },
   ): boolean;
+  /** See DeviceProvider.externalIdFor; undefined when the provider has none. */
+  externalIdFor(providerName: string, config: unknown): string | undefined;
   /** See DeviceProvider.deviceModel; `null` when the provider has none. */
   deviceModel(
     providerName: string,

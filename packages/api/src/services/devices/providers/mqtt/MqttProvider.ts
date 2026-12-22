@@ -38,6 +38,11 @@ export class MqttProvider implements DeviceProvider {
     return parseMqttAccountConfig(config) !== undefined;
   }
 
+  /** Discovery marks a node as added by this, and it is unique per account. */
+  externalIdFor(config: unknown): string | undefined {
+    return parseWithSchema(MqttLitterboxConfigSchema, config)?.node;
+  }
+
   /** The node is the box; every other key only describes it. */
   pointsElsewhere({
     previousConfig,

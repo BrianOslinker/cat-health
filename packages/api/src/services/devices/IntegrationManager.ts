@@ -173,6 +173,10 @@ export class IntegrationManager
     return this.providers.get(providerName)?.pointsElsewhere?.(args) ?? false;
   }
 
+  externalIdFor(providerName: string, config: unknown): string | undefined {
+    return this.providers.get(providerName)?.externalIdFor?.(config);
+  }
+
   deviceModel(
     providerName: string,
     device: { type: DeviceType; config: unknown },

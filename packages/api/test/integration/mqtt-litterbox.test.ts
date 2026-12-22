@@ -727,6 +727,26 @@ describe('battery litter box over MQTT', () => {
         });
       });
 
+      it('is known by the new node, which frees the old one', async () => {
+        const moved = (
+          await patch({ config: { node: 'litterbox3' } })
+        ).json<GetDeviceResponseDTO>();
+
+        assert.equal(moved.external_id, 'litterbox3');
+      });
+
+      it('refuses a node another box of the account already has', async () => {
+        await insertDevice(ctx.db, {
+          provider_account_id: accountId,
+          external_id: 'litterbox3',
+          config: { node: 'litterbox3' },
+        });
+
+        const reply = await patch({ config: { node: 'litterbox3' } });
+
+        assert.equal(reply.statusCode, 400);
+      });
+
       it('forgets the old box while switched off, too', async () => {
         await say(`${NODE}/stats`, checkIn({ at: old }));
         await patch({ enabled: false });

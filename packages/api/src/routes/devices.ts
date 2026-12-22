@@ -1296,6 +1296,26 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           existing.provider,
           { previousConfig, nextConfig },
         );
+        const externalId = pointsElsewhere
+          ? integrationManager.externalIdFor(existing.provider, nextConfig)
+          : undefined;
+        if (externalId !== undefined) {
+          const holder = await db
+            .selectFrom('device')
+            .select('name')
+            .where('provider_account_id', '=', existing.provider_account_id)
+            .where('external_id', '=', externalId)
+            .where('id', '!=', id)
+            .executeTakeFirst();
+          if (holder) {
+            return reply.code(400).send({
+              statusCode: 400,
+              error: 'Bad Request',
+              message: `"${externalId}" is already added as ${holder.name}`,
+            });
+          }
+          updateData.external_id = externalId;
+        }
         updateData.config = JSON.stringify(nextConfig);
       }
 
