@@ -33,10 +33,9 @@ export interface LitterboxAdvancedDetailsProps {
  * tell urination from defecation, so the eliminating row carries both the
  * number and the verdict it produced.
  *
- * The threshold itself is deliberately not drawn. It lives on the API's
- * `StateAnalyzer` as a per-device setting that never reaches the event, so any
- * line the UI drew here would be a second copy of a number it cannot read.
- * When the device's configured threshold is on the DTO, this is where it goes.
+ * The threshold itself is deliberately not drawn. A visit the app judged
+ * records the rules it used on `data.analysis`, threshold included; older
+ * visits carry none, and this page reads neither.
  */
 const LitterboxAdvancedDetails: React.FC<LitterboxAdvancedDetailsProps> = ({
   data,

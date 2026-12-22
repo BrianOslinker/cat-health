@@ -218,3 +218,19 @@ describe('EventEditForm on a phone', () => {
     assert.ok((trigger as HTMLButtonElement).disabled);
   });
 });
+
+/* Desktop: no media query is set, so the fields sit in the form itself. */
+describe('EventEditForm after a weight correction', () => {
+  it('says that later visits are judged again, not only re-identified', async () => {
+    const user = userEvent.setup();
+    await renderPhoneEditForm();
+
+    await user.type(screen.getByLabelText('Cat weight'), '4.2');
+
+    assert.ok(
+      screen.getByText(
+        /re-identify visits after this one .* Pee or poop is judged again too, by the saved rules\./,
+      ),
+    );
+  });
+});

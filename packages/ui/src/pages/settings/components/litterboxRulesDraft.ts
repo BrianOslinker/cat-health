@@ -105,6 +105,8 @@ function keepEdits<T extends object>(base: T, draft: T, next: T): T {
 /**
  * A draft moved from the rules it was edited against onto newer ones: edited
  * and unreadable fields stay, the rest and the list of pets come from `next`.
+ * A "longest pee" the newer rule hides takes its value from `next` too, since
+ * nobody can see or mend what was typed there.
  */
 export function rebaseDraft(
   base: LitterboxRulesDraft,
@@ -120,25 +122,38 @@ export function rebaseDraft(
     }),
     unreadable: draft.unreadable,
   };
+  const hidden = new Set(
+    rebased.pets
+      .filter((pet) => pet.rule === 'wobble')
+      .map((pet) => fieldKey(pet.pet_id, 'longest_pee_s')),
+  );
+  const unreadable = draft.unreadable.filter(
+    (key) =>
+      !hidden.has(key) &&
+      (key.startsWith('box.') ||
+        next.pets.some((pet) => key.startsWith(`${pet.pet_id}.`))),
+  );
   /* An unreadable field reports '', which `keepEdits` can take for unedited. */
   const blank = <T extends object>(petId: number | null, fields: T): T => ({
     ...fields,
     ...Object.fromEntries(
       Object.keys(fields)
-        .filter((field) =>
-          draft.unreadable.includes(`${petId ?? 'box'}.${field}`),
-        )
+        .filter((field) => unreadable.includes(`${petId ?? 'box'}.${field}`))
         .map((field) => [field, '']),
     ),
   });
   return {
     box: blank(null, rebased.box),
-    pets: rebased.pets.map((pet) => blank(pet.pet_id, pet)),
-    unreadable: draft.unreadable.filter(
-      (key) =>
-        key.startsWith('box.') ||
-        next.pets.some((pet) => key.startsWith(`${pet.pet_id}.`)),
-    ),
+    pets: rebased.pets.map((pet) => {
+      const saved = next.pets.find((p) => p.pet_id === pet.pet_id);
+      return blank(
+        pet.pet_id,
+        saved && hidden.has(fieldKey(pet.pet_id, 'longest_pee_s'))
+          ? { ...pet, longest_pee_s: saved.longest_pee_s }
+          : pet,
+      );
+    }),
+    unreadable,
   };
 }
 

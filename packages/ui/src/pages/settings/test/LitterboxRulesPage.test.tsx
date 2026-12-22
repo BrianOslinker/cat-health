@@ -115,6 +115,7 @@ interface Seed {
   device?: Record<string, unknown>;
   rules?: LitterboxRulesDTO;
   pets?: { id: number; name: string; closed_at: string | null }[];
+  numberFormat?: 'decimal_comma';
 }
 
 async function renderAt(path: string, seed: Seed = {}) {
@@ -125,7 +126,10 @@ async function renderAt(path: string, seed: Seed = {}) {
     },
   });
   queryClients.push(client);
-  client.setQueryData(['settings'], createDefaultSettingsResponse());
+  client.setQueryData(['settings'], {
+    ...createDefaultSettingsResponse(),
+    ...(seed.numberFormat ? { number_format: seed.numberFormat } : {}),
+  });
   client.setQueryData(['pets'], seed.pets ?? PETS);
   if (seed.rules) client.setQueryData(['litterboxRules', 5], seed.rules);
   client.setQueryData(['devices'], []);
@@ -183,7 +187,9 @@ const button = (name: string) =>
   screen.getByRole<HTMLButtonElement>('button', { name });
 const saveButton = () => button('Save Changes');
 const rescoreSwitch = () =>
-  screen.getByRole('switch', { name: 'Also re-score past visits' });
+  screen.getByRole('switch', {
+    name: 'Also re-score past visits in this box',
+  });
 
 async function retype(
   user: ReturnType<typeof userEvent.setup>,
@@ -202,6 +208,64 @@ describe('LitterboxRulesPage', () => {
     assert.equal(field('This box', 'Most movement').value, '');
     assert.equal(field('Light cat', 'Minimum still').placeholder, '7');
     assert.ok(group('Heavy cat').getByRole('radio', { name: 'Wobble' }));
+    assert.equal(saveButton().disabled, true);
+  });
+
+  it('says how far each setting reaches', async () => {
+    await renderRulesPage();
+
+    assert.ok(
+      group('This box').getByText(
+        "Wobble is how much the weight moves while the cat is still: a steady cat is peeing, a moving one is pooping. Still moments shorter than the minimum don't count, and two that are closer together than the merge gap count as one.",
+      ),
+    );
+    const catNote = screen.getByText(
+      "Cat rules apply to every litter box. An empty time uses this box's value.",
+    );
+    assert.equal(
+      catNote.nextElementSibling,
+      screen.getByRole('region', { name: 'Light cat' }),
+    );
+    assert.equal(field('This box', 'Most movement').placeholder, 'No limit');
+    assert.ok(
+      screen.getByText(
+        'Visits you reviewed stay as they are, and waste weights never change.',
+      ),
+    );
+  });
+
+  it("writes a range in the user's number format", async () => {
+    const user = userEvent.setup();
+    await renderRulesPage({ numberFormat: 'decimal_comma' });
+
+    await retype(user, field('This box', 'Most movement'), '0');
+
+    assert.equal(
+      group('This box').getByRole('alert').textContent,
+      'Enter a number from 0,5 to 100',
+    );
+  });
+
+  it('forgets unreadable text in a field the new rules hide', async () => {
+    const duration = {
+      ...RULES,
+      pets: [{ ...RULES.pets[0], rule: 'duration' as const }, RULES.pets[1]],
+    };
+    const { client } = await renderRulesPage({ rules: duration });
+    const input = field('Light cat', 'Longest pee');
+    Object.defineProperty(input, 'validity', {
+      get: () => ({ badInput: true }),
+    });
+    fireEvent.input(input, { target: { value: '' } });
+    assert.equal(saveButton().disabled, true);
+
+    client.setQueryData(['litterboxRules', 5], RULES);
+
+    await waitFor(() =>
+      assert.equal(group('Light cat').queryByLabelText('Longest pee'), null),
+    );
+    assert.equal(button('Preview changes').disabled, false);
+    /* Nothing is left that differs from what is saved. */
     assert.equal(saveButton().disabled, true);
   });
 

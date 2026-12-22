@@ -96,7 +96,7 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
   onLeave,
 }) => {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatters();
+  const { formatDateTime, formatNumber } = useFormatters();
   const save = useSaveLitterboxRules(deviceId);
   const preview = usePreviewLitterboxRules(deviceId);
   const rescore = useRescoreLitterboxVisits(deviceId);
@@ -148,8 +148,8 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
     if (!error) return undefined;
     if (error.kind === 'range') {
       return t('litterbox_rules.error_range', {
-        minimum: error.minimum,
-        maximum: error.maximum,
+        minimum: formatNumber(error.minimum),
+        maximum: formatNumber(error.maximum),
       });
     }
     return t(`litterbox_rules.error_${error.kind}`);
@@ -263,11 +263,13 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
     field: Exclude<LitterboxRuleField, 'longest_pee_s'>,
     label: string,
     unit: 'g' | 's',
+    placeholder?: string,
   ) => (
     <NumberTile
       label={label}
       field={field}
       unit={unit}
+      placeholder={placeholder}
       value={draft.box[field]}
       error={errorText(null, field)}
       disabled={isSaving}
@@ -294,7 +296,10 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
         <p className="rules-note">{t('litterbox_rules.note')}</p>
 
         <section aria-label={t('litterbox_rules.this_box')}>
-          <SectionHeader size="compact">
+          <SectionHeader
+            size="compact"
+            subtitle={t('litterbox_rules.this_box_help')}
+          >
             {t('litterbox_rules.this_box')}
           </SectionHeader>
           <ResponsiveTileGrid>
@@ -322,6 +327,7 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
               'max_movement_g',
               t('litterbox_rules.max_movement_label'),
               'g',
+              t('litterbox_rules.max_movement_placeholder'),
             )}
             <ControlTile
               label={t('litterbox_rules.cat_weight_label')}
@@ -349,6 +355,10 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
             />
           </ResponsiveTileGrid>
         </section>
+
+        {groups.length > 0 && (
+          <p className="rules-note">{t('litterbox_rules.cats_help')}</p>
+        )}
 
         {groups.map(({ name, petDraft }) => {
           const petId = petDraft.pet_id;
