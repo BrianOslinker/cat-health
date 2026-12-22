@@ -14,7 +14,7 @@ import { SettingsFormPage } from '@/components/ui/SettingsFormPage';
 import { Switch } from '@/components/ui/Switch';
 import { FormError, FormShell, FormTile } from '@/components/ui/form';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
-import { useDraftForm, useUnsavedBlocker } from '@/hooks/form';
+import { useUnsavedBlocker } from '@/hooks/form';
 import {
   useDevice,
   useLitterboxRules,
@@ -29,7 +29,6 @@ import { ELIMINATION_LABEL_KEYS } from '@/lib/eventLabels';
 import { offerablePets } from '@/lib/pets';
 import { LitterboxRulesPreview } from './components/LitterboxRulesPreview';
 import {
-  draftFromRules,
   fieldKey,
   LITTERBOX_FIELD_LIMITS,
   readDraft,
@@ -37,6 +36,7 @@ import {
   type LitterboxRuleField,
   type PetDraft,
 } from './components/litterboxRulesDraft';
+import { useLitterboxRulesDraft } from './components/useLitterboxRulesDraft';
 import './LitterboxRulesPage.css';
 
 const PREVIEW_ROWS = 50;
@@ -50,6 +50,7 @@ interface NumberTileProps {
   error?: string;
   disabled: boolean;
   onChange: (value: string) => void;
+  onBadInput: (badInput: boolean) => void;
 }
 
 const NumberTile: React.FC<NumberTileProps> = ({
@@ -61,6 +62,7 @@ const NumberTile: React.FC<NumberTileProps> = ({
   error,
   disabled,
   onChange,
+  onBadInput,
 }) => (
   <ControlTile
     label={label}
@@ -75,6 +77,7 @@ const NumberTile: React.FC<NumberTileProps> = ({
     error={error}
     disabled={disabled}
     onChange={(next) => onChange(String(next))}
+    onBadInput={onBadInput}
   />
 );
 
@@ -98,31 +101,46 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
   const preview = usePreviewLitterboxRules(deviceId);
   const rescore = useRescoreLitterboxVisits(deviceId);
   const [alsoRescore, setAlsoRescore] = React.useState(false);
+  const isMounted = React.useRef(true);
+  React.useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
   const formId = React.useId();
   const rescoreId = `${formId}-rescore`;
 
-  const baseline = React.useMemo(() => draftFromRules(saved), [saved]);
-  const { draft, setDraft, isDirty, commit } = useDraftForm(baseline, {
-    baselineKey: JSON.stringify(baseline),
-  });
+  const { draft, setDraft, isDirty, commit, revision } =
+    useLitterboxRulesDraft(saved);
   const { blockerOpen, onConfirmLeave, onCancelLeave, markSaved } =
     useUnsavedBlocker(isDirty);
 
   const { rules, errors } = readDraft(draft, saved);
   const isSaving = save.isPending || rescore.isPending;
 
+  /* A preview, answered or still on its way, is of the values it was sent. */
+  const resetPreview = preview.reset;
+  React.useEffect(() => resetPreview(), [revision, resetPreview]);
+
   const patchBox = (patch: Partial<BoxDraft>) => {
-    preview.reset();
     setDraft((prev) => ({ ...prev, box: { ...prev.box, ...patch } }));
   };
   const patchPet = (petId: number, patch: Partial<PetDraft>) => {
-    preview.reset();
     setDraft((prev) => ({
       ...prev,
       pets: prev.pets.map((pet) =>
         pet.pet_id === petId ? { ...pet, ...patch } : pet,
       ),
     }));
+  };
+
+  const markUnreadable = (key: string, badInput: boolean) => {
+    setDraft((prev) => {
+      if (prev.unreadable.includes(key) === badInput) return prev;
+      const others = prev.unreadable.filter((other) => other !== key);
+      return { ...prev, unreadable: badInput ? [...others, key] : others };
+    });
   };
 
   const errorText = (petId: number | null, field: LitterboxRuleField) => {
@@ -142,22 +160,23 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
     if (!rules || (!isDirty && !alsoRescore)) return;
     preview.reset();
     rescore.reset();
-    const leave = () => {
-      markSaved();
-      onLeave();
-    };
-    /* Per-call callbacks do not run once the page has been left, so a slow
-       re-score cannot navigate a second time. */
-    save.mutate(rules, {
-      onSuccess: () => {
-        commit();
-        if (!alsoRescore) {
-          leave();
-          return;
-        }
-        rescore.mutate(undefined, { onSuccess: leave });
-      },
-    });
+    void saveThenRescore(rules);
+  };
+
+  /* Awaited here rather than chained on per-call callbacks, which are dropped
+     with the page: a re-score that was asked for still has to run. */
+  const saveThenRescore = async (next: LitterboxRulesDTO) => {
+    try {
+      await save.mutateAsync(next);
+      commit();
+      if (alsoRescore) await rescore.mutateAsync();
+    } catch (error) {
+      console.error(error);
+      return;
+    }
+    if (!isMounted.current) return;
+    markSaved();
+    onLeave();
   };
 
   const submitError = () => {
@@ -171,16 +190,24 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
   const petName = (petId: number | null) =>
     pets.find((pet) => pet.id === petId)?.name ?? t(causeLabelKey('unknown'));
 
-  /* A closed profile has a group only while its rules are what blocks a save. */
+  /* A closed profile gets a group when its rules block a save. A group once
+     shown stays, so no field is taken away while it is being typed in. */
+  const [shownPetIds, setShownPetIds] = React.useState<readonly number[]>([]);
   const flaggedPetIds = draft.pets
     .map((pet) => pet.pet_id)
     .filter((petId) =>
       [...errors.keys()].some((key) => key.startsWith(`${petId}.`)),
     );
-  const groups = offerablePets(pets, flaggedPetIds).flatMap((pet) => {
+  const groups = offerablePets(pets, [
+    ...shownPetIds,
+    ...flaggedPetIds,
+  ]).flatMap((pet) => {
     const petDraft = draft.pets.find((p) => p.pet_id === pet.id);
     return petDraft ? [{ name: pet.name, petDraft }] : [];
   });
+  if (groups.some(({ petDraft }) => !shownPetIds.includes(petDraft.pet_id))) {
+    setShownPetIds(groups.map(({ petDraft }) => petDraft.pet_id));
+  }
 
   const result = preview.data;
   const previewView = () => {
@@ -245,6 +272,7 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
       error={errorText(null, field)}
       disabled={isSaving}
       onChange={(value) => patchBox({ [field]: value })}
+      onBadInput={(bad) => markUnreadable(fieldKey(null, field), bad)}
     />
   );
 
@@ -339,6 +367,7 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
               error={errorText(petId, field)}
               disabled={isSaving}
               onChange={(value) => patchPet(petId, { [field]: value })}
+              onBadInput={(bad) => markUnreadable(fieldKey(petId, field), bad)}
             />
           );
           return (
@@ -366,7 +395,13 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
                     ]}
                     value={petDraft.rule}
                     disabled={isSaving}
-                    onValueChange={(rule) => patchPet(petId, { rule })}
+                    onValueChange={(rule) => {
+                      patchPet(petId, { rule });
+                      /* The field leaves with the rule, and its text too. */
+                      if (rule === 'wobble') {
+                        markUnreadable(fieldKey(petId, 'longest_pee_s'), false);
+                      }
+                    }}
                   />
                 </FormTile>
                 {petDraft.rule === 'duration' &&

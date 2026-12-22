@@ -54,6 +54,8 @@ export interface PetDraft {
 export interface LitterboxRulesDraft {
   box: BoxDraft;
   pets: PetDraft[];
+  /** Keys of number fields holding text their input cannot report. */
+  unreadable: string[];
 }
 
 export type LitterboxFieldError =
@@ -87,6 +89,56 @@ export function draftFromRules(rules: LitterboxRulesDTO): LitterboxRulesDraft {
       min_still_s: toText(pet.min_still_s),
       min_still_with_waste_s: toText(pet.min_still_with_waste_s),
     })),
+    unreadable: [],
+  };
+}
+
+/** `next`, except for the fields that `draft` changed from `base`. */
+function keepEdits<T extends object>(base: T, draft: T, next: T): T {
+  const merged = { ...next };
+  for (const key in merged) {
+    if (draft[key] !== base[key]) merged[key] = draft[key];
+  }
+  return merged;
+}
+
+/**
+ * A draft moved from the rules it was edited against onto newer ones: edited
+ * and unreadable fields stay, the rest and the list of pets come from `next`.
+ */
+export function rebaseDraft(
+  base: LitterboxRulesDraft,
+  draft: LitterboxRulesDraft,
+  next: LitterboxRulesDraft,
+): LitterboxRulesDraft {
+  const rebased: LitterboxRulesDraft = {
+    box: keepEdits(base.box, draft.box, next.box),
+    pets: next.pets.map((pet) => {
+      const was = base.pets.find((p) => p.pet_id === pet.pet_id);
+      const now = draft.pets.find((p) => p.pet_id === pet.pet_id);
+      return was && now ? keepEdits(was, now, pet) : pet;
+    }),
+    unreadable: draft.unreadable,
+  };
+  /* An unreadable field reports '', which `keepEdits` can take for unedited. */
+  const blank = <T extends object>(petId: number | null, fields: T): T => ({
+    ...fields,
+    ...Object.fromEntries(
+      Object.keys(fields)
+        .filter((field) =>
+          draft.unreadable.includes(`${petId ?? 'box'}.${field}`),
+        )
+        .map((field) => [field, '']),
+    ),
+  });
+  return {
+    box: blank(null, rebased.box),
+    pets: rebased.pets.map((pet) => blank(pet.pet_id, pet)),
+    unreadable: draft.unreadable.filter(
+      (key) =>
+        key.startsWith('box.') ||
+        next.pets.some((pet) => key.startsWith(`${pet.pet_id}.`)),
+    ),
   };
 }
 
@@ -126,7 +178,10 @@ export function readDraft(
     text: string,
     petId: number | null,
     field: LitterboxRuleField,
-  ) => (text === '' ? null : required(text, petId, field));
+  ) =>
+    text === '' && !draft.unreadable.includes(fieldKey(petId, field))
+      ? null
+      : required(text, petId, field);
 
   const { box } = draft;
   const rules: LitterboxRulesDTO = {

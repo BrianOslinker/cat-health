@@ -23,6 +23,11 @@ interface ControlTileProps {
    * change.
    */
   onCommit?: () => void;
+  /**
+   * Told on each keystroke whether a number field holds text it cannot parse,
+   * which `onChange` reports as ''.
+   */
+  onBadInput?: (badInput: boolean) => void;
   disabled?: boolean;
   /** Shown in an empty number field: what leaving it empty comes to. */
   placeholder?: string;
@@ -39,6 +44,7 @@ const ControlTile: React.FC<ControlTileProps> = ({
   value,
   onChange,
   onCommit,
+  onBadInput,
   disabled,
   placeholder,
   busyLabel,
@@ -72,6 +78,9 @@ const ControlTile: React.FC<ControlTileProps> = ({
               step={type.step ?? 'any'}
               placeholder={placeholder}
               onChange={(event) => onChange(event.target.value)}
+              onInput={(event) =>
+                onBadInput?.(event.currentTarget.validity.badInput)
+              }
               onBlur={onCommit}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && onCommit) {

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -53,6 +59,18 @@ interface Request {
 const requests: Request[] = [];
 let rescoreFails = false;
 let previewResult = PREVIEW;
+/** While set, the answers to requests whose URL ends this way wait for it. */
+let held: { suffix: string; until: Promise<void> } | null = null;
+
+/** Holds such answers back until the returned function is called. */
+function hold(suffix: string) {
+  let release = () => {};
+  const until = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  held = { suffix, until };
+  return release;
+}
 
 apiClient.defaults.adapter = async (config) => {
   const method = config.method?.toUpperCase() ?? '';
@@ -67,6 +85,7 @@ apiClient.defaults.adapter = async (config) => {
     headers: {},
     config,
   });
+  if (held && url.endsWith(held.suffix)) await held.until;
   if (url.endsWith('/preview')) return respond(previewResult);
   if (url.endsWith('/reidentify')) {
     if (rescoreFails) throw new Error('re-score failed');
@@ -83,6 +102,7 @@ afterEach(() => {
   requests.splice(0);
   rescoreFails = false;
   previewResult = PREVIEW;
+  held = null;
   for (const client of queryClients.splice(0)) client.clear();
 });
 
@@ -91,7 +111,13 @@ const PETS = [
   { id: 2, name: 'Heavy cat', closed_at: null },
 ];
 
-async function renderAt(path: string, device?: Record<string, unknown>) {
+interface Seed {
+  device?: Record<string, unknown>;
+  rules?: LitterboxRulesDTO;
+  pets?: { id: number; name: string; closed_at: string | null }[];
+}
+
+async function renderAt(path: string, seed: Seed = {}) {
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: Infinity, staleTime: Infinity },
@@ -100,7 +126,8 @@ async function renderAt(path: string, device?: Record<string, unknown>) {
   });
   queryClients.push(client);
   client.setQueryData(['settings'], createDefaultSettingsResponse());
-  client.setQueryData(['pets'], PETS);
+  client.setQueryData(['pets'], seed.pets ?? PETS);
+  if (seed.rules) client.setQueryData(['litterboxRules', 5], seed.rules);
   client.setQueryData(['devices'], []);
   client.setQueryData(
     ['providers'],
@@ -118,7 +145,7 @@ async function renderAt(path: string, device?: Record<string, unknown>) {
     external_id: 'box-1',
     config: {},
     stored_secrets: [],
-    ...device,
+    ...seed.device,
   });
 
   const router = createMemoryRouter(
@@ -140,13 +167,13 @@ async function renderAt(path: string, device?: Record<string, unknown>) {
       </RegionalPreferencesProvider>
     </QueryClientProvider>,
   );
-  return router;
+  return { router, client };
 }
 
-async function renderRulesPage() {
-  const router = await renderAt('/settings/devices/5/litterbox-rules');
+async function renderRulesPage(seed?: Seed) {
+  const page = await renderAt('/settings/devices/5/litterbox-rules', seed);
   await screen.findByRole('region', { name: 'This box' });
-  return router;
+  return page;
 }
 
 const group = (name: string) => within(screen.getByRole('region', { name }));
@@ -244,7 +271,7 @@ describe('LitterboxRulesPage', () => {
 
   it('saves with one PUT and no re-score', async () => {
     const user = userEvent.setup();
-    const router = await renderRulesPage();
+    const { router } = await renderRulesPage();
 
     await retype(user, field('This box', 'Merge gap'), '3');
     await user.click(saveButton());
@@ -277,7 +304,7 @@ describe('LitterboxRulesPage', () => {
 
   it('stays put and says so when the re-score fails after the save', async () => {
     const user = userEvent.setup();
-    const router = await renderRulesPage();
+    const { router } = await renderRulesPage();
     rescoreFails = true;
 
     await retype(user, field('This box', 'Merge gap'), '3');
@@ -297,6 +324,161 @@ describe('LitterboxRulesPage', () => {
     assert.equal(saveButton().disabled, false);
     await user.click(rescoreSwitch());
     assert.equal(saveButton().disabled, true);
+  });
+
+  it('keeps edits and follows the rest when the saved rules change underneath', async () => {
+    const user = userEvent.setup();
+    const { client } = await renderRulesPage();
+    await retype(user, field('This box', 'Merge gap'), '3');
+    await user.click(button('Preview changes'));
+    await screen.findByText('1 of 190 visits would change');
+
+    client.setQueryData(
+      ['pets'],
+      [PETS[0], { id: 3, name: 'New cat', closed_at: null }],
+    );
+    client.setQueryData(['litterboxRules', 5], {
+      box: { ...RULES.box, wobble_threshold_g: 6 },
+      pets: [RULES.pets[0], { ...RULES.pets[1], pet_id: 3 }],
+    });
+
+    await screen.findByRole('region', { name: 'New cat' });
+    assert.equal(screen.queryByRole('region', { name: 'Heavy cat' }), null);
+    assert.equal(field('This box', 'Merge gap').value, '3');
+    assert.equal(field('This box', 'Wobble threshold').value, '6');
+    assert.equal(screen.queryByText('1 of 190 visits would change'), null);
+    assert.equal(saveButton().disabled, false);
+  });
+
+  it('follows the saved rules while nothing is edited', async () => {
+    const { client } = await renderRulesPage();
+
+    client.setQueryData(['litterboxRules', 5], {
+      ...RULES,
+      box: { ...RULES.box, merge_gap_s: 4 },
+    });
+
+    await waitFor(() =>
+      assert.equal(field('This box', 'Merge gap').value, '4'),
+    );
+    assert.equal(saveButton().disabled, true);
+  });
+
+  it('does not show a preview that answers after a value changed', async () => {
+    const user = userEvent.setup();
+    await renderRulesPage();
+    const release = hold('/preview');
+    await user.click(button('Preview changes'));
+    await waitFor(() => assert.equal(requests.length, 1));
+
+    await retype(user, field('This box', 'Merge gap'), '2');
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    assert.equal(screen.queryByText('1 of 190 visits would change'), null);
+  });
+
+  it('refuses text an optional number field cannot read', async () => {
+    await renderRulesPage();
+    const input = field('This box', 'Most movement');
+    let badInput = true;
+    Object.defineProperty(input, 'validity', { get: () => ({ badInput }) });
+
+    fireEvent.input(input, { target: { value: '' } });
+
+    assert.equal(
+      group('This box').getByRole('alert').textContent,
+      'Enter a number from 0.5 to 100',
+    );
+    assert.equal(button('Preview changes').disabled, true);
+    assert.equal(saveButton().disabled, true);
+
+    badInput = false;
+    fireEvent.input(input, { target: { value: '' } });
+
+    assert.equal(group('This box').queryByRole('alert'), null);
+    assert.equal(button('Preview changes').disabled, false);
+  });
+
+  it('keeps unreadable text marked when the saved value changes underneath', async () => {
+    const { client } = await renderRulesPage();
+    const input = field('This box', 'Most movement');
+    Object.defineProperty(input, 'validity', {
+      get: () => ({ badInput: true }),
+    });
+    fireEvent.input(input, { target: { value: '' } });
+
+    client.setQueryData(['litterboxRules', 5], {
+      ...RULES,
+      box: { ...RULES.box, max_movement_g: 20, merge_gap_s: 4 },
+    });
+
+    await waitFor(() =>
+      assert.equal(field('This box', 'Merge gap').value, '4'),
+    );
+    assert.equal(input.value, '');
+    assert.ok(group('This box').getByRole('alert'));
+    assert.equal(saveButton().disabled, true);
+  });
+
+  it('saves every value, decimals and an absent limit included', async () => {
+    const user = userEvent.setup();
+    await renderRulesPage();
+
+    await retype(user, field('This box', 'Merge gap'), '2.5');
+    await user.click(saveButton());
+
+    await waitFor(() => assert.equal(requests.length, 1));
+    assert.deepEqual(requests[0].data, {
+      box: {
+        wobble_threshold_g: 4,
+        merge_gap_s: 2.5,
+        min_still_s: 7,
+        min_still_with_waste_s: 5,
+        max_movement_g: null,
+        cat_weight_method: 'steadiest',
+      },
+      pets: RULES.pets,
+    });
+  });
+
+  it('still re-scores when the page is left during the save', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderRulesPage();
+    const release = hold('/litterbox-rules');
+    await user.click(rescoreSwitch());
+    await user.click(saveButton());
+    await waitFor(() => assert.equal(requests.length, 1));
+
+    await router.navigate('/settings/devices');
+    await screen.findByText('device list');
+    release();
+
+    await waitFor(() =>
+      assert.equal(
+        requests.at(-1)?.url,
+        '/devices/5/litterbox-visits/reidentify',
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(router.state.location.pathname, '/settings/devices');
+  });
+
+  it("keeps a closed profile's group once its error is fixed", async () => {
+    const user = userEvent.setup();
+    await renderRulesPage({
+      pets: [PETS[0], { ...PETS[1], closed_at: '2026-01-01' }],
+      rules: {
+        ...RULES,
+        pets: [RULES.pets[0], { ...RULES.pets[1], min_still_with_waste_s: 9 }],
+      },
+    });
+    const input = field('Heavy cat', 'Minimum still if waste left');
+
+    await retype(user, input, '4');
+
+    assert.equal(field('Heavy cat', 'Minimum still if waste left'), input);
+    assert.equal(input.value, '4');
   });
 
   it('marks a waste minimum above the plain minimum and blocks both actions', async () => {
@@ -347,7 +529,9 @@ describe('EditDevicePage litter box rules link', () => {
   });
 
   it('has no link on a fountain', async () => {
-    await renderAt('/settings/devices/5', { type: 'water_fountain' });
+    await renderAt('/settings/devices/5', {
+      device: { type: 'water_fountain' },
+    });
 
     assert.ok(screen.getByRole('button', { name: 'Save Changes' }));
     assert.equal(link(), null);
