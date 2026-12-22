@@ -27,6 +27,8 @@ import type {
   LiveFeedSessionDTO,
   PostLiveFeedSignalBodyDTO,
   PostLiveFeedSignalResponseDTO,
+  LitterboxRulesDTO,
+  LitterboxRulesPreviewDTO,
 } from 'shared';
 import apiClient from './apiClient';
 
@@ -286,6 +288,35 @@ export async function reidentifyLitterboxVisits(
     `/devices/${deviceId}/litterbox-visits/reidentify`,
     {},
     { params: { after } },
+  );
+  return data;
+}
+
+export async function getLitterboxRules(deviceId: number) {
+  const { data } = await apiClient.get<LitterboxRulesDTO>(
+    `/devices/${deviceId}/litterbox-rules`,
+  );
+  return data;
+}
+
+export async function saveLitterboxRules(
+  deviceId: number,
+  rules: LitterboxRulesDTO,
+) {
+  const { data } = await apiClient.put<LitterboxRulesDTO>(
+    `/devices/${deviceId}/litterbox-rules`,
+    rules,
+  );
+  return data;
+}
+
+export async function previewLitterboxRules(
+  deviceId: number,
+  rules: LitterboxRulesDTO,
+) {
+  const { data } = await apiClient.post<LitterboxRulesPreviewDTO>(
+    `/devices/${deviceId}/litterbox-rules/preview`,
+    rules,
   );
   return data;
 }

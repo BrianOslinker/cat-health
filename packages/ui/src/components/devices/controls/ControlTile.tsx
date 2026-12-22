@@ -24,6 +24,8 @@ interface ControlTileProps {
    */
   onCommit?: () => void;
   disabled?: boolean;
+  /** Shown in an empty number field: what leaving it empty comes to. */
+  placeholder?: string;
   /** Set while a write is in flight; what a screen reader hears. */
   busyLabel?: string;
   error?: string;
@@ -38,6 +40,7 @@ const ControlTile: React.FC<ControlTileProps> = ({
   onChange,
   onCommit,
   disabled,
+  placeholder,
   busyLabel,
   error,
   className,
@@ -67,6 +70,7 @@ const ControlTile: React.FC<ControlTileProps> = ({
               min={type.min}
               max={type.max}
               step={type.step ?? 'any'}
+              placeholder={placeholder}
               onChange={(event) => onChange(event.target.value)}
               onBlur={onCommit}
               onKeyDown={(event) => {

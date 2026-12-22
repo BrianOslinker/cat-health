@@ -1,5 +1,9 @@
 /* Measure from `.page-shell-narrow` (page-shell.css). */
 .page-edit-device {
+  .visit-rules-link {
+    margin-top: var(--page-section-gap);
+  }
+
   .help-text {
     font-size: var(--text-sm);
     color: var(--color-text-light);

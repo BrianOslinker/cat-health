@@ -5,6 +5,7 @@ import {
   useDevice,
   useUpdateDevice,
   useDevices,
+  useProviders,
 } from '@/hooks/queries/deviceQueries';
 import { apiErrorMessage } from '@/api/apiClient';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +21,11 @@ import {
 } from '@/components/ui/form';
 import { LoadingState } from '@/components/ui/PageState';
 import { AppHeader, AppHeaderBar } from '@/components/ui/AppHeader';
+import {
+  CardList,
+  CardListContent,
+  CardListItem,
+} from '@/components/ui/CardList';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
 import { useAppForm, useUnsavedBlocker } from '@/hooks/form';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
@@ -53,6 +59,7 @@ const EditDevicePage: React.FC = () => {
   });
   const { data: allDevices = [] } = useDevices();
   const updateDevice = useUpdateDevice(deviceId);
+  const { data: providers = [] } = useProviders();
 
   const provider = device?.provider ?? '';
   const configModule = getDeviceConfigModule(provider);
@@ -150,6 +157,11 @@ const EditDevicePage: React.FC = () => {
     t,
   );
 
+  const hasVisitRules =
+    device.type === 'litterbox' &&
+    providers.find((p) => p.name === device.provider)?.capabilities
+      .supports_visit_rules === true;
+
   return (
     <div className="page-shell-narrow page-edit-device">
       {header(device.name)}
@@ -205,6 +217,16 @@ const EditDevicePage: React.FC = () => {
           </FormCardBody>
         </FormCard>
       </FormShell>
+
+      {hasVisitRules ? (
+        <div className="visit-rules-link">
+          <CardList>
+            <CardListItem to={`/settings/devices/${device.id}/litterbox-rules`}>
+              <CardListContent title={t('litterbox_rules.title')} />
+            </CardListItem>
+          </CardList>
+        </div>
+      ) : null}
 
       <DiscardUnsavedDialog
         open={blockerOpen}

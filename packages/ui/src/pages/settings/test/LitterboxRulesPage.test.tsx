@@ -1,0 +1,355 @@
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import {
+  createDefaultSettingsResponse,
+  DEFAULT_LITTERBOX_BOX_RULES,
+  DEFAULT_LITTERBOX_PET_RULES,
+  type LitterboxRulesDTO,
+  type LitterboxRulesPreviewDTO,
+} from 'shared';
+
+import LitterboxRulesPage from '../LitterboxRulesPage.tsx';
+import EditDevicePage from '../EditDevicePage.tsx';
+import apiClient from '@/api/apiClient';
+import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
+import { renderWithProviders } from '@/test/render.tsx';
+
+const RULES: LitterboxRulesDTO = {
+  box: {
+    ...DEFAULT_LITTERBOX_BOX_RULES,
+    min_still_s: 7,
+    min_still_with_waste_s: 5,
+  },
+  pets: [
+    { pet_id: 1, ...DEFAULT_LITTERBOX_PET_RULES },
+    { pet_id: 2, ...DEFAULT_LITTERBOX_PET_RULES },
+  ],
+};
+
+const PREVIEW: LitterboxRulesPreviewDTO = {
+  visits: 190,
+  changes: [
+    {
+      event_id: 11,
+      timestamp: '2026-05-17T10:01:00.000Z',
+      from: { pet_id: 1, elimination_type: 'no_elimination' },
+      to: { pet_id: 1, elimination_type: 'urination' },
+    },
+  ],
+  weight_changes: 4,
+  reviewed: { total: 3, matching: 3 },
+};
+
+interface Request {
+  method: string;
+  url: string;
+  data: unknown;
+}
+
+const requests: Request[] = [];
+let rescoreFails = false;
+let previewResult = PREVIEW;
+
+apiClient.defaults.adapter = async (config) => {
+  const method = config.method?.toUpperCase() ?? '';
+  const url = config.url ?? '';
+  const data: unknown =
+    typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+  if (method !== 'GET') requests.push({ method, url, data });
+  const respond = (body: unknown) => ({
+    data: body,
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config,
+  });
+  if (url.endsWith('/preview')) return respond(previewResult);
+  if (url.endsWith('/reidentify')) {
+    if (rescoreFails) throw new Error('re-score failed');
+    return respond({});
+  }
+  if (method === 'PUT') return respond(data);
+  return respond(RULES);
+};
+
+const queryClients: QueryClient[] = [];
+
+afterEach(() => {
+  cleanup();
+  requests.splice(0);
+  rescoreFails = false;
+  previewResult = PREVIEW;
+  for (const client of queryClients.splice(0)) client.clear();
+});
+
+const PETS = [
+  { id: 1, name: 'Light cat', closed_at: null },
+  { id: 2, name: 'Heavy cat', closed_at: null },
+];
+
+async function renderAt(path: string, device?: Record<string, unknown>) {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity, staleTime: Infinity },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
+  queryClients.push(client);
+  client.setQueryData(['settings'], createDefaultSettingsResponse());
+  client.setQueryData(['pets'], PETS);
+  client.setQueryData(['devices'], []);
+  client.setQueryData(
+    ['providers'],
+    [
+      { name: 'esphome', capabilities: { supports_visit_rules: true } },
+      { name: 'surepet', capabilities: {} },
+    ],
+  );
+  client.setQueryData(['device', 5], {
+    id: 5,
+    name: 'Hallway box',
+    type: 'litterbox',
+    provider: 'esphome',
+    enabled: true,
+    external_id: 'box-1',
+    config: {},
+    stored_secrets: [],
+    ...device,
+  });
+
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/settings/devices/:id/litterbox-rules',
+        element: <LitterboxRulesPage />,
+      },
+      { path: '/settings/devices/:id', element: <EditDevicePage /> },
+      { path: '/settings/devices', element: <p>device list</p> },
+    ],
+    { initialEntries: [path] },
+  );
+
+  await renderWithProviders(
+    <QueryClientProvider client={client}>
+      <RegionalPreferencesProvider>
+        <RouterProvider router={router} />
+      </RegionalPreferencesProvider>
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+async function renderRulesPage() {
+  const router = await renderAt('/settings/devices/5/litterbox-rules');
+  await screen.findByRole('region', { name: 'This box' });
+  return router;
+}
+
+const group = (name: string) => within(screen.getByRole('region', { name }));
+const field = (groupName: string, label: string) =>
+  group(groupName).getByLabelText<HTMLInputElement>(label);
+const button = (name: string) =>
+  screen.getByRole<HTMLButtonElement>('button', { name });
+const saveButton = () => button('Save Changes');
+const rescoreSwitch = () =>
+  screen.getByRole('switch', { name: 'Also re-score past visits' });
+
+async function retype(
+  user: ReturnType<typeof userEvent.setup>,
+  input: HTMLElement,
+  value: string,
+) {
+  await user.clear(input);
+  if (value) await user.type(input, value);
+}
+
+describe('LitterboxRulesPage', () => {
+  it('shows the saved box values and one group per cat', async () => {
+    await renderRulesPage();
+
+    assert.equal(field('This box', 'Minimum still').value, '7');
+    assert.equal(field('This box', 'Most movement').value, '');
+    assert.equal(field('Light cat', 'Minimum still').placeholder, '7');
+    assert.ok(group('Heavy cat').getByRole('radio', { name: 'Wobble' }));
+    assert.equal(saveButton().disabled, true);
+  });
+
+  it('reveals "Longest pee" when a cat is set to Duration', async () => {
+    const user = userEvent.setup();
+    await renderRulesPage();
+    assert.equal(group('Light cat').queryByLabelText('Longest pee'), null);
+
+    await user.click(
+      group('Light cat').getByRole('radio', { name: 'Duration' }),
+    );
+
+    assert.equal(field('Light cat', 'Longest pee').value, '10');
+    assert.equal(group('Heavy cat').queryByLabelText('Longest pee'), null);
+  });
+
+  it('previews the unsaved values and lists what would change', async () => {
+    const user = userEvent.setup();
+    await renderRulesPage();
+
+    await retype(user, field('This box', 'Merge gap'), '3');
+    await user.click(button('Preview changes'));
+
+    assert.ok(await screen.findByText('1 of 190 visits would change'));
+    assert.ok(screen.getByText('No elimination → Urination'));
+    assert.ok(screen.getByText(/· Light cat$/));
+    assert.ok(screen.getByText('Cat weight would change on 4 visits'));
+    assert.ok(screen.getByText('Visits you reviewed: 3 of 3 match'));
+    assert.deepEqual(requests, [
+      {
+        method: 'POST',
+        url: '/devices/5/litterbox-rules/preview',
+        data: { ...RULES, box: { ...RULES.box, merge_gap_s: 3 } },
+      },
+    ]);
+  });
+
+  it('lists 50 changes and counts the rest', async () => {
+    const user = userEvent.setup();
+    await renderRulesPage();
+    previewResult = {
+      ...PREVIEW,
+      changes: Array.from({ length: 53 }, (_, index) => ({
+        ...PREVIEW.changes[0],
+        event_id: index + 1,
+      })),
+    };
+
+    await user.click(button('Preview changes'));
+
+    assert.ok(await screen.findByText('53 of 190 visits would change'));
+    assert.equal(screen.getAllByText('No elimination → Urination').length, 50);
+    assert.ok(screen.getByText('… and 3 more'));
+  });
+
+  it('removes the preview results once a value changes', async () => {
+    const user = userEvent.setup();
+    await renderRulesPage();
+    await user.click(button('Preview changes'));
+    await screen.findByText('1 of 190 visits would change');
+
+    await retype(user, field('This box', 'Merge gap'), '2');
+
+    assert.equal(screen.queryByText('1 of 190 visits would change'), null);
+    assert.equal(screen.queryByText('No elimination → Urination'), null);
+  });
+
+  it('saves with one PUT and no re-score', async () => {
+    const user = userEvent.setup();
+    const router = await renderRulesPage();
+
+    await retype(user, field('This box', 'Merge gap'), '3');
+    await user.click(saveButton());
+
+    await waitFor(() =>
+      assert.equal(router.state.location.pathname, '/settings/devices/5'),
+    );
+    assert.deepEqual(
+      requests.map((r) => `${r.method} ${r.url}`),
+      ['PUT /devices/5/litterbox-rules'],
+    );
+  });
+
+  it('saves then re-scores when the switch is on', async () => {
+    const user = userEvent.setup();
+    await renderRulesPage();
+
+    await user.click(rescoreSwitch());
+    await user.click(saveButton());
+
+    await waitFor(() => assert.equal(requests.length, 2));
+    assert.deepEqual(
+      requests.map((r) => `${r.method} ${r.url}`),
+      [
+        'PUT /devices/5/litterbox-rules',
+        'POST /devices/5/litterbox-visits/reidentify',
+      ],
+    );
+  });
+
+  it('stays put and says so when the re-score fails after the save', async () => {
+    const user = userEvent.setup();
+    const router = await renderRulesPage();
+    rescoreFails = true;
+
+    await retype(user, field('This box', 'Merge gap'), '3');
+    await user.click(rescoreSwitch());
+    await user.click(saveButton());
+
+    assert.ok(
+      await screen.findByText(
+        "The rules were saved, but past visits weren't re-scored.",
+      ),
+    );
+    assert.equal(
+      router.state.location.pathname,
+      '/settings/devices/5/litterbox-rules',
+    );
+    assert.equal(field('This box', 'Merge gap').value, '3');
+    assert.equal(saveButton().disabled, false);
+    await user.click(rescoreSwitch());
+    assert.equal(saveButton().disabled, true);
+  });
+
+  it('marks a waste minimum above the plain minimum and blocks both actions', async () => {
+    const user = userEvent.setup();
+    await renderRulesPage();
+
+    await retype(user, field('Heavy cat', 'Minimum still if waste left'), '9');
+
+    assert.equal(
+      group('Heavy cat').getByRole('alert').textContent,
+      "Can't be longer than the minimum still",
+    );
+    assert.equal(button('Preview changes').disabled, true);
+    assert.equal(saveButton().disabled, true);
+  });
+
+  it('treats zero as out of range and an empty required value as missing', async () => {
+    const user = userEvent.setup();
+    await renderRulesPage();
+
+    await retype(user, field('This box', 'Most movement'), '0');
+    assert.equal(
+      group('This box').getByRole('alert').textContent,
+      'Enter a number from 0.5 to 100',
+    );
+    assert.equal(saveButton().disabled, true);
+
+    await retype(user, field('This box', 'Most movement'), '');
+    await retype(user, field('This box', 'Wobble threshold'), '');
+    assert.equal(
+      group('This box').getByRole('alert').textContent,
+      'Enter a number from 0.5 to 100',
+    );
+    assert.equal(button('Preview changes').disabled, true);
+  });
+});
+
+describe('EditDevicePage litter box rules link', () => {
+  const link = () => screen.queryByRole('link', { name: /Litter box rules/ });
+
+  it('links an ESPHome litter box to its rules', async () => {
+    await renderAt('/settings/devices/5');
+
+    assert.equal(
+      link()?.getAttribute('href'),
+      '/settings/devices/5/litterbox-rules',
+    );
+  });
+
+  it('has no link on a fountain', async () => {
+    await renderAt('/settings/devices/5', { type: 'water_fountain' });
+
+    assert.ok(screen.getByRole('button', { name: 'Save Changes' }));
+    assert.equal(link(), null);
+  });
+});

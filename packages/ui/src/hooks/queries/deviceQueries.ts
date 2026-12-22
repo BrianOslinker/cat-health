@@ -25,6 +25,10 @@ import {
   patchDeviceSettings,
   runDeviceAction,
   runProcedureStep,
+  getLitterboxRules,
+  saveLitterboxRules,
+  previewLitterboxRules,
+  reidentifyLitterboxVisits,
 } from '@/api/devices';
 import { deleteEvent, updateEvent } from '@/api/pets';
 import * as React from 'react';
@@ -48,6 +52,7 @@ import type {
   PatchDeviceSettingsRequestDTO,
   RunDeviceActionRequestDTO,
   RunProcedureStepRequestDTO,
+  LitterboxRulesDTO,
 } from 'shared';
 import { accountHealthPollMs } from '@/lib/accountHealth';
 
@@ -526,6 +531,54 @@ export function useUnlinkDeviceCamera(deviceId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['device', deviceId] });
       queryClient.invalidateQueries({ queryKey: ['devices'] });
+    },
+  });
+}
+
+export function useLitterboxRules(deviceId: number) {
+  return useQuery({
+    queryKey: ['litterboxRules', deviceId],
+    queryFn: () => getLitterboxRules(deviceId),
+  });
+}
+
+export function useSaveLitterboxRules(deviceId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (rules: LitterboxRulesDTO) =>
+      saveLitterboxRules(deviceId, rules),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['litterboxRules', deviceId], saved);
+    },
+  });
+}
+
+export function usePreviewLitterboxRules(deviceId: number) {
+  return useMutation({
+    mutationFn: (rules: LitterboxRulesDTO) =>
+      previewLitterboxRules(deviceId, rules),
+  });
+}
+
+/** Re-scores every past visit of the box by its saved rules. */
+export function useRescoreLitterboxVisits(deviceId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      reidentifyLitterboxVisits(deviceId, new Date(0).toISOString()),
+    onSettled: () => {
+      for (const queryKey of [
+        ['device', deviceId],
+        ['devices'],
+        ['deviceEvents'],
+        ['deviceAnnotationEvents'],
+        ['petEvents'],
+        ['event'],
+        ['litterboxTrends'],
+        ['weightTrends'],
+      ]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
   });
 }
