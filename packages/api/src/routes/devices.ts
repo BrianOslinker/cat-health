@@ -35,6 +35,9 @@ import {
   PatchDeviceSettingsRequestSchema,
   RunDeviceActionRequestSchema,
   RunProcedureStepRequestSchema,
+  LitterboxRulesDTOSchema,
+  LitterboxRulesPreviewDTOSchema,
+  litterboxRulesProblem,
   DeviceWriteAppliedSchema,
   WriteFailureSchema,
   type WriteFailureReason,
@@ -45,6 +48,7 @@ import type { ProviderAccount } from '../database/types/ProviderAccountTable.ts'
 import type {
   DeviceType,
   GetDeviceResponseDTO,
+  LitterboxRulesDTO,
   ProviderAccountDTO,
 } from 'shared';
 import {
@@ -52,7 +56,13 @@ import {
   withoutRemovedSecrets,
   redactConfig,
 } from '../services/devices/secretConfig.ts';
+import {
+  getLitterboxRules,
+  saveLitterboxRules,
+} from '../services/litterbox/litterboxRules.ts';
+import { previewLitterboxRules } from '../services/litterbox/previewLitterboxRules.ts';
 import { reidentifyLitterboxVisits } from '../services/litterbox/reidentifyLitterboxVisits.ts';
+import { exactBodyValidator } from '../schemaCompilers.ts';
 import { attachLitterboxDeposits } from '../services/litterbox/depositsSignal.ts';
 import { collectDeviceSignals } from '../services/devices/deviceSignals.ts';
 import type {
@@ -1080,6 +1090,130 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const afterDate = after ? new Date(after) : new Date(0);
       return reidentifyLitterboxVisits(db, id, afterDate);
+    },
+  );
+
+  async function isLitterbox(id: number): Promise<boolean> {
+    const device = await db
+      .selectFrom('device')
+      .select('type')
+      .where('id', '=', id)
+      .executeTakeFirst();
+    return device?.type === 'litterbox';
+  }
+
+  function notALitterbox(id: number): Static<typeof Http404NotFoundSchema> {
+    return {
+      statusCode: 404,
+      error: 'Not Found',
+      message: `Litter box ${id} not found`,
+    };
+  }
+
+  /** Why rules that passed the schema still cannot be taken, or null. */
+  async function litterboxRulesRefusal(
+    rules: LitterboxRulesDTO,
+  ): Promise<Static<typeof Http400BadRequestSchema> | null> {
+    const refusal = (message: string) => ({
+      statusCode: 400 as const,
+      error: 'Bad Request' as const,
+      message,
+    });
+
+    const problem = litterboxRulesProblem(rules);
+    if (problem) {
+      const owner = problem.pet_id === null ? 'box' : `pet ${problem.pet_id}`;
+      return refusal(
+        problem.field === 'longest_pee_s'
+          ? `${owner}: longest_pee_s is below min_still_with_waste_s`
+          : `${owner}: min_still_with_waste_s is above min_still_s`,
+      );
+    }
+
+    const pets = await db.selectFrom('pet').select('id').execute();
+    const known = new Set(pets.map((pet) => pet.id));
+    const seen = new Set<number>();
+    for (const { pet_id } of rules.pets) {
+      if (!known.has(pet_id)) return refusal(`pet ${pet_id} does not exist`);
+      if (seen.has(pet_id)) return refusal(`pet ${pet_id} is listed twice`);
+      seen.add(pet_id);
+    }
+    return null;
+  }
+
+  fastify.get(
+    '/:id/litterbox-rules',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        response: {
+          '200': LitterboxRulesDTOSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      if (!(await isLitterbox(id))) {
+        return reply.code(404).send(notALitterbox(id));
+      }
+      return getLitterboxRules(db, id);
+    },
+  );
+
+  fastify.put(
+    '/:id/litterbox-rules',
+    {
+      validatorCompiler: exactBodyValidator,
+      schema: {
+        params: GetDeviceParamsSchema,
+        body: LitterboxRulesDTOSchema,
+        response: {
+          '200': LitterboxRulesDTOSchema,
+          '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      if (!(await isLitterbox(id))) {
+        return reply.code(404).send(notALitterbox(id));
+      }
+      const refusal = await litterboxRulesRefusal(request.body);
+      if (refusal) return reply.code(400).send(refusal);
+
+      // The rules are read at each visit, so the controller stays connected.
+      await db
+        .transaction()
+        .execute((trx) => saveLitterboxRules(trx, id, request.body));
+      return getLitterboxRules(db, id);
+    },
+  );
+
+  fastify.post(
+    '/:id/litterbox-rules/preview',
+    {
+      validatorCompiler: exactBodyValidator,
+      schema: {
+        params: GetDeviceParamsSchema,
+        body: LitterboxRulesDTOSchema,
+        response: {
+          '200': LitterboxRulesPreviewDTOSchema,
+          '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      if (!(await isLitterbox(id))) {
+        return reply.code(404).send(notALitterbox(id));
+      }
+      const refusal = await litterboxRulesRefusal(request.body);
+      if (refusal) return reply.code(400).send(refusal);
+
+      return previewLitterboxRules(db, id, request.body);
     },
   );
 

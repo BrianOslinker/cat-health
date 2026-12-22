@@ -43,6 +43,8 @@ export const ProviderCapabilitiesSchema = Type.Object({
    * `publishing` action.
    */
   supports_publishing: Type.Optional(Type.Boolean()),
+  /** The provider's litter boxes are judged by rules the user can change. */
+  supports_visit_rules: Type.Optional(Type.Boolean()),
 });
 export type ProviderCapabilities = Static<typeof ProviderCapabilitiesSchema>;
 

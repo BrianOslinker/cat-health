@@ -41,5 +41,18 @@ const buildSerializer: SerializerSelector.SerializerFactory = (
   };
 };
 
+const compileCoercing = buildValidator({}, { customOptions: {} });
+const compileExact = buildValidator(
+  {},
+  { customOptions: { coerceTypes: false } },
+);
+
+/**
+ * A route's `validatorCompiler` for a body where null means something: coercion
+ * would read 0, "" and false as null. Params and queries are still coerced.
+ */
+export const exactBodyValidator: typeof compileExact = (route) =>
+  (route.httpPart === 'body' ? compileExact : compileCoercing)(route);
+
 /** Fastify's `schemaController.compilersFactory`. */
 export const schemaCompilers = { buildValidator, buildSerializer };
