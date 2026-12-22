@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  it,
+  type TestContext,
+} from 'node:test';
 
 import type { FastifyInstance } from 'fastify';
 import type { BoxCheckIn, GetDeviceFirmwareResponseDTO } from 'shared';
@@ -311,6 +317,45 @@ describe('sending firmware to a battery box', () => {
       assert.equal((await cancel()).statusCode, 200);
 
       await reconnect();
+
+      assert.equal(lastNotice(), '');
+    });
+  });
+
+  describe('when the device is reloaded during a request', () => {
+    /** Replaces the controller right after the request has looked it up. */
+    const reloadAfterLookup = (t: TestContext) => {
+      const lookup =
+        integrationManager.resolveLiveController.bind(integrationManager);
+      let reloaded = false;
+      t.mock.method(
+        integrationManager,
+        'resolveLiveController',
+        async (id: number) => {
+          const found = await lookup(id);
+          if (!reloaded) {
+            reloaded = true;
+            await integrationManager.reconcileDeviceController(id);
+            // Lets the new controller say what waits before the write.
+            await (await box()).announceFirmware();
+          }
+          return found;
+        },
+      );
+    };
+
+    it('leaves the notice of a new send', async (t) => {
+      const fileId = await upload();
+      reloadAfterLookup(t);
+      const { sends: after } = await send(fileId);
+
+      assert.equal(heldNotice().send, after[0].id);
+    });
+
+    it('takes back the notice of a cancelled send', async (t) => {
+      await send(await upload());
+      reloadAfterLookup(t);
+      await cancel();
 
       assert.equal(lastNotice(), '');
     });

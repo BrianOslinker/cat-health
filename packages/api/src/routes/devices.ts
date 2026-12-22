@@ -1228,6 +1228,15 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     };
   }
 
+  /**
+   * After a write, on the controller running by then: the one looked up before
+   * it may have been replaced, and its successor may already have announced.
+   */
+  async function announceFirmware(id: number): Promise<void> {
+    const device = await resolveFirmwareDevice(id);
+    if (device.ok) await device.controller?.announceFirmware();
+  }
+
   function sendFirmwareFailure(
     reply: FastifyReply,
     id: number,
@@ -1304,7 +1313,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!device.ok) return sendFirmwareFailure(reply, id, device.reason);
       const target = firmwareTarget(device.report);
       await sendFirmware(db, { deviceId: id, fileId, target }, request.log);
-      await device.controller?.announceFirmware();
+      await announceFirmware(id);
       return getDeviceFirmware(db, id, target.build);
     },
   );
@@ -1328,9 +1337,9 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         return sendControllerFailure(reply, id, device.reason);
       }
       await cancelFirmwareSend(db, id);
-      if (!device.ok) return getDeviceFirmware(db, id, null);
-      await device.controller?.announceFirmware();
-      return getDeviceFirmware(db, id, device.report?.build ?? null);
+      await announceFirmware(id);
+      const running = device.ok ? device.report?.build : undefined;
+      return getDeviceFirmware(db, id, running ?? null);
     },
   );
 
