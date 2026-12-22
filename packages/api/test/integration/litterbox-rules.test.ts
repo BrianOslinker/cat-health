@@ -342,6 +342,85 @@ describe('litterbox rules', () => {
     assert.equal(visit.data.analysis, undefined);
   });
 
+  describe('the rules record when a person edits a visit', () => {
+    /** A visit recorded by rules that hold a null everywhere one can be. */
+    const recorded = async () => {
+      await send(0);
+      const [visit] = await visits();
+      const { analysis } = visit.data;
+      assert.equal(analysis?.box.max_movement_g, null);
+      assert.equal(analysis?.pet?.min_still_s, null);
+      assert.equal(analysis?.pet?.min_still_with_waste_s, null);
+      const response = await app.inject(`/api/events/${visit.id}`);
+      const data = response.json<GetEventDTO>().data as LitterboxUseEventData;
+      return { id: visit.id, analysis, data };
+    };
+
+    const patch = async (id: number, payload: object) => {
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/api/events/${id}`,
+        payload,
+      });
+      assert.equal(res.statusCode, 200, res.body);
+    };
+
+    const storedAnalysis = async () => (await visits())[0].data.analysis;
+
+    it('is left as it was by a review', async () => {
+      const { id, analysis, data } = await recorded();
+      await patch(id, { data, human_reviewed: true });
+      assert.deepEqual(await storedAnalysis(), analysis);
+    });
+
+    it('is the stored one whatever the client sends', async () => {
+      const { id, analysis, data } = await recorded();
+      await patch(id, {
+        data: {
+          ...data,
+          analysis: { ...data.analysis, rules_version: 99 },
+        },
+      });
+      assert.deepEqual(await storedAnalysis(), analysis);
+      const { analysis: _left_out, ...without } = data;
+      await patch(id, { data: without });
+      assert.deepEqual(await storedAnalysis(), analysis);
+    });
+
+    it('is dropped once a person changes the type', async () => {
+      const { id, data } = await recorded();
+      assert.notEqual(data.elimination_type, 'both');
+      await patch(id, {
+        data: { ...data, elimination_type: 'both' },
+        human_reviewed: true,
+      });
+      const [visit] = await visits();
+      assert.equal(visit.data.elimination_type, 'both');
+      assert.equal('analysis' in visit.data, false);
+    });
+
+    it('is not taken from a visit a person creates', async () => {
+      const { data } = await recorded();
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/events',
+        payload: {
+          pet_id: lightId,
+          device_id: deviceId,
+          parent_event_id: null,
+          human_reviewed: true,
+          data,
+        },
+      });
+      assert.equal(res.statusCode, 200, res.body);
+      const created = (await visits()).find(
+        (visit) => visit.id === res.json<GetEventDTO>().id,
+      );
+      assert.ok(created);
+      assert.equal('analysis' in created.data, false);
+    });
+  });
+
   describe('the device verdict', () => {
     /** One still period of 6.5 s wobbling 7 g, under a 4 g threshold. */
     const verdictPeriods = (type: string) => {

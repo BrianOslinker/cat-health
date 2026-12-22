@@ -23,6 +23,28 @@ export function eventDataFromDto(data: EventDataDTO): EventData {
 }
 
 /**
+ * The `data` a person's write may store, `stored` being null for a new event.
+ * The record of the rules behind a visit's verdict is the server's: a client's
+ * copy is ignored (body coercion turns its nulls into 0), and it goes once a
+ * person changes the type those rules reached.
+ */
+export function withStoredAnalysis(
+  incoming: EventData,
+  stored: EventData | null,
+): EventData {
+  if (incoming.type !== 'litterbox_use') return incoming;
+  const { analysis: _sent, ...data } = incoming;
+  if (
+    stored?.type !== 'litterbox_use' ||
+    stored.elimination_type !== data.elimination_type ||
+    !stored.analysis
+  ) {
+    return data;
+  }
+  return { ...data, analysis: stored.analysis };
+}
+
+/**
  * The columns a list item is built from. `serializeEventListRow` takes a row of
  * exactly these, so reading one the list does not select fails to compile.
  */
