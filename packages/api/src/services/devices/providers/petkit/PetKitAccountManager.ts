@@ -11,7 +11,7 @@ import {
 } from '../../../../lib/petkit/index.ts';
 import type { IotMqttListenerOptions } from '../../../../lib/petkit/mqtt/iotMqttListener.ts';
 import { ResponseShapeError } from '../../../../lib/responseShape.ts';
-import { getLitterboxCandidateWeights } from '../esphome/analyzeLitterboxUse.ts';
+import { getLitterboxCandidateWeights } from '../../../litterbox/candidateWeights.ts';
 import type {
   AccountManager,
   DeviceController,

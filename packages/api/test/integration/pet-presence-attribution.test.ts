@@ -10,7 +10,7 @@ import {
   destroyTestDb,
   type TestDbContext,
 } from '../helpers/testDb.ts';
-import { getLitterboxCandidateWeights } from '../../src/services/devices/providers/esphome/analyzeLitterboxUse.ts';
+import { getLitterboxCandidateWeights } from '../../src/services/litterbox/candidateWeights.ts';
 import {
   attributionCandidatesAt,
   presenceAt,

@@ -10,8 +10,8 @@ import {
 } from 'shared';
 
 import type { Database } from '../../database/index.ts';
-import { getLitterboxCandidateWeights } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
 import type { CatCandidate } from './analyzeVisit.ts';
+import { getLitterboxCandidateWeights } from './candidateWeights.ts';
 
 /**
  * A stored row's rules, or the defaults where there is none. A row this version

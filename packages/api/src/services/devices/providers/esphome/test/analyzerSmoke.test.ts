@@ -41,7 +41,7 @@ describe('StateAnalyzer smoke', () => {
     assert.equal(r.detectedCatIndex, -1);
     assert.equal(r.periods.length, 0);
     assert.equal(r.catWeight, 0);
-    assert.equal(r.wasteWeight, 0);
+    assert.equal(r.wasteG, null);
     assert.equal(determineEliminationType(r.periods), 'no_elimination');
   });
 
@@ -51,7 +51,7 @@ describe('StateAnalyzer smoke', () => {
     assert.equal(r.detectedCatIndex, -1);
     assert.equal(r.periods.length, 0);
     assert.equal(r.catWeight, 0);
-    assert.equal(r.wasteWeight, 0);
+    assert.equal(r.wasteG, null);
     assert.equal(determineEliminationType(r.periods), 'no_elimination');
   });
 
@@ -73,7 +73,7 @@ describe('StateAnalyzer smoke', () => {
     assert.ok(Math.abs(r.catWeight - 5000) / 5000 <= 0.01);
   });
 
-  it('an absence longer than the re-entry window ends the visit, so what comes back reads as waste', () => {
+  it('an absence longer than the re-entry window ends the visit, so the waste is read while the cat is away', () => {
     const known = [4200];
     const away = (REENTRY_WINDOW_S + 1) * HZ;
     const r = new StateAnalyzer(known).processEvent([
@@ -82,7 +82,8 @@ describe('StateAnalyzer smoke', () => {
       ...rep(300, 4200),
     ]);
 
-    assert.ok(r.wasteWeight > 1000);
+    // Unread (null) had the absence not ended the visit: see the test below.
+    assert.equal(r.wasteG, 0);
   });
 
   it('leaves no waste behind when the first visit ends in that absence', () => {
@@ -93,7 +94,7 @@ describe('StateAnalyzer smoke', () => {
       ...rep(away, 0),
     ]);
 
-    assert.ok(Math.abs(r.wasteWeight) < 50);
+    assert.ok(r.wasteG !== null && Math.abs(r.wasteG) < 50);
   });
 
   it('an absence inside the re-entry window stays one visit', () => {
@@ -105,7 +106,7 @@ describe('StateAnalyzer smoke', () => {
       ...rep(300, 4200),
     ]);
 
-    assert.equal(r.wasteWeight, 0);
+    assert.equal(r.wasteG, null);
   });
 
   it('stops analysing a session at the one-hour cap', () => {

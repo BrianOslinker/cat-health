@@ -363,7 +363,7 @@ const harnessEnabled = fixturesAvailable();
         }
 
         const finalG = weights.length ? weights[weights.length - 1] : 0;
-        const wErr = Math.abs(r.wasteWeight - finalG);
+        const wErr = Math.abs((r.wasteG ?? 0) - finalG);
         wasteErrs.push(wErr);
 
         if (!contSession[sk]) contSession[sk] = mkCont();

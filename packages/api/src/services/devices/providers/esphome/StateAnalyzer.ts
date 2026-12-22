@@ -51,7 +51,6 @@ interface AnalyzerOptions {
 export interface StateResult {
   state: string;
   catWeight: number; // stable ELIMINATING mean, 0 if never stable (trendline only)
-  wasteWeight: number; // last reading once the re-entry window has passed, else 0
   /**
    * What the cat left: null when the scale never settled after it. Keeps the
    * earlier value when a cat leaves for longer than the re-entry window,
@@ -172,7 +171,6 @@ export class StateAnalyzer {
   private sessionStartSample = 0;
   private currentSample = 0;
   private stateEnteredSample = 0; // not backdated, unlike a transition's index
-  private wasteWeight = 0;
   private wasteG: number | null = null;
   private catWeight = 0;
   private elimSum = 0;
@@ -345,7 +343,6 @@ export class StateAnalyzer {
             this.transitionTo(this.states.ENTERING);
           }
         } else if (this.gapCnt > this.reentryWindow) {
-          this.wasteWeight = this.catSeen ? weight : steadied;
           this.wasteG = this.window.median();
           return;
         }
@@ -503,7 +500,6 @@ export class StateAnalyzer {
     return {
       state: this.states.ENDED,
       catWeight: bestW > 0 ? bestW : this.catWeight,
-      wasteWeight: this.wasteWeight,
       wasteG,
       preEntryG: this.preEntryG,
       periods: this.postProcessTransitions(
@@ -639,7 +635,6 @@ export class StateAnalyzer {
     this.gapCnt = 0;
     this.stableCnt = 0;
     this.transitions = [];
-    this.wasteWeight = 0;
     this.wasteG = null;
   }
 }
