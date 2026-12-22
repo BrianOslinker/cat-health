@@ -24,6 +24,8 @@ One account per broker. Devices that speak MQTT report under the account's topic
 
 With _Accept device commands_ switched on, the account also operates devices on what is published to their command topics, from Home Assistant or anything else on the broker. It is off by default. See [home-assistant.md](home-assistant.md#commands) for the topics.
 
+Litter boxes that run on a battery are devices of this account: they report visits and check-ins here and collect firmware updates from the app. With _Keep messages while the app is off_ switched on, the broker holds what they send until the app is back. See [esphome-device-contract.md](esphome-device-contract.md#battery-litter-boxes-mqtt-only). Do not connect two copies of the app to one broker with the same topic prefix.
+
 ## Home Assistant
 
 Publishes each pet and each device to Home Assistant through an MQTT account, using MQTT discovery. Devices can be operated from Home Assistant when the MQTT account accepts commands. See [home-assistant.md](home-assistant.md) for the topics and entities.

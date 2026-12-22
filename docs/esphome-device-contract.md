@@ -143,6 +143,155 @@ they are complete).
 snapshot timing depend on the live edge, and they are the fallback when the
 broker is down.
 
+## Battery litter boxes (MQTT only)
+
+A litterbox that runs on a battery sleeps between visits, so there is no
+native API connection to hold. It is a device of the `mqtt` account and says
+everything on the broker, under `<prefix>/<node>` (for example
+`cathealth/litterbox2`). All messages are QoS 1.
+
+| Topic          | Direction  | Retained | Payload                                                               |
+| -------------- | ---------- | -------- | --------------------------------------------------------------------- |
+| `visit/last`   | box to app | yes      | One `LBV1` visit record, as [above](#visit-record-over-mqtt-optional) |
+| `stats`        | box to app | yes      | The check-in, JSON                                                    |
+| `status`       | box to app | yes      | `online`, `asleep`, or `offline` (the box's last will)                |
+| `cmd/firmware` | app to box | yes      | The update that waits, JSON; empty when none does                     |
+| `cmd/echo`     | box to box | no       | A token the box sends itself                                          |
+
+There is no native session, so a visit is scored from its record alone. The
+rules of _Litter box rules_ apply as they do to any other box.
+
+### Check-in
+
+The box sends `stats` each time it connects, again before it sleeps, and at
+its check-in interval while it stays awake for long. `kind` makes the box
+discoverable. Fields the server does not know are ignored.
+
+| Field                              | Meaning                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| `kind`                             | `"litterbox"`                                                              |
+| `at`                               | Unix seconds on the box's clock, null while it is not set                  |
+| `heartbeat_s`                      | Seconds between check-ins, at most a week                                  |
+| `pending`                          | Visits the broker has not confirmed yet, or null                           |
+| `project`                          | The firmware's ESPHome node name                                           |
+| `chip`                             | ESP-IDF chip id (9 is the ESP32-S3), or null                               |
+| `slot`                             | Bytes an update may take, or null                                          |
+| `fw`                               | The running build: first 8 hex characters of its ELF SHA-256               |
+| `ota_send`                         | `send` of the last update notice the box read, or null                     |
+| `ota_result`                       | `not_yet`, `installed`, `went_back`, `failed`, or null while there is none |
+| `ota_reason`                       | Why, in one of the words under [Results](#results), or null                |
+| `battery_v`, `battery_pct`, `rssi` | Optional readings: volts, percent, dBm                                     |
+
+The box says `asleep` last, after its final check-in. It is online for as long
+as it checks in on schedule, asleep or not, and offline once two intervals and
+15 minutes have passed since it was last heard from. That moment is the `at`
+of the check-in, or the end of a later visit, never the time a message
+arrived: the broker may deliver one hours late. A check-in without `at` counts
+as contact, at its arrival, only when it is known to be new.
+
+A QoS 1 publish that "succeeds" says only that the client took the bytes, and
+the box sleeps soon after. So after a visit it publishes a random token to
+`cmd/echo`, which it subscribes to itself, and keeps the visit until the token
+comes back. Without an answer it sends the visit again at a later wake; the
+server recognises the repeat by the record's id. A record from a box with no
+clock (`clock_valid` false, id 0) is recognised by its content, and its event
+is marked _Time uncertain_.
+
+### Keeping messages
+
+`visit/last` is retained, so without further help only the latest visit
+survives a time when the app is off. _Keep messages while the app is off_ on
+the MQTT account connects with a session the broker keeps: it queues every
+message and delivers them when the app starts. Broker limits still apply
+(Mosquitto: `max_queued_messages`), as does a broker restart without
+persistence. The setting is off by default.
+
+Device commands that were queued are never carried out. The app publishes a
+token to its own `<prefix>/hub/connections/<id>/caught-up` once it has
+subscribed; what arrives before the token comes back was held. This relies on
+the broker sending one session's messages in the order it took them.
+
+### Sending firmware
+
+A box's settings page takes the application image ESPHome builds
+(`firmware.ota.bin`). The server refuses a file that is not an ESP32 image, is
+for another `project` or `chip`, or is larger than `slot`; it therefore needs
+one check-in first. The file stays in the app's data folder (`FIRMWARE_PATH`)
+and nothing is sent to the box, which is asleep. _Send to box_ leaves a notice
+on `cmd/firmware`:
+
+```json
+{
+  "send": "9f2c41aa",
+  "fw": "7be20312",
+  "size": 1102544,
+  "md5": "<32 hex>",
+  "code": "<32 hex>"
+}
+```
+
+At its next check-in the box downloads `/api/firmware/<code>` from the app's
+address, which is built into its firmware (a public host name must be in
+`ALLOWED_HOSTS`). The code works only while the send waits. The box checks
+size and MD5, starts the new build on trial, and goes back to the old one
+unless Wi-Fi, the broker and the scale all work within 3 minutes. During the
+trial it already reports the new `fw`, with `ota_result` null. The notice is
+cleared when the update has ended or is cancelled, and when the device is
+switched off or pointed at another node.
+
+#### Results
+
+| `ota_result` | Meaning                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `not_yet`    | Still waiting. The box tries again at a later wake                                              |
+| `installed`  | The new build passed its trial. With a reason: it failed, but there was no earlier build to run |
+| `went_back`  | The new build failed its trial and the earlier one runs again                                   |
+| `failed`     | Three downloads failed, one per wake. Send it again to retry                                    |
+
+| `ota_reason` | Meaning                                                                       |
+| ------------ | ----------------------------------------------------------------------------- |
+| `busy`       | A visit is open or unsent, something is on the scale, or it is not calibrated |
+| `battery`    | Not above 25 % and 3.6 V, or the gauge does not answer                        |
+| `download`   | The file could not be fetched                                                 |
+| `checksum`   | The file did not match the notice                                             |
+| `crash`      | The new build crashed, hung or lost power on trial                            |
+| `wifi`       | The new build did not reach Wi-Fi                                             |
+| `broker`     | The new build did not reach the broker                                        |
+| `scale`      | The new build got no usable reading from the scale                            |
+
+At each connection the first check-in still names the previous send, and a
+corrected one follows about a second later. The app says that the box checked
+in without seeing an update only once a later message settles it. The usual
+cause is the broker: it does not tell a client that its publish was refused.
+
+#### Before you rely on it
+
+- **Files are not signed.** The box installs what the notice names. Anyone
+  who can publish to `cmd/firmware` and serve a file at the app's address can
+  replace its firmware, and so can anyone who can open the app, which has no
+  login. Restrict both.
+- **A firmware file holds the Wi-Fi password**, and the broker's. Treat the
+  file, backups of the data folder and the download code as secrets.
+- **Two copies of the app must not share a broker and topic prefix.** Each
+  publishes what it knows to `cmd/firmware`, so one would withdraw the other's
+  update. Give a test copy a prefix or a broker of its own.
+
+### Broker permissions
+
+With Mosquitto's `acl_file`, for a box that logs in as `litterbox2` and an
+app that logs in as `pet-assistant`:
+
+```
+user litterbox2
+topic write cathealth/litterbox2/#
+topic read cathealth/litterbox2/cmd/#
+
+user pet-assistant
+topic read cathealth/#
+topic readwrite cathealth/hub/#
+topic write cathealth/litterbox2/cmd/firmware
+```
+
 ## Diagnostics (any device)
 
 Resolved by `device_class` first, conventional ids second — no contract name
