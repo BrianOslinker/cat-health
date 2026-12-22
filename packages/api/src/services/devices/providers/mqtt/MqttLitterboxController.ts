@@ -1,15 +1,25 @@
 import {
   decodeLitterboxVisitFrame,
+  DEVICE_SIGNAL_KEYS,
   type BoxCheckIn,
+  type DeviceSignal,
   type DeviceStatus,
   type LitterboxVisitTrailer,
 } from 'shared';
 import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
 import type { BoxCheckInEvent, MqttMessageEvent } from '../../EventBus.ts';
+import {
+  batterySignal,
+  measureSignal,
+  signalStrengthSignal,
+  timestampSignal,
+} from '../../signalBuilders.ts';
+import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
 import type { Device, DeviceController, ProviderDeps } from '../../types.ts';
 import {
   contactFrom,
   contactFromVisit,
+  nextCheckInMs,
   offlineAtMs,
   type BoxContact,
 } from './boxContact.ts';
@@ -110,6 +120,25 @@ export class MqttLitterboxController implements DeviceController {
   /** When the box was last there, or null until it is heard from. */
   lastContact(): BoxContact | null {
     return this.contact;
+  }
+
+  getSignals(): DeviceSignal[] {
+    const checkIn = this.lastCheckIn();
+    return [
+      ...this.sleepSignals(),
+      ...(checkIn ? checkInSignals(checkIn) : []),
+    ];
+  }
+
+  private sleepSignals(): DeviceSignal[] {
+    const { contact } = this;
+    if (!contact || contact.awake || this.getStatus() !== 'online') return [];
+    return [
+      timestampSignal(
+        { key: DEVICE_SIGNAL_KEYS.SLEEP, icon: 'clock' },
+        new Date(nextCheckInMs(contact)),
+      ),
+    ];
   }
 
   private handleMessage(event: MqttMessageEvent): void {
@@ -227,4 +256,44 @@ export class MqttLitterboxController implements DeviceController {
     this.overdue = setTimeout(lost, waitMs);
     this.overdue.unref();
   }
+}
+
+/** The hardware readings a check-in carries; a box leaves out what it lacks. */
+function checkInSignals({
+  battery_pct: percent,
+  battery_v: volts,
+  rssi,
+  fw,
+}: BoxCheckIn): DeviceSignal[] {
+  const signals: DeviceSignal[] = [];
+  if (percent != null) signals.push(batterySignal(percent));
+  if (volts != null) {
+    signals.push(
+      measureSignal(
+        {
+          key: DEVICE_SIGNAL_KEYS.BATTERY_VOLTAGE,
+          icon: 'battery',
+          category: 'drawer',
+        },
+        volts,
+        { unit: 'V', decimals: 2 },
+      ),
+    );
+  }
+  if (rssi != null) {
+    signals.push(signalStrengthSignal(rssi, WIFI_RSSI_LADDER));
+  }
+  signals.push({
+    key: DEVICE_SIGNAL_KEYS.FIRMWARE,
+    label_key: `devices.signals.${DEVICE_SIGNAL_KEYS.FIRMWARE}`,
+    value: {
+      kind: 'text',
+      key: 'devices.signals.values.firmware_build',
+      params: { build: fw },
+    },
+    display: { kind: 'none' },
+    icon: 'check',
+    category: 'drawer',
+  });
+  return signals;
 }

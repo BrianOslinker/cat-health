@@ -18,9 +18,13 @@ import {
   type HaUnreadEntity,
 } from './entities.ts';
 
-/** Signals Home Assistant says another way: being offline is availability, not an entity. */
+/**
+ * Signals that get no entity. Being offline is availability, and a sleep
+ * signal leaves on every wake, which would remove its entity each time.
+ */
 const UNPUBLISHED: ReadonlySet<DeviceSignalKey> = new Set([
   DEVICE_SIGNAL_KEYS.OFFLINE,
+  DEVICE_SIGNAL_KEYS.SLEEP,
 ]);
 
 /** The Material Design icon each of the app's signal icons is drawn as. */
@@ -54,6 +58,7 @@ const LIVE_ICON_CLASSES: ReadonlySet<unknown> = new Set([
 /** Signals that change often and are rarely wanted, added switched off. */
 const OFF_BY_DEFAULT: ReadonlySet<DeviceSignalKey> = new Set([
   'signal_strength',
+  'battery_voltage',
   'last_refreshed',
 ]);
 
@@ -165,7 +170,10 @@ function signalReading(
   return {
     platform: 'sensor',
     config: {},
-    value: stateWord(key, value.key),
+    /* A word that takes parameters only frames what they say. */
+    value: value.params
+      ? Object.values(value.params).join(' ')
+      : stateWord(key, value.key),
   };
 }
 

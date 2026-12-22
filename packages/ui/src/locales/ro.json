@@ -884,6 +884,9 @@
       "last_refreshed": "Ultima actualizare",
       "battery": "Baterie",
       "signal_strength": "Semnal",
+      "battery_voltage": "Tensiunea bateriei",
+      "firmware": "Firmware",
+      "sleep": "Somn",
       "recognition": "Recunoaștere",
       "waste_since_scoop": "Deșeuri",
       "litter_remaining": "Așternut rămas",
@@ -908,7 +911,8 @@
         "bin_full": "Coș plin",
         "bin_not_full": "Coșul nu e plin",
         "litter_sufficient": "Suficient",
-        "litter_low": "Puțin"
+        "litter_low": "Puțin",
+        "firmware_build": "{{build}}"
       },
       "cells": {
         "food_wet": "Umedă",

@@ -24,8 +24,11 @@ Pick the key for what the reading means to the owner, never for the vendor's wor
 | `pump_fault`        | the ESPHome fountain's pump fault sensor                                                                                                                                                                                                        |
 | `bowl_missing`      | the ESPHome fountain's bowl sensor                                                                                                                                                                                                              |
 | `bin_missing`       | PETLIBRO `rubbishInplaceState`; PetKit T5 `boxState` other than 1                                                                                                                                                                               |
-| `battery`           | PetKit feeders' `batteryPower` steps while `pim` is 2, as the app's icon draws them; SurePet's batteries                                                                                                                                        |
+| `battery`           | PetKit feeders' `batteryPower` steps while `pim` is 2, as the app's icon draws them; SurePet's batteries; a battery litter box's `battery_pct`                                                                                                  |
 | `video_fault`       | Thingino agent `system.streamer_running` and `services.streaming.running`; snapshots and the heartbeat's sub-stream probes that keep coming back empty or 503                                                                                   |
+| `battery_voltage`   | a battery litter box check-in, `battery_v`                                                                                                                                                                                                      |
+| `firmware`          | a battery litter box check-in, `fw`                                                                                                                                                                                                             |
+| `sleep`             | a battery litter box that is asleep: its last contact plus `heartbeat_s`                                                                                                                                                                        |
 
 ## Words that mean different things
 

@@ -719,6 +719,39 @@ describe('device controls', () => {
   });
 });
 
+describe('a sleeping box', () => {
+  const announced = () =>
+    find(
+      announce({
+        devices: [
+          fountain({
+            signals: [
+              signal('sleep', {
+                kind: 'timestamp',
+                value: '2026-12-01T21:00:00.000Z',
+              }),
+              signal('firmware', {
+                kind: 'text',
+                key: 'devices.signals.values.firmware_build',
+                params: { build: '0a1b2c3d' },
+              }),
+            ],
+          }),
+        ],
+      }),
+      'cats_device_4',
+    );
+
+  it('announces nothing that would come and go with each sleep', () => {
+    assert.equal(announced().config.components.sleep, undefined);
+  });
+
+  it('publishes the build itself, not the word the app wraps it in', () => {
+    const state = stateOf(announced(), 'cats/hub/devices/4/state');
+    assert.equal(state.firmware, '0a1b2c3d');
+  });
+});
+
 describe('withRemovals', () => {
   it('names the platform of each component that is going away', () => {
     const pet = find(announce(), 'cats_pet_1');

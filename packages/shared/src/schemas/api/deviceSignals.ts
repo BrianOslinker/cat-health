@@ -60,6 +60,7 @@ export const SIGNAL_VALUE_WORDS = [
   'bin_not_full',
   'litter_sufficient',
   'litter_low',
+  'firmware_build',
 ] as const;
 export type SignalValueWord = (typeof SIGNAL_VALUE_WORDS)[number];
 

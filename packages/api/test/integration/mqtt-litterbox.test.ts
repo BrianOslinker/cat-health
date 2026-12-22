@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
   DEFAULT_LITTERBOX_BOX_RULES,
+  deviceAttentionTone,
   type BoxCheckIn,
   type GetDeviceResponseDTO,
   type GetDiscoveredDevicesResponseDTO,
@@ -19,6 +20,7 @@ import {
   type MockBroker,
   type MockBrokerOptions,
 } from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
+import { batterySignal } from '../../src/services/devices/signalBuilders.ts';
 import { saveLitterboxRules } from '../../src/services/litterbox/litterboxRules.ts';
 import {
   insertDevice,
@@ -573,6 +575,106 @@ describe('battery litter box over MQTT', () => {
       assert.equal(warn.mock.callCount(), 1);
       assert.deepEqual(await presence(), before);
       assert.equal(checkIns.length, 1);
+    });
+  });
+
+  describe('signals', () => {
+    beforeEach(async () => {
+      await startBroker();
+      await startApp();
+    });
+
+    const signals = async () => (await controller()).getSignals();
+    const signal = async (key: string) =>
+      (await signals()).find((entry) => entry.key === key);
+
+    const sleep = async (at = secondsAt(Date.now())) => {
+      await say(`${NODE}/stats`, checkIn({ at }));
+      await say(`${NODE}/status`, 'asleep');
+    };
+
+    it('says a box asleep on schedule is next due one interval later', async () => {
+      const at = secondsAt(Date.now() - 10 * MINUTE);
+      await sleep(at);
+
+      assert.deepEqual((await signal('sleep'))?.value, {
+        kind: 'timestamp',
+        value: new Date(at * 1000 + HOUR).toISOString(),
+      });
+    });
+
+    it('keeps the time a late box was due at, until it counts as offline', async () => {
+      const at = secondsAt(Date.now() - 90 * MINUTE);
+      await sleep(at);
+
+      assert.deepEqual((await signal('sleep'))?.value, {
+        kind: 'timestamp',
+        value: new Date(at * 1000 + HOUR).toISOString(),
+      });
+    });
+
+    it('says nothing of sleep while the box is awake', async () => {
+      await say(`${NODE}/stats`, checkIn());
+      await say(`${NODE}/status`, 'online');
+
+      assert.equal(await signal('sleep'), undefined);
+    });
+
+    it('says offline, not asleep, once the box is overdue', async () => {
+      await sleep(secondsAt(Date.now() - 3 * HOUR));
+      const app = await createTestApp(ctx, { integrationManager });
+
+      const device = (
+        await app.inject({ method: 'GET', url: `/api/devices/${deviceId}` })
+      ).json<GetDeviceResponseDTO>();
+      const keys = device.signals?.map((entry) => entry.key) ?? [];
+
+      assert.equal(keys.includes('offline'), true);
+      assert.equal(keys.includes('sleep'), false);
+    });
+
+    it('reads the battery as a level, and the rest as diagnostics', async () => {
+      await sleep();
+
+      assert.deepEqual(await signal('battery'), batterySignal(78.4));
+      assert.deepEqual(
+        (await signals())
+          .filter((entry) => entry.category === 'drawer')
+          .map((entry) => [entry.key, entry.value]),
+        [
+          [
+            'battery_voltage',
+            { kind: 'number', value: 3.912, unit: 'V', decimals: 2 },
+          ],
+          ['signal_strength', { kind: 'number', value: -61, unit: 'dBm' }],
+          [
+            'firmware',
+            {
+              kind: 'text',
+              key: 'devices.signals.values.firmware_build',
+              params: { build: '0a1b2c3d' },
+            },
+          ],
+        ],
+      );
+    });
+
+    it('leaves out the readings a box does not have', async () => {
+      await say(
+        `${NODE}/stats`,
+        checkIn({ battery_pct: null, battery_v: null, rssi: null }),
+      );
+
+      assert.deepEqual(
+        (await signals()).map((entry) => entry.key),
+        ['firmware'],
+      );
+    });
+
+    it('raises no attention for a box that sleeps', async () => {
+      await sleep();
+
+      assert.equal(deviceAttentionTone(await signals()), null);
     });
   });
 

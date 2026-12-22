@@ -50,6 +50,15 @@ export const DEVICE_SIGNAL_KEYS = {
   STORAGE: 'storage',
   /** Whether a camera is recording now, idle, or switched off. */
   RECORDING: 'recording',
+  /** The battery's voltage, a diagnostic beside the charge in percent. */
+  BATTERY_VOLTAGE: 'battery_voltage',
+  /** Which build of its firmware the device runs. Not an available update. */
+  FIRMWARE: 'firmware',
+  /**
+   * The device sleeps on schedule, which is normal, valued at when it is next
+   * due to check in; a time in the past means it is late. Not an offline one.
+   */
+  SLEEP: 'sleep',
   /** Whether pet recognition runs on the device's camera. No provider emits it yet. */
   RECOGNITION: 'recognition',
 

@@ -1043,6 +1043,9 @@
       "last_refreshed": "Last updated",
       "battery": "Battery",
       "signal_strength": "Signal",
+      "battery_voltage": "Battery voltage",
+      "firmware": "Firmware",
+      "sleep": "Sleep",
       "recognition": "Recognition",
       "waste_since_scoop": "Waste",
       "litter_remaining": "Litter remaining",
@@ -1070,7 +1073,8 @@
         "bin_full": "Bin full",
         "bin_not_full": "Bin not full",
         "litter_sufficient": "Sufficient",
-        "litter_low": "Low"
+        "litter_low": "Low",
+        "firmware_build": "{{build}}"
       },
       "cells": {
         "food_wet": "Wet",
