@@ -41,6 +41,10 @@ interface Notice {
   code: string;
 }
 
+/** Every character as `%xx`. */
+const encoded = (text: string) =>
+  text.replace(/./g, (char) => `%${char.charCodeAt(0).toString(16)}`);
+
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 const checkIn = (overrides: Partial<BoxCheckIn> = {}): string =>
@@ -652,6 +656,27 @@ describe('sending firmware to a battery box', () => {
         assert.ok(!body.includes(code));
       }
     });
+
+    for (const [how, target] of [
+      ['a letter of the path encoded', (c: string) => `/api/firmw%61re/${c}`],
+      ['the slash encoded', (c: string) => `/api/firmware%2F${c}`],
+      ['the slash encoded twice', (c: string) => `/api/firmware%252f${c}`],
+      ['the code encoded', (c: string) => `/api/firmware/${encoded(c)}`],
+      [
+        'the code in a malformed query',
+        (c: string) => `/api/pets?x=%zz&y=${c}`,
+      ],
+    ] as const) {
+      it(`keeps the code out of the log with ${how}`, async () => {
+        await app.inject({ method: 'GET', url: target(code) });
+
+        const log = logged.join('');
+        assert.match(log, /\[code\]/);
+        assert.ok(!log.includes(code), log);
+        assert.ok(!log.includes(encoded(code)), log);
+        for (const line of logged) JSON.parse(line);
+      });
+    }
   });
 
   describe('when the device goes', () => {

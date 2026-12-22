@@ -70,15 +70,15 @@ const CROSS_SITE_WRITE_REFUSED: Static<typeof Http403ForbiddenSchema> = {
   message: 'Writes from a page on another site are refused',
 };
 
-/** Fastify's own fields, without the code that opens a firmware download. */
-function loggedRequest(request: FastifyRequest) {
-  return {
-    method: request.method,
-    url: request.url.replace(/(\/api\/firmware\/).+/i, '$1[code]'),
-    host: request.host,
-    remoteAddress: request.ip,
-    remotePort: request.socket?.remotePort,
-  };
+/**
+ * The code that opens a firmware download: 32 hex digits, each plain or
+ * percent-encoded any number of times over.
+ */
+const DOWNLOAD_CODE = /(?:[\da-f]|%(?:25)*(?:3\d|[46][1-6])){32,}/gi;
+
+/** Runs on whole log lines, as errors and messages can quote the address too. */
+function withoutDownloadCodes(line: string): string {
+  return line.replace(DOWNLOAD_CODE, '[code]');
 }
 
 export async function buildApp({
@@ -93,7 +93,7 @@ export async function buildApp({
   const fastify = Fastify({
     logger: logger !== false && {
       ...(logger === true ? {} : logger),
-      serializers: { req: loggedRequest },
+      hooks: { streamWrite: withoutDownloadCodes },
     },
     trustProxy: true,
     schemaController: { compilersFactory: schemaCompilers },
