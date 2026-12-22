@@ -1,0 +1,62 @@
+import {
+  type Static,
+  type TSchema,
+  Type,
+} from '@fastify/type-provider-typebox';
+import { isValidMqttTopicPrefix, MQTT_HUB_NODE } from './mqtt.ts';
+
+const orNull = <S extends TSchema>(schema: S) =>
+  Type.Union([schema, Type.Null()]);
+
+/**
+ * What a litter box that sleeps says each time it wakes, as JSON on
+ * `<prefix>/<node>/stats`, retained. The box sends more than this, and fields
+ * it adds later are ignored.
+ */
+export const BoxCheckInSchema = Type.Object({
+  /** Tells a litter box from anything else that publishes `stats`. */
+  kind: Type.Literal('litterbox'),
+  /** Unix seconds on the box's clock, or null while it is not set. */
+  at: orNull(Type.Integer({ minimum: 0 })),
+  /** Seconds between check-ins; a week is far past what a box can be set to. */
+  heartbeat_s: Type.Number({ exclusiveMinimum: 0, maximum: 7 * 86_400 }),
+  /** Visits the broker has not confirmed yet. */
+  pending: orNull(Type.Integer()),
+  /** The firmware's ESPHome node name. */
+  project: Type.String(),
+  /** ESP-IDF chip id; 9 is the ESP32-S3. */
+  chip: orNull(Type.Integer()),
+  /** Bytes an update may take. */
+  slot: orNull(Type.Integer()),
+  /** First 8 hex characters of the running build's ELF SHA-256. */
+  fw: Type.String(),
+  /**
+   * The last update notice the box read, and what came of it. Result and
+   * reason are open words: a check-in that names one this app does not know
+   * is still a check-in.
+   */
+  ota_send: orNull(Type.String()),
+  ota_result: orNull(Type.String()),
+  ota_reason: orNull(Type.String()),
+  battery_v: Type.Optional(orNull(Type.Number())),
+  battery_pct: Type.Optional(orNull(Type.Number())),
+  /** Wi-Fi strength in dBm. */
+  rssi: Type.Optional(orNull(Type.Number())),
+});
+export type BoxCheckIn = Static<typeof BoxCheckInSchema>;
+
+/** The `config` of a litter box registered on an `mqtt` account. */
+export const MqttLitterboxConfigSchema = Type.Object({
+  /** The topic level under the account's prefix the box publishes on. */
+  node: Type.String({ minLength: 1 }),
+});
+export type MqttLitterboxConfig = Static<typeof MqttLitterboxConfigSchema>;
+
+/** One plain topic level, under the rules of a prefix, and not the app's own. */
+export function isValidMqttNode(node: string): boolean {
+  return (
+    isValidMqttTopicPrefix(`x/${node}`) &&
+    !node.includes('/') &&
+    node !== MQTT_HUB_NODE
+  );
+}
