@@ -285,6 +285,16 @@ describe('sending firmware to a battery box', () => {
       assert.equal(await unseen(), false);
     });
 
+    it('goes by the latest arrival when the box clock steps back', async () => {
+      await says({ at: later() + 30 });
+      const { send: id } = heldNotice();
+      await says({ at: later(), ota_send: id });
+      assert.equal(await unseen(), false);
+      await sleeps();
+
+      assert.equal(await unseen(), false);
+    });
+
     it('does not show for a check-in within a minute of the send', async () => {
       await says({ at: nowSeconds() + 30 });
       await sleeps();

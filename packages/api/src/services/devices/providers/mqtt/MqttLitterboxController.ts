@@ -92,6 +92,8 @@ export class MqttLitterboxController
   private saidAsleep = false;
   /** Live check-ins heard since the box last ended a connection. */
   private liveCheckIns = 0;
+  /** The last to arrive, which `heard` is not once the box's clock steps back. */
+  private lastLive: HeardCheckIn | undefined;
   private overdue: NodeJS.Timeout | undefined;
   /** Set by an unreadable check-in and cleared by the next good one. */
   private unreadable = false;
@@ -167,8 +169,9 @@ export class MqttLitterboxController
    * once another has come before it on this connection, or it is asleep.
    */
   noticeReading(): NoticeReading | null {
-    if (!this.heard || !(this.saidAsleep || this.liveCheckIns > 1)) return null;
-    const { checkIn, receivedAtMs, replayed } = this.heard;
+    const latest = this.lastLive ?? this.heard;
+    if (!latest || !(this.saidAsleep || this.liveCheckIns > 1)) return null;
+    const { checkIn, receivedAtMs, replayed } = latest;
     const atMs =
       checkInTimeMs(checkIn, receivedAtMs) ?? (replayed ? null : receivedAtMs);
     return atMs === null ? null : { send: checkIn.ota_send, atMs };
@@ -270,6 +273,7 @@ export class MqttLitterboxController
     if (!heard.replayed) {
       this.liveCheckIns += 1;
       this.saidAsleep = false;
+      this.lastLive = heard;
     }
     this.takeCheckIn(heard);
   }
