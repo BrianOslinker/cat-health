@@ -412,6 +412,7 @@ export class MqttAccountManager implements AccountManager {
     const controller = new MqttLitterboxController(device, this.deps, {
       topicRoot: `${topicPrefixOf(this.config)}/${node}`,
       heard: this.heardBoxes.get(node),
+      broker: this,
     });
     this.controllers.set(device.id, controller);
     controller.connect().catch((error) => {
@@ -421,6 +422,10 @@ export class MqttAccountManager implements AccountManager {
       );
     });
     return controller;
+  }
+
+  runningController(deviceId: number): DeviceController | undefined {
+    return this.controllers.get(deviceId);
   }
 
   async invalidateDeviceController(deviceId: number): Promise<void> {

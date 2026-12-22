@@ -40,6 +40,7 @@ import {
   litterboxRulesProblem,
   GetDeviceFirmwareResponseSchema,
   PostDeviceFirmwareResponseSchema,
+  SendDeviceFirmwareParamsSchema,
   DeviceWriteAppliedSchema,
   WriteFailureSchema,
   type WriteFailureReason,
@@ -69,6 +70,8 @@ import { attachLitterboxDeposits } from '../services/litterbox/depositsSignal.ts
 import { collectDeviceSignals } from '../services/devices/deviceSignals.ts';
 import type {
   DeviceController,
+  FirmwareReport,
+  FirmwareUpdatable,
   LiveControllerFailure,
 } from '../services/devices/types.ts';
 import type { ControlResult } from '../services/devices/control/DeviceControl.ts';
@@ -79,9 +82,11 @@ import {
 } from '../services/devices/types.ts';
 import { isDeviceReachable } from '../services/devices/deviceEnablement.ts';
 import {
+  cancelFirmwareSend,
   firmwareTarget,
   FirmwareRefused,
   getDeviceFirmware,
+  sendFirmware,
   storeFirmware,
   tooBigForSlot,
   type FirmwareTarget,
@@ -1193,6 +1198,47 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     return null;
   }
 
+  /**
+   * What a device last said of its firmware, and the controller to tell about a
+   * change. While its account is down there is none, but what it said stands.
+   */
+  async function resolveFirmwareDevice(id: number): Promise<
+    | {
+        ok: true;
+        report: FirmwareReport | null;
+        controller?: FirmwareUpdatable;
+      }
+    | { ok: false; reason: LiveControllerFailure | 'takes_none' }
+  > {
+    const resolved = await integrationManager.resolveLiveController(id);
+    const last = integrationManager.lastFirmwareReport(id);
+    if (!resolved.ok) {
+      const { reason } = resolved;
+      if (reason !== 'unavailable' || !last) return { ok: false, reason };
+      return { ok: true, report: last };
+    }
+    const { controller } = resolved;
+    if (!isFirmwareUpdatable(controller)) {
+      return { ok: false, reason: 'takes_none' };
+    }
+    return {
+      ok: true,
+      report: controller.firmwareReport() ?? last,
+      controller,
+    };
+  }
+
+  function sendFirmwareFailure(
+    reply: FastifyReply,
+    id: number,
+    reason: LiveControllerFailure | 'takes_none',
+  ) {
+    if (reason === 'takes_none') {
+      throw new FirmwareRefused(`Device ${id} does not take firmware`);
+    }
+    return sendControllerFailure(reply, id, reason);
+  }
+
   fastify.get(
     '/:id/firmware',
     {
@@ -1206,18 +1252,14 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params;
-      const resolved = await integrationManager.resolveLiveController(id);
-      if (!resolved.ok) {
-        if (resolved.reason === 'missing') {
-          return sendControllerFailure(reply, id, resolved.reason);
+      const device = await resolveFirmwareDevice(id);
+      if (!device.ok) {
+        if (device.reason === 'missing') {
+          return sendControllerFailure(reply, id, device.reason);
         }
         return getDeviceFirmware(db, id, null);
       }
-      const { controller } = resolved;
-      const report = isFirmwareUpdatable(controller)
-        ? controller.firmwareReport()
-        : null;
-      return getDeviceFirmware(db, id, report?.build ?? null);
+      return getDeviceFirmware(db, id, device.report?.build ?? null);
     },
   );
 
@@ -1235,18 +1277,60 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params;
-      const resolved = await integrationManager.resolveLiveController(id);
-      if (!resolved.ok) {
-        return sendControllerFailure(reply, id, resolved.reason);
-      }
-      const { controller } = resolved;
-      if (!isFirmwareUpdatable(controller)) {
-        throw new FirmwareRefused(`Device ${id} does not take firmware`);
-      }
-      const target = firmwareTarget(controller.firmwareReport());
+      const device = await resolveFirmwareDevice(id);
+      if (!device.ok) return sendFirmwareFailure(reply, id, device.reason);
+      const target = firmwareTarget(device.report);
       const upload = await readFirmwareUpload(request, target);
       await storeFirmware(db, { deviceId: id, target, ...upload }, request.log);
       return getDeviceFirmware(db, id, target.build);
+    },
+  );
+
+  fastify.post(
+    '/:id/firmware/:fileId/send',
+    {
+      schema: {
+        params: SendDeviceFirmwareParamsSchema,
+        response: {
+          '200': PostDeviceFirmwareResponseSchema,
+          '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id, fileId } = request.params;
+      const device = await resolveFirmwareDevice(id);
+      if (!device.ok) return sendFirmwareFailure(reply, id, device.reason);
+      const target = firmwareTarget(device.report);
+      await sendFirmware(db, { deviceId: id, fileId, target }, request.log);
+      await device.controller?.announceFirmware();
+      return getDeviceFirmware(db, id, target.build);
+    },
+  );
+
+  /** Also while the device cannot be reached; nothing waiting is no error. */
+  fastify.delete(
+    '/:id/firmware/send',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        response: {
+          '200': PostDeviceFirmwareResponseSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const device = await resolveFirmwareDevice(id);
+      if (!device.ok && device.reason === 'missing') {
+        return sendControllerFailure(reply, id, device.reason);
+      }
+      await cancelFirmwareSend(db, id);
+      if (!device.ok) return getDeviceFirmware(db, id, null);
+      await device.controller?.announceFirmware();
+      return getDeviceFirmware(db, id, device.report?.build ?? null);
     },
   );
 

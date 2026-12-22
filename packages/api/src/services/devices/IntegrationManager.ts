@@ -17,10 +17,12 @@ import type {
   DeviceDirectory,
   DeviceIntegrationContext,
   DeviceProvider,
+  FirmwareReport,
   LiveControllerResult,
   ProviderDeps,
   ProviderListing,
 } from './types.ts';
+import { isFirmwareUpdatable } from './types.ts';
 import { isDeviceReachable } from './deviceEnablement.ts';
 import { DevicePresence } from './DevicePresence.ts';
 import { recordDeviceEvent } from '../events/recordDeviceEvent.ts';
@@ -52,6 +54,8 @@ export class IntegrationManager
   private onSnapshotBuffer?: (deviceId: number, buffer: Buffer) => void;
   private readFrames?: CameraFrameSource['frames'];
   private readonly retiredListeners = new Set<(deviceId: number) => void>();
+  /** Kept for the time an account is down and its controllers are gone. */
+  private readonly firmwareReports = new Map<number, FirmwareReport>();
   private readonly overrides: AccountOverrides;
   constructor(
     db: Kysely<Database>,
@@ -394,7 +398,13 @@ export class IntegrationManager
       .select(['id', 'enabled'])
       .where('provider_account_id', '=', accountId)
       .execute();
+    const manager = this.getAccountManager(accountId);
     for (const device of devices) {
+      const controller = manager?.runningController?.(device.id);
+      if (controller && isFirmwareUpdatable(controller)) {
+        const report = controller.firmwareReport();
+        if (report) this.firmwareReports.set(device.id, report);
+      }
       if (device.enabled) {
         this.presence.reportOffline(device.id, { cause: 'account' });
       }
@@ -461,6 +471,11 @@ export class IntegrationManager
     if (manager?.invalidateDeviceController) {
       await manager.invalidateDeviceController(deviceId);
     }
+  }
+
+  /** What a device said it can take before its account last went down. */
+  lastFirmwareReport(deviceId: number): FirmwareReport | null {
+    return this.firmwareReports.get(deviceId) ?? null;
   }
 
   /**

@@ -31,11 +31,25 @@ export type DeviceFirmwareSendState = Static<
   typeof DeviceFirmwareSendStateSchema
 >;
 
+/** Why an update is not installed yet, or how it went; the box's own words. */
+export const DeviceFirmwareReasonSchema = Type.Union([
+  Type.Literal('busy'),
+  Type.Literal('battery'),
+  Type.Literal('download'),
+  Type.Literal('checksum'),
+  Type.Literal('crash'),
+  Type.Literal('wifi'),
+  Type.Literal('broker'),
+  Type.Literal('scale'),
+]);
+export type DeviceFirmwareReason = Static<typeof DeviceFirmwareReasonSchema>;
+
 export const DeviceFirmwareSendSchema = Type.Object({
   id: Type.String(),
   build: Type.String(),
   state: DeviceFirmwareSendStateSchema,
-  reason: Type.Union([Type.String(), Type.Null()]),
+  /** Also given with `installed`: it failed its test with nothing to go back to. */
+  reason: Type.Union([DeviceFirmwareReasonSchema, Type.Null()]),
   sentAt: Timestamp,
   finishedAt: Type.Union([Timestamp, Type.Null()]),
 });
@@ -53,3 +67,8 @@ export type GetDeviceFirmwareResponseDTO = Static<
 >;
 
 export const PostDeviceFirmwareResponseSchema = GetDeviceFirmwareResponseSchema;
+
+export const SendDeviceFirmwareParamsSchema = Type.Object({
+  id: Type.Number(),
+  fileId: Type.Integer(),
+});

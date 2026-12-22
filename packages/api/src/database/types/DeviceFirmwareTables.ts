@@ -1,5 +1,5 @@
 import type { Generated } from 'kysely';
-import type { DeviceFirmwareSendState } from 'shared';
+import type { DeviceFirmwareReason, DeviceFirmwareSendState } from 'shared';
 
 export interface DeviceFirmwareFileTable {
   id: Generated<number>;
@@ -27,7 +27,8 @@ export interface DeviceFirmwareSendTable {
   /** Lets the holder download the file, so it stays out of responses and logs. */
   code: string;
   state: DeviceFirmwareSendState;
-  reason: string | null;
+  /** Only words the app knows: the serialize plugin rewrites some strings. */
+  reason: DeviceFirmwareReason | null;
   sent_at: number;
   finished_at: number | null;
 }

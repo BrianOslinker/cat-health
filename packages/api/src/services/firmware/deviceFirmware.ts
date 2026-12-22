@@ -1,15 +1,28 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { Kysely, Transaction } from 'kysely';
-import type { GetDeviceFirmwareResponseDTO } from 'shared';
+import { sql, type Kysely, type Transaction } from 'kysely';
+import {
+  DeviceFirmwareReasonSchema,
+  parseWithSchema,
+  type BoxCheckIn,
+  type DeviceFirmwareSendState,
+  type GetDeviceFirmwareResponseDTO,
+} from 'shared';
 
 import type { Database } from '../../database/index.ts';
 import { errorCode } from '../../helpers/errorCode.ts';
 import { getFirmwarePath } from '../../mediaPaths.ts';
 import type { FirmwareReport } from '../devices/types.ts';
-import { readFirmwareImage } from './readFirmwareImage.ts';
+import { readFirmwareImage, type FirmwareImage } from './readFirmwareImage.ts';
 
 /** Besides the one the device runs and any waiting to be collected. */
 const KEPT_FILES = 3;
@@ -26,6 +39,10 @@ const liveTemporaries = new Set<string>();
 
 interface FirmwareLogger {
   warn(message: string): void;
+}
+
+export class FirmwareFileUnknown extends Error {
+  readonly statusCode = 404;
 }
 
 export class FirmwareRefused extends Error {
@@ -64,6 +81,26 @@ export function firmwareFilePath(fileId: number): string {
   return join(getFirmwarePath(), `${fileId}.bin`);
 }
 
+/** What an image says of itself, once it is known to fit the device. */
+function imageFor(target: FirmwareTarget, data: Buffer): FirmwareImage {
+  if (data.length > target.slot) throw tooBigForSlot(target);
+  const image = readFirmwareImage(data);
+  if (!image) {
+    throw new FirmwareRefused('This is not an ESP32 firmware image');
+  }
+  if (image.chip !== target.chip) {
+    throw new FirmwareRefused(
+      "This firmware is built for another chip than the box's",
+    );
+  }
+  if (image.project !== target.project) {
+    throw new FirmwareRefused(
+      `This firmware is for ${image.project}, not ${target.project}`,
+    );
+  }
+  return image;
+}
+
 export interface FirmwareUpload {
   deviceId: number;
   target: FirmwareTarget;
@@ -81,21 +118,7 @@ export async function storeFirmware(
   logger: FirmwareLogger,
 ): Promise<void> {
   if (data.length === 0) throw new FirmwareRefused('The file is empty');
-  if (data.length > target.slot) throw tooBigForSlot(target);
-  const image = readFirmwareImage(data);
-  if (!image) {
-    throw new FirmwareRefused('This is not an ESP32 firmware image');
-  }
-  if (image.chip !== target.chip) {
-    throw new FirmwareRefused(
-      "This firmware is built for another chip than the box's",
-    );
-  }
-  if (image.project !== target.project) {
-    throw new FirmwareRefused(
-      `This firmware is for ${image.project}, not ${target.project}`,
-    );
-  }
+  const image = imageFor(target, data);
 
   const md5 = createHash('md5').update(data).digest('hex');
   const temporaryName = `${randomUUID()}.tmp`;
@@ -296,6 +319,8 @@ export async function getDeviceFirmware(
       .select(['id', 'build', 'state', 'reason', 'sent_at', 'finished_at'])
       .where('device_id', '=', deviceId)
       .orderBy('sent_at', 'desc')
+      // Two within one millisecond.
+      .orderBy(sql`rowid`, 'desc')
       .execute(),
   ]);
   const iso = (ms: number) => new Date(ms).toISOString();
@@ -320,4 +345,152 @@ export async function getDeviceFirmware(
       finishedAt: send.finished_at === null ? null : iso(send.finished_at),
     })),
   };
+}
+
+export interface FirmwareSend {
+  deviceId: number;
+  fileId: number;
+  target: FirmwareTarget;
+}
+
+/**
+ * Holds a stored file for the device until it collects it, in place of any
+ * other still waiting. The file is read again, because the device may have
+ * changed since the upload.
+ */
+export async function sendFirmware(
+  db: Kysely<Database>,
+  { deviceId, fileId, target }: FirmwareSend,
+  logger: FirmwareLogger,
+): Promise<void> {
+  const findFile = (from: Kysely<Database>) =>
+    from
+      .selectFrom('device_firmware_file')
+      .select(['build', 'md5'])
+      .where('id', '=', fileId)
+      .where('device_id', '=', deviceId)
+      .executeTakeFirst();
+  const unknown = () =>
+    new FirmwareFileUnknown(`Firmware file ${fileId} not found`);
+
+  const stored = await findFile(db);
+  if (!stored) throw unknown();
+  if (stored.build === target.build) {
+    throw new FirmwareRefused('The box already runs this firmware');
+  }
+  const data = await readFile(firmwareFilePath(fileId)).catch((error) => {
+    const code = errorCode(error) ?? 'unknown';
+    logger.warn(
+      `Firmware file ${fileId} could not be read: ${describeCause(error, code)}`,
+    );
+  });
+  if (!data || createHash('md5').update(data).digest('hex') !== stored.md5) {
+    throw new FirmwareRefused(
+      'The stored firmware file is missing or damaged. Upload it again',
+    );
+  }
+  imageFor(target, data);
+
+  await db.transaction().execute(async (trx) => {
+    // Pruning runs in a transaction too, and spares a file that is waiting.
+    const file = await findFile(trx);
+    if (!file) throw unknown();
+    await cancelFirmwareSend(trx, deviceId);
+    await trx
+      .insertInto('device_firmware_send')
+      .values({
+        id: randomBytes(4).toString('hex'),
+        file_id: fileId,
+        device_id: deviceId,
+        build: file.build,
+        code: randomBytes(16).toString('hex'),
+        state: 'waiting',
+        reason: null,
+        sent_at: Date.now(),
+        finished_at: null,
+      })
+      .execute();
+  });
+}
+
+export async function cancelFirmwareSend(
+  db: Kysely<Database>,
+  deviceId: number,
+): Promise<void> {
+  await db
+    .updateTable('device_firmware_send')
+    .set({ state: 'cancelled', finished_at: Date.now() })
+    .where('device_id', '=', deviceId)
+    .where('state', '=', 'waiting')
+    .execute();
+}
+
+/**
+ * What the device's notice topic should hold: the waiting send as the box
+ * reads it, or nothing. The box refuses any other shape.
+ */
+export async function firmwareNotice(
+  db: Kysely<Database>,
+  deviceId: number,
+): Promise<string> {
+  const send = await db
+    .selectFrom('device_firmware_send as send')
+    .innerJoin('device_firmware_file as file', 'file.id', 'send.file_id')
+    .select(['send.id', 'send.build', 'send.code', 'file.size', 'file.md5'])
+    .where('send.device_id', '=', deviceId)
+    .where('send.state', '=', 'waiting')
+    .executeTakeFirst();
+  if (!send) return '';
+  const { id, build, size, md5, code } = send;
+  return JSON.stringify({ send: id, fw: build, size, md5, code });
+}
+
+/** What each result word makes of a send; any other changes nothing. */
+const RESULT_STATES: ReadonlyMap<string, DeviceFirmwareSendState> = new Map([
+  ['not_yet', 'waiting'],
+  ['installed', 'installed'],
+  ['went_back', 'went_back'],
+  ['failed', 'failed'],
+]);
+
+/**
+ * Takes in what a check-in says of the waiting send, and returns whether that
+ * ended it. `atMs` is when the box checked in, or null while its clock is not
+ * set: the send's id is random, so naming it proves the box has read the
+ * notice. The running build proves nothing, as one on trial may still go back.
+ */
+export async function recordFirmwareResult(
+  db: Kysely<Database>,
+  deviceId: number,
+  { ota_send, ota_result, ota_reason }: BoxCheckIn,
+  atMs: number | null,
+): Promise<boolean> {
+  const state = ota_result === null ? undefined : RESULT_STATES.get(ota_result);
+  if (ota_send === null || !state) return false;
+  const send = await db
+    .selectFrom('device_firmware_send')
+    .select(['id', 'sent_at'])
+    .where('id', '=', ota_send)
+    .where('device_id', '=', deviceId)
+    .where('state', '=', 'waiting')
+    .executeTakeFirst();
+  if (!send) return false;
+  // The box's clock counts whole seconds.
+  const sentInSecond = Math.floor(send.sent_at / 1000) * 1000;
+  if (atMs !== null && atMs < sentInSecond) return false;
+
+  const ended = state !== 'waiting';
+  const now = Date.now();
+  const endedAt = Math.max(send.sent_at, Math.min(atMs ?? now, now));
+  await db
+    .updateTable('device_firmware_send')
+    .set({
+      state,
+      reason: parseWithSchema(DeviceFirmwareReasonSchema, ota_reason) ?? null,
+      finished_at: ended ? endedAt : null,
+    })
+    .where('id', '=', send.id)
+    .where('state', '=', 'waiting')
+    .execute();
+  return ended;
 }

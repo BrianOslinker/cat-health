@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 import {
   decodeLitterboxVisitFrame,
   DEVICE_SIGNAL_KEYS,
@@ -6,6 +8,10 @@ import {
   type DeviceStatus,
   type LitterboxVisitTrailer,
 } from 'shared';
+import {
+  firmwareNotice,
+  recordFirmwareResult,
+} from '../../../firmware/deviceFirmware.ts';
 import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
 import type { BoxCheckInEvent, MqttMessageEvent } from '../../EventBus.ts';
 import {
@@ -20,9 +26,11 @@ import type {
   DeviceController,
   FirmwareReport,
   FirmwareUpdatable,
+  MqttTransport,
   ProviderDeps,
 } from '../../types.ts';
 import {
+  checkInTimeMs,
   contactFrom,
   contactFromVisit,
   nextCheckInMs,
@@ -40,6 +48,10 @@ import {
 } from './heardBoxes.ts';
 
 const VISIT_RECORD_TOPIC = 'visit/last';
+/** Holds the update waiting for the box. This controller alone publishes it. */
+const FIRMWARE_NOTICE_TOPIC = 'cmd/firmware';
+/** How long the broker may take to confirm a notice. */
+const NOTICE_WAIT_MS = 2_000;
 /** The interval a box is judged by until its check-in names its own. */
 const DEFAULT_HEARTBEAT_S = 3600;
 /** How long the broker has to replay a check-in before the stored one counts. */
@@ -50,6 +62,7 @@ export interface MqttLitterboxOptions {
   topicRoot: string;
   /** What the box said before this controller was made. */
   heard?: HeardBox;
+  broker: Pick<MqttTransport, 'publish' | 'onConnected'>;
 }
 
 /**
@@ -77,6 +90,10 @@ export class MqttLitterboxController
   private overdue: NodeJS.Timeout | undefined;
   /** Set by an unreadable check-in and cleared by the next good one. */
   private unreadable = false;
+  /** Results and notices, one at a time, so the last notice is the right one. */
+  private firmwareWork: Promise<void> = Promise.resolve();
+  private readonly stopped = new AbortController();
+  private stopAnnouncing: () => void = () => {};
 
   constructor(
     device: Device,
@@ -104,16 +121,22 @@ export class MqttLitterboxController
     if (heard?.checkIn) this.takeCheckIn(heard.checkIn);
     if (heard?.awake !== undefined) this.setAwake(heard.awake);
     if (!this.contact) this.awaitFirstCheckIn();
+    this.stopAnnouncing = this.options.broker.onConnected(
+      () => void this.announceFirmware(),
+    );
   }
 
   async disconnect(): Promise<void> {
     this.deps.eventBus.unsubscribe('mqtt.message', this.onMqttMessage);
+    this.stopAnnouncing();
+    this.stopped.abort();
     clearTimeout(this.overdue);
     this.visits.dispose();
     // Presence may have been told to forget the device by now.
     this.deps.presence.reportOffline(this.deviceId, {
       lastActivityMs: this.contact?.atMs ?? this.storedContactMs,
     });
+    await this.firmwareWork;
   }
 
   getStatus(): DeviceStatus {
@@ -130,6 +153,41 @@ export class MqttLitterboxController
     if (!checkIn) return null;
     const { fw, project, chip, slot } = checkIn;
     return { build: fw.toLowerCase(), project, chip, slot };
+  }
+
+  announceFirmware(): Promise<void> {
+    return this.queueFirmwareWork(() => this.publishNotice());
+  }
+
+  /** Never rejects: a notice that did not go out goes with the next connection. */
+  private queueFirmwareWork(work: () => Promise<void>): Promise<void> {
+    this.firmwareWork = this.firmwareWork.then(work).catch((error) => {
+      if (this.stopped.signal.aborted) return;
+      const reason = error instanceof Error ? error.message : String(error);
+      this.deps.logger.warn(
+        `[Litterbox ${this.deviceId}] firmware update: ${reason}`,
+      );
+    });
+    return this.firmwareWork;
+  }
+
+  /** Reads what is waiting at the last moment, so it is never out of date. */
+  private async publishNotice(): Promise<void> {
+    const notice = await firmwareNotice(this.deps.db, this.deviceId);
+    const { signal } = this.stopped;
+    // By now the device may stand for another box.
+    if (signal.aborted) return;
+    const { broker, topicRoot } = this.options;
+    const gaveUp = delay(NOTICE_WAIT_MS, undefined, { signal, ref: false });
+    await Promise.race([
+      broker.publish(`${topicRoot}/${FIRMWARE_NOTICE_TOPIC}`, notice, {
+        qos: 1,
+        retain: true,
+      }),
+      gaveUp.then(() => {
+        throw new Error('the broker did not confirm the notice');
+      }),
+    ]);
   }
 
   /** When the box was last there, or null until it is heard from. */
@@ -196,6 +254,14 @@ export class MqttLitterboxController
 
     const event: BoxCheckInEvent = { deviceId: this.deviceId, checkIn };
     this.deps.eventBus.publish('box.checkin', event);
+
+    const atMs = checkInTimeMs(checkIn, receivedAtMs);
+    void this.queueFirmwareWork(async () => {
+      const { db } = this.deps;
+      if (await recordFirmwareResult(db, this.deviceId, checkIn, atMs)) {
+        await this.publishNotice();
+      }
+    });
   }
 
   private handleVisitRecord(event: MqttMessageEvent): void {

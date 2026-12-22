@@ -202,6 +202,11 @@ export interface FirmwareReport {
 export interface FirmwareUpdatable {
   /** Null until the device is heard from. */
   firmwareReport(): FirmwareReport | null;
+  /**
+   * Tells the device what is held for it, or that nothing is. Resolves once
+   * that is out or has failed; whatever failed is told at the next connection.
+   */
+  announceFirmware(): Promise<void>;
 }
 
 export function isFirmwareUpdatable(
@@ -261,6 +266,8 @@ export interface AccountManager {
 
   discoverDevices(): Promise<DiscoveredDevice[]>;
   instantiateDeviceController(device: Device): DeviceController;
+  /** The controller running for a device, if there is one; never makes one. */
+  runningController?(deviceId: number): DeviceController | undefined;
   /** Teardown and clear cached controller for a device (e.g. after config update). */
   invalidateDeviceController?(deviceId: number): Promise<void>;
   /**
@@ -437,6 +444,8 @@ export interface DeviceIntegrationContext {
   getAccountManager(accountId: number): AccountManager | undefined;
   instantiateDeviceController(device: Device): DeviceController | undefined;
   invalidateDeviceController(deviceId: number): Promise<void>;
+  /** See IntegrationManager.lastFirmwareReport. */
+  lastFirmwareReport(deviceId: number): FirmwareReport | null;
   /** See IntegrationManager.reconcileDeviceController. */
   reconcileDeviceController(
     deviceId: number,
