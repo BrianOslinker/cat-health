@@ -5,7 +5,10 @@ import { decodeLitterboxRawData } from 'shared';
 
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
 import { EventBus } from '../../src/services/devices/EventBus.ts';
-import { LitterboxVisitTracker } from '../../src/services/litterbox/LitterboxVisitTracker.ts';
+import {
+  deviceVerdictOf,
+  LitterboxVisitTracker,
+} from '../../src/services/litterbox/LitterboxVisitTracker.ts';
 import {
   insertDevice,
   insertPet,
@@ -164,6 +167,146 @@ describe('LitterboxVisitTracker', () => {
       const data = await stored(weights, {});
       assert.equal('time_uncertain' in data, false);
     });
+  });
+
+  describe('records from a device that has no clock, delivered together', () => {
+    const undated = { id: 0, clock_valid: false };
+    const HOURS_LATER = () => new Date(Date.now() + 6 * 3_600_000);
+    /** Visits a few seconds apart in length, as a broker's queue hands them over. */
+    const burst = [0, 10, 100].map((extra) =>
+      frameFor([...weights, ...Array<number>(extra).fill(30)], undated),
+    );
+    const deliver = async (
+      records: ReturnType<typeof frameFor>[],
+      receivedAt?: Date,
+    ) => {
+      const outcomes: string[] = [];
+      for (const { bytes, frame } of records) {
+        outcomes.push(await tracker.ingestFrame(frame, bytes, receivedAt));
+      }
+      return outcomes;
+    };
+
+    it('records each of them', async () => {
+      await deliver(burst);
+
+      assert.equal((await deviceEvents()).length, 3);
+    });
+
+    it('records each once when they are delivered again', async () => {
+      await deliver(burst);
+
+      const again = await deliver(burst);
+      const later = await deliver(burst, HOURS_LATER());
+
+      assert.deepEqual([...again, ...later], Array(6).fill('duplicate'));
+      assert.equal((await deviceEvents()).length, 3);
+    });
+
+    it('records a visit another box has the same verdict for', async () => {
+      const lossy = frameFor(weights, {
+        ...undated,
+        samples: weights.length,
+        long_enough: false,
+        stored: weights.length - 1,
+      });
+      await scoredElsewhere(lossy);
+
+      assert.deepEqual(await deliver([lossy]), ['recorded_activity']);
+    });
+
+    /** Another box's event that took only this record's verdict. */
+    const scoredElsewhere = async ({ frame }: ReturnType<typeof frameFor>) => {
+      const account = await insertProviderAccount(ctx.db, {
+        provider: 'esphome',
+      });
+      const other = await insertDevice(ctx.db, {
+        provider_account_id: account.id,
+        external_id: 'other box',
+      });
+      await ctx.db
+        .insertInto('event')
+        .values({
+          device_id: other.id,
+          caused_by: 'unknown',
+          timestamp: new Date(),
+          recorded_at: new Date(),
+          data: {
+            type: 'litterbox_use',
+            elimination_type: 'urination',
+            duration: 20,
+            device_verdict: deviceVerdictOf(frame),
+          },
+          raw_data: Buffer.from([2]),
+          human_reviewed: false,
+        })
+        .execute();
+    };
+
+    it('records maintenance once when it is delivered again', async () => {
+      const scoop = frameFor(weights, {
+        ...undated,
+        visit: null,
+        box: { ...trailerFor(weights).box, kind: 'scoop' },
+      });
+      await deliver([scoop]);
+
+      await deliver([scoop], HOURS_LATER());
+
+      assert.equal((await deviceEvents()).length, 1);
+    });
+
+    it('leaves a later visit alone when a continuing record comes back', async () => {
+      const continuing = frameFor([...weights.slice(0, -1), 75], {
+        ...undated,
+        continued: true,
+      });
+      const minutesLater = (minutes: number) =>
+        new Date(Date.now() + minutes * 60_000);
+      const waste = async () =>
+        (await deviceEvents()).map(
+          ({ data }) =>
+            data.type === 'litterbox_use' && data.elimination_weight,
+        );
+      await deliver([continuing]);
+      await deliver([burst[0]], minutesLater(10));
+      const before = await waste();
+
+      const outcomes = await deliver([continuing], minutesLater(20));
+
+      assert.deepEqual(outcomes, ['duplicate']);
+      assert.deepEqual(await waste(), before);
+    });
+
+    /** A native session that has just ended and been scored. */
+    const scoredNativeSession = async () => {
+      runNativeSession(Date.now() - weights.length * 100);
+      await sleep(FRAME_WAIT_MS * 3);
+      assert.equal((await deviceEvents()).length, 1);
+    };
+
+    for (const [samples, overrides] of [
+      ['all of its samples', {}],
+      ['lost samples', { long_enough: false, stored: weights.length - 1 }],
+    ] as const) {
+      it(`attaches a record with ${samples} to the native session, once`, async () => {
+        await scoredNativeSession();
+        const record = frameFor(weights, {
+          ...undated,
+          samples: weights.length,
+          ...overrides,
+        });
+
+        const first = await deliver([record]);
+        const later = await deliver([record], HOURS_LATER());
+
+        assert.deepEqual(
+          [...first, ...later],
+          ['attached_to_existing', 'duplicate'],
+        );
+        assert.equal((await deviceEvents()).length, 1);
+      });
+    }
   });
 
   it('prefers the device record over native scoring', async () => {

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { sql, type Kysely } from 'kysely';
 import {
   decodeLitterboxRawData,
@@ -246,7 +247,18 @@ export class LitterboxVisitTracker {
       return 'unusable';
     }
 
-    const existing = await this.findEventNear(startTime, trailer.id);
+    // Without a clock a record has no id and its time is its arrival, so only
+    // its content tells a redelivery from the next visit.
+    const undated = !trailer.clock_valid;
+    if (undated) {
+      const recorded = await this.findSameRecord(frame, frameBytes);
+      if (recorded) {
+        log(`already recorded as event ${recorded.id}`);
+        return 'duplicate';
+      }
+    }
+
+    const existing = await this.findEventNear(startTime, trailer);
     const rawData = async () =>
       Buffer.from(
         encodeLitterboxRawData({
@@ -463,11 +475,45 @@ export class LitterboxVisitTracker {
   }
 
   /**
-   * The closest event to `at` in the slack window that could be record
-   * `recordId`'s: visits can be seconds apart, so one that already holds a
-   * different record is another visit (see `holdsOtherRecord`).
+   * The event already made from this very record, whenever it arrived: one
+   * that stores the same bytes, or one that took only its verdict because the
+   * record had lost samples.
    */
-  private async findEventNear(at: Date, recordId: number) {
+  private async findSameRecord(
+    frame: DecodedLitterboxVisitFrame,
+    frameBytes: Uint8Array,
+  ) {
+    const bytes = Buffer.from(frameBytes);
+    const candidates = await this.deps.db
+      .selectFrom('event')
+      .select(['id', 'data', 'raw_data'])
+      .where('device_id', '=', this.deviceId)
+      .where('parent_event_id', 'is', null)
+      .where(
+        sql<boolean>`((substr(raw_data, 1, 1) = x'03' and substr(raw_data, ${-bytes.length}) = ${bytes})
+          or (substr(raw_data, 1, 1) = x'02' and json_extract(data, '$.device_verdict.visit_id') = ${frame.trailer.id}))`,
+      )
+      .execute();
+    // The stored verdict has been through JSON, which drops undefined keys.
+    const verdict: unknown = JSON.parse(JSON.stringify(deviceVerdictOf(frame)));
+    return candidates.find(
+      ({ data, raw_data }) =>
+        raw_data?.[0] === 3 ||
+        (data.type === 'litterbox_use' &&
+          isDeepStrictEqual(data.device_verdict, verdict)),
+    );
+  }
+
+  /**
+   * The closest event to `at` in the slack window that could be this record's:
+   * visits can be seconds apart, so one that already holds a different record
+   * is another visit. A record without a clock was matched against stored
+   * records by content, so only an event holding none is left for it.
+   */
+  private async findEventNear(
+    at: Date,
+    { id: recordId, clock_valid }: DecodedLitterboxVisitFrame['trailer'],
+  ) {
     const inWindow = await this.deps.db
       .selectFrom('event')
       .select(['id', 'data', 'timestamp', 'raw_data'])
@@ -476,8 +522,8 @@ export class LitterboxVisitTracker {
       .where('timestamp', '>=', new Date(at.getTime() - CLOCK_SLACK_MS))
       .where('timestamp', '<=', new Date(at.getTime() + CLOCK_SLACK_MS))
       .execute();
-    const candidates = inWindow.filter(
-      (event) => !holdsOtherRecord(event, recordId),
+    const candidates = inWindow.filter((event) =>
+      clock_valid ? !holdsOtherRecord(event, recordId) : !holdsRecord(event),
     );
     const distance = (event: { timestamp: Date }) =>
       Math.abs(event.timestamp.getTime() - at.getTime());
@@ -704,6 +750,20 @@ function timeCertainty({
   clock_valid,
 }: DecodedLitterboxVisitFrame['trailer']): TimeCertainty {
   return clock_valid ? {} : { time_uncertain: true };
+}
+
+/** Whether an event holds a device record, its trace or only its verdict. */
+function holdsRecord({
+  data,
+  raw_data,
+}: {
+  data: EventData;
+  raw_data: Buffer | null;
+}): boolean {
+  return (
+    raw_data?.[0] === 3 ||
+    (data.type === 'litterbox_use' && data.device_verdict !== undefined)
+  );
 }
 
 /**
