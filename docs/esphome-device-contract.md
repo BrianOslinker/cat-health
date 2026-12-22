@@ -217,8 +217,9 @@ the broker sending one session's messages in the order it took them.
 
 A box's settings page takes the application image ESPHome builds
 (`firmware.ota.bin`). The server refuses a file that is not an ESP32 image, is
-for another `project` or `chip`, or is larger than `slot`; it therefore needs
-one check-in first. The file stays in the app's data folder (`FIRMWARE_PATH`)
+for another `project` or `chip`, is larger than `slot`, or does not contain
+`/api/firmware/`, without which the box could not collect the next update. It
+therefore needs one check-in first. The file stays in the app's data folder (`FIRMWARE_PATH`)
 and nothing is sent to the box, which is asleep. _Send to box_ leaves a notice
 on `cmd/firmware`:
 
@@ -247,7 +248,7 @@ switched off or pointed at another node.
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `not_yet`    | Still waiting. The box tries again at a later wake                                                                                                                            |
 | `installed`  | The new build passed its trial. With a reason it stays although it did not pass: there was no earlier build to run, or an upload over the box's hotspot ended the trial early |
-| `went_back`  | The new build failed its trial and the earlier one runs again                                                                                                                 |
+| `went_back`  | The new build failed its trial, or kept crashing soon after it was `installed`, and the earlier one runs again                                                                |
 | `failed`     | Three downloads failed, one per wake. Send it again to retry                                                                                                                  |
 
 | `ota_reason` | Meaning                                                                       |
@@ -256,7 +257,7 @@ switched off or pointed at another node.
 | `battery`    | Not above 25 % and 3.6 V, or the gauge does not answer                        |
 | `download`   | The file could not be fetched                                                 |
 | `checksum`   | The file did not match the notice                                             |
-| `crash`      | The new build crashed, hung or lost power on trial                            |
+| `crash`      | The new build crashed, hung or lost power on trial, or kept crashing after it |
 | `wifi`       | The new build did not reach Wi-Fi                                             |
 | `broker`     | The new build did not reach the broker                                        |
 | `scale`      | The new build got no usable reading from the scale                            |

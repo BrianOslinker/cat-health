@@ -527,6 +527,26 @@ describe('a battery box from start to finish', () => {
     );
   });
 
+  it('changes an installed update that the box undoes later', async () => {
+    const { box, id } = await addedBox();
+    const notice = await sendUpdate(id, firmwareImage({ build: NEW_BUILD }));
+    await box.connects();
+    await collect(box, notice);
+    await box.startsOnTrial(notice);
+    await box.reports({ send: notice.send, result: 'installed', reason: null });
+    await waitFor(() => heldNotice() === null, 'the notice to be cleared');
+
+    await box.goesBack(notice, 'crash');
+    await resultsStored(id);
+
+    assert.deepEqual(await lastSend(id), {
+      state: 'went_back',
+      reason: 'crash',
+    });
+    assert.equal((await firmware(id)).running, OLD_BUILD);
+    assert.equal(heldNotice(), null);
+  });
+
   it('learns of an installed update, and of a visit, after a restart', async () => {
     const { box, id } = await addedBox();
     const notice = await sendUpdate(id, firmwareImage({ build: NEW_BUILD }));

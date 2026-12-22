@@ -279,6 +279,13 @@ describe('device firmware', () => {
     );
   });
 
+  it('refuses an image that would leave the box unable to update', async () => {
+    assert.equal(
+      await refusal(firmwareImage({ updates: false })),
+      "This firmware is too old: with it, the box couldn't undo or collect updates",
+    );
+  });
+
   it("refuses a file bigger than the box's slot", async () => {
     assert.equal(
       await refusal(firmwareImage({ size: SLOT + 1 })),

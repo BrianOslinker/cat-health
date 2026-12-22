@@ -7,9 +7,11 @@ export interface FirmwareImageFields {
   time?: string;
   date?: string;
   size?: number;
+  /** Whether it can collect an update from the app and undo one. */
+  updates?: boolean;
 }
 
-/** The header of an ESP-IDF application image, made up byte by byte. */
+/** An ESP-IDF application image, made up byte by byte. */
 export function firmwareImage({
   chip = 9,
   project = 'litterbox-2',
@@ -18,6 +20,7 @@ export function firmwareImage({
   time = '14:24:05',
   date = 'Dec 22 2026',
   size = 1024,
+  updates = true,
 }: FirmwareImageFields = {}): Buffer {
   const image = Buffer.alloc(size);
   image.writeUInt8(0xe9, 0);
@@ -28,5 +31,6 @@ export function firmwareImage({
   image.write(time, 0x70, 16, 'latin1');
   image.write(date, 0x80, 16, 'latin1');
   image.write(build, 0xb0, 4, 'hex');
+  if (updates) image.write('/api/firmware/\0', 0x100, 'latin1');
   return image;
 }

@@ -1,4 +1,4 @@
-/** What the header of an ESP-IDF application image says about itself. */
+/** What an ESP-IDF application image says about itself. */
 export interface FirmwareImage {
   /** ESP-IDF chip id. */
   chip: number;
@@ -12,11 +12,18 @@ export interface FirmwareImage {
    * image names no time zone, so this is not an instant.
    */
   builtAt: string;
+  /** Whether it can collect the next update from the app, and undo a bad one. */
+  takesUpdates: boolean;
 }
 
 const IMAGE_MAGIC = 0xe9;
 const APP_MAGIC = 0xabcd5432;
 const HEADER_BYTES = 0xd0;
+/**
+ * Where the app serves updates, which firmware that collects them has to name.
+ * The part that does so does not compile without undo.
+ */
+const DOWNLOAD_PATH = '/api/firmware/';
 
 const MONTHS = [
   'Jan',
@@ -58,6 +65,7 @@ export function readFirmwareImage(file: Buffer): FirmwareImage | null {
     build: file.toString('hex', 0xb0, 0xb4),
     version,
     builtAt,
+    takesUpdates: file.includes(DOWNLOAD_PATH, HEADER_BYTES, 'latin1'),
   };
 }
 

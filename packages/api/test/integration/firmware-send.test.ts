@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -511,6 +512,21 @@ describe('sending firmware to a battery box', () => {
       });
     }
 
+    it('a file stored before the app checked that it takes updates', async () => {
+      const fileId = await upload();
+      const old = firmwareImage({ build: BUILD, updates: false });
+      await writeFile(join(folder, `${fileId}.bin`), old);
+      await ctx.db
+        .updateTable('device_firmware_file')
+        .set({ md5: createHash('md5').update(old).digest('hex') })
+        .execute();
+
+      assert.equal(
+        await refusal(fileId),
+        "This firmware is too old: with it, the box couldn't undo or collect updates",
+      );
+    });
+
     it('a file that changed on disk', async () => {
       const fileId = await upload();
       await writeFile(join(folder, `${fileId}.bin`), Buffer.alloc(1024));
@@ -687,6 +703,137 @@ describe('sending firmware to a battery box', () => {
 
       assert.deepEqual(await sends(), ended);
       assert.equal(notices().length, published + 1);
+    });
+
+    describe('that the box takes back after installing', () => {
+      const wentBack = (overrides: Partial<BoxCheckIn> = {}) =>
+        checkIn({
+          ota_send: id,
+          ota_result: 'went_back',
+          ota_reason: 'crash',
+          ...overrides,
+        });
+      const settled = async () => (await box()).announceFirmware();
+      /** Starts afresh, as only a live check-in replaces another. */
+      const replays = async (payload: string) => {
+        await reconnect();
+        await hear(`${NODE}/stats`, payload, true);
+        await settled();
+      };
+      const INSTALLED = { state: 'installed', reason: null, finished: true };
+      const WENT_BACK = { state: 'went_back', reason: 'crash', finished: true };
+      let installedAt: number;
+
+      beforeEach(async () => {
+        installedAt = nowSeconds() - 600;
+        await ctx.db
+          .updateTable('device_firmware_send')
+          .set({ sent_at: (installedAt - 60) * 1000 })
+          .execute();
+        await says({
+          at: installedAt,
+          fw: BUILD,
+          ota_send: id,
+          ota_result: 'installed',
+        });
+        assert.deepEqual(await outcome(), INSTALLED);
+      });
+
+      it('is went back, with its reason and time, and offers no notice', async () => {
+        const before = notices().length;
+        await hear(`${NODE}/stats`, wentBack({ at: installedAt + 300 }));
+        await settled();
+
+        assert.deepEqual(await outcome(), WENT_BACK);
+        assert.equal(
+          (await sends())[0].finishedAt,
+          new Date((installedAt + 300) * 1000).toISOString(),
+        );
+        assert.ok(notices().length > before);
+        for (const { payload } of notices().slice(before)) {
+          assert.equal(payload.length, 0);
+        }
+      });
+
+      for (const [what, at] of [
+        ['without a clock', () => null],
+        ['whose clock stepped back', () => installedAt - 300],
+      ] as const) {
+        it(`counts live from a box ${what}, and never ends before it was installed`, async () => {
+          await hear(`${NODE}/stats`, wentBack({ at: at() }));
+          await settled();
+
+          assert.deepEqual(await outcome(), WENT_BACK);
+          const [{ finishedAt }] = await sends();
+          assert.ok(finishedAt);
+          assert.ok(Date.parse(finishedAt) >= installedAt * 1000);
+        });
+      }
+
+      it('counts from a retained check-in sent after the install', async () => {
+        await replays(wentBack({ at: installedAt + 300 }));
+
+        assert.deepEqual(await outcome(), WENT_BACK);
+      });
+
+      for (const [what, at] of [
+        ['from before the install', () => installedAt - 30],
+        ['that names no time', () => null],
+      ] as const) {
+        it(`is not changed by a retained check-in ${what}`, async () => {
+          await replays(wentBack({ at: at() }));
+          assert.deepEqual(await outcome(), INSTALLED);
+
+          // The box repeats it at each check-in, so nothing is lost.
+          await hear(`${NODE}/stats`, wentBack({ at: at() }));
+          await settled();
+          assert.deepEqual(await outcome(), WENT_BACK);
+        });
+      }
+
+      for (const result of ['installed', 'not_yet', 'failed']) {
+        it(`stays went back after ${result}, live or retained`, async () => {
+          await hear(`${NODE}/stats`, wentBack());
+          await settled();
+          const ended = await sends();
+          const late = { ota_send: id, ota_result: result };
+          await says(late);
+          await says({ ...late, at: null });
+          await replays(checkIn(late));
+
+          assert.deepEqual(await sends(), ended);
+        });
+      }
+
+      it('is changed by no other result', async () => {
+        const ended = await sends();
+        for (const result of ['installed', 'not_yet', 'failed']) {
+          await says({ ota_send: id, ota_result: result, ota_reason: 'crash' });
+        }
+
+        assert.deepEqual(await sends(), ended);
+      });
+
+      it('is not changed once another update was sent', async () => {
+        await send(await upload(firmwareImage({ build: '11111111' })));
+        const newer = heldNotice();
+        await hear(`${NODE}/stats`, wentBack());
+        await settled();
+        assert.deepEqual(await states(), ['waiting', 'installed']);
+        assert.equal(heldNotice().send, newer.send);
+
+        await cancel();
+        await hear(`${NODE}/stats`, wentBack());
+        await settled();
+        assert.deepEqual(await states(), ['cancelled', 'installed']);
+      });
+    });
+
+    it('does not reopen a cancelled send', async () => {
+      await cancel();
+      await says({ ota_send: id, ota_result: 'went_back', ota_reason: 'wifi' });
+
+      assert.deepEqual(await states(), ['cancelled']);
     });
 
     it('leaves out a reason this app does not know', async () => {

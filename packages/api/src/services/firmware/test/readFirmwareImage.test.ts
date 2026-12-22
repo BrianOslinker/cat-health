@@ -12,7 +12,13 @@ describe('readFirmwareImage', () => {
       build: '7be20312',
       version: '2026.12.1',
       builtAt: '2026-12-22T14:24:05',
+      takesUpdates: true,
     });
+  });
+
+  it('tells an image that cannot collect updates', () => {
+    const image = firmwareImage({ updates: false });
+    assert.equal(readFirmwareImage(image)?.takesUpdates, false);
   });
 
   it('reads a day the compiler padded with a space', () => {

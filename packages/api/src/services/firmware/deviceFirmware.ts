@@ -107,6 +107,11 @@ function imageFor(target: FirmwareTarget, data: Buffer): FirmwareImage {
       `This firmware is for ${image.project}, not ${target.project}`,
     );
   }
+  if (!image.takesUpdates) {
+    throw new FirmwareRefused(
+      "This firmware is too old: with it, the box couldn't undo or collect updates",
+    );
+  }
   return image;
 }
 
@@ -469,12 +474,16 @@ const RESULT_STATES: ReadonlyMap<string, DeviceFirmwareSendState> = new Map([
 ]);
 
 /**
- * Takes in what a check-in says of the waiting send, and returns whether that
- * ended it. `atMs` is when the box checked in, or null while its clock is not
+ * Takes in what a check-in says of a send, and returns whether that ended the
+ * waiting one. `atMs` is when the box checked in, or null while its clock is not
  * set: the send's id is random, so naming it proves the box has read the
  * notice. So only a replayed check-in is refused for a time before the send; a
  * live one that names it just has a clock behind ours. The running build proves
  * nothing, as one on trial may still go back.
+ *
+ * One ended send can still change: the box may undo the latest update after it
+ * reported it installed. A replayed check-in has to be from after that report,
+ * so one without a time is not enough; the box repeats it at its next check-in.
  */
 export async function recordFirmwareResult(
   db: Kysely<Database>,
@@ -486,19 +495,26 @@ export async function recordFirmwareResult(
   if (ota_send === null || !state) return false;
   const send = await db
     .selectFrom('device_firmware_send')
-    .select(['id', 'sent_at'])
+    .select(['id', 'state', 'sent_at', 'finished_at'])
     .where('id', '=', ota_send)
     .where('device_id', '=', deviceId)
-    .where('state', '=', 'waiting')
     .executeTakeFirst();
   if (!send) return false;
-  // The box's clock counts whole seconds.
-  const sentInSecond = Math.floor(send.sent_at / 1000) * 1000;
-  if (replayed && atMs !== null && atMs < sentInSecond) return false;
+  const since = send.finished_at ?? send.sent_at;
+  const waiting = send.state === 'waiting';
+  if (waiting) {
+    // The box's clock counts whole seconds.
+    const sentInSecond = Math.floor(send.sent_at / 1000) * 1000;
+    if (replayed && atMs !== null && atMs < sentInSecond) return false;
+  } else {
+    if (send.state !== 'installed' || state !== 'went_back') return false;
+    if (replayed && (atMs === null || atMs <= since)) return false;
+    if ((await latestSendId(db, deviceId)) !== send.id) return false;
+  }
 
   const ended = state !== 'waiting';
   const now = Date.now();
-  const endedAt = Math.max(send.sent_at, Math.min(atMs ?? now, now));
+  const endedAt = Math.max(since, Math.min(atMs ?? now, now));
   await db
     .updateTable('device_firmware_send')
     .set({
@@ -507,9 +523,23 @@ export async function recordFirmwareResult(
       finished_at: ended ? endedAt : null,
     })
     .where('id', '=', send.id)
-    .where('state', '=', 'waiting')
+    .where('state', '=', send.state)
     .execute();
-  return ended;
+  return waiting && ended;
+}
+
+async function latestSendId(
+  db: Kysely<Database>,
+  deviceId: number,
+): Promise<string | undefined> {
+  const latest = await db
+    .selectFrom('device_firmware_send')
+    .select('id')
+    .where('device_id', '=', deviceId)
+    .orderBy('sent_at', 'desc')
+    .orderBy(sql`rowid`, 'desc')
+    .executeTakeFirst();
+  return latest?.id;
 }
 
 /**
