@@ -5,12 +5,14 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 
 import type { FastifyInstance } from 'fastify';
 import {
+  DEFAULT_LITTERBOX_BOX_RULES,
   encodeLitterboxRawData,
   LITTERBOX_RAW_DATA_VERSION_1,
   type GetEventDTO,
 } from 'shared';
 
 import { EventBus } from '../../src/services/devices/EventBus.ts';
+import { saveLitterboxRules } from '../../src/services/litterbox/litterboxRules.ts';
 import { LitterboxVisitTracker } from '../../src/services/litterbox/LitterboxVisitTracker.ts';
 import { recordIdentification } from '../../src/services/recognition/identification.ts';
 import {
@@ -22,6 +24,8 @@ import {
 } from '../helpers/fixtures.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
 import { gramsPlateauAround } from '../helpers/litterboxAnalyzerFixtures.ts';
+import { DURATION_CAT_RULES } from '../helpers/litterboxRules.ts';
+import { visitTrace } from '../helpers/litterboxTraces.ts';
 import {
   CAT_G,
   frameFor,
@@ -130,29 +134,25 @@ describe('litterbox paths against human decisions', () => {
     send('POST', `/api/devices/${deviceId}/litterbox-visits/reidentify`);
 
   describe('re-identification', () => {
-    it(
-      'keeps a visit a person attributed by hand on that pet',
-      AWAITING_CONTRACT,
-      async () => {
-        const visit = await insertLitterboxEvent(ctx.db, {
-          pet_id: lightId,
-          attributed_by: 'manual',
-          human_reviewed: true,
-          device_id: deviceId,
-          timestamp: VISIT_AT,
-          raw_data: heavyTrace(),
-        });
+    it('keeps a visit a person attributed by hand on that pet', async () => {
+      const visit = await insertLitterboxEvent(ctx.db, {
+        pet_id: lightId,
+        attributed_by: 'manual',
+        human_reviewed: true,
+        device_id: deviceId,
+        timestamp: VISIT_AT,
+        raw_data: heavyTrace(),
+      });
 
-        await reidentify();
+      await reidentify();
 
-        const [row] = await visits();
-        assert.equal(row?.id, visit.id);
-        assert.equal(row?.pet_id, lightId);
-        assert.equal(row?.attributed_by, 'manual');
-      },
-    );
+      const [row] = await visits();
+      assert.equal(row?.id, visit.id);
+      assert.equal(row?.pet_id, lightId);
+      assert.equal(row?.attributed_by, 'manual');
+    });
 
-    it('keeps a cat weight a person corrected', AWAITING_CONTRACT, async () => {
+    it('keeps a cat weight a person corrected', async () => {
       const visit = await insertLitterboxEvent(ctx.db, {
         pet_id: heavyId,
         attributed_by: 'weight',
@@ -186,6 +186,49 @@ describe('litterbox paths against human decisions', () => {
         type: 'weight_measurement',
         weight: 5000,
       });
+    });
+  });
+
+  describe('analyze', () => {
+    afterEach(async () => {
+      await ctx.db.deleteFrom('litterbox_pet_rules').execute();
+    });
+
+    it('judges a reviewed visit by the rule of the pet it was given', async () => {
+      await saveLitterboxRules(ctx.db, deviceId, {
+        box: DEFAULT_LITTERBOX_BOX_RULES,
+        pets: [{ pet_id: lightId, ...DURATION_CAT_RULES }],
+      });
+      const weights = visitTrace({
+        catG: HEAVY_G,
+        stillS: 25,
+        wobbleG: 2,
+        wasteG: 30,
+      });
+      const visit = await insertLitterboxEvent(ctx.db, {
+        pet_id: lightId,
+        attributed_by: 'manual',
+        human_reviewed: true,
+        device_id: deviceId,
+        timestamp: VISIT_AT,
+        elimination_weight: 18,
+        raw_data: Buffer.from(
+          encodeLitterboxRawData({
+            version: LITTERBOX_RAW_DATA_VERSION_1,
+            startTimeMs: VISIT_AT.getTime(),
+            weights,
+          }),
+        ),
+        duration: Math.round(weights.length / 10),
+      });
+
+      await send('POST', `/api/events/${visit.id}/analyze`);
+
+      const [row] = await visits();
+      assert.equal(row?.pet_id, lightId);
+      assert.ok(row?.data.type === 'litterbox_use');
+      assert.equal(row.data.elimination_type, 'defecation');
+      assert.equal(row.data.elimination_weight, 18);
     });
   });
 

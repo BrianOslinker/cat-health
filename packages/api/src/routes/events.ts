@@ -659,6 +659,8 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         });
       }
       const result = await computeLitterboxAnalysisData(db, {
+        deviceId: eventRow.device_id,
+        petId: eventRow.pet_id,
         timestamp: eventRow.timestamp,
         raw_data: eventRow.raw_data,
         existing: existingData,

@@ -34,16 +34,22 @@ function readRules<S extends TSchema>(
   return rules;
 }
 
-/** The box's rules and every pet's, by pet id. */
+/**
+ * The box's rules and every pet's, by pet id. A visit that belongs to no
+ * device is judged by the default box rules.
+ */
 export async function getLitterboxRules(
   db: Kysely<Database>,
-  deviceId: number,
+  deviceId: number | null,
 ): Promise<LitterboxRulesDTO> {
-  const box = await db
-    .selectFrom('litterbox_box_rules')
-    .select('rules')
-    .where('device_id', '=', deviceId)
-    .executeTakeFirst();
+  const box =
+    deviceId === null
+      ? undefined
+      : await db
+          .selectFrom('litterbox_box_rules')
+          .select('rules')
+          .where('device_id', '=', deviceId)
+          .executeTakeFirst();
   const pets = await db
     .selectFrom('pet')
     .leftJoin('litterbox_pet_rules', 'litterbox_pet_rules.pet_id', 'pet.id')
@@ -96,15 +102,21 @@ export async function saveLitterboxRules(
   }
 }
 
-/** The cats a visit at `at` may be matched to, each with its rules. */
+/**
+ * The cats a visit at `at` may be matched to, each with its rules. `chosenPetId`
+ * is a person's choice: its rules are listed even when it cannot be matched by
+ * weight, with a weight of 0.
+ */
 export async function getCatCandidates(
   db: Kysely<Database>,
   at: Date,
   rules: LitterboxRulesDTO,
+  chosenPetId: number | null = null,
 ): Promise<CatCandidate[]> {
   const weights = await getLitterboxCandidateWeights(db, at);
   return rules.pets.flatMap(({ pet_id, ...petRules }) => {
-    const weightG = weights.get(pet_id);
+    const weightG =
+      weights.get(pet_id) ?? (pet_id === chosenPetId ? 0 : undefined);
     return weightG === undefined
       ? []
       : [{ petId: pet_id, weightG, rules: petRules }];

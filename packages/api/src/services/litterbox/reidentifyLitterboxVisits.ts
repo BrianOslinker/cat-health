@@ -1,23 +1,26 @@
-import type { Kysely } from 'kysely';
-
-import { decodeLitterboxRawData, deriveLitterboxSampleRateHz } from 'shared';
+import { isDeepStrictEqual } from 'node:util';
+import type { Kysely, Selectable } from 'kysely';
+import {
+  decodeLitterboxRawData,
+  deriveLitterboxSampleRateHz,
+  type LitterboxRulesDTO,
+  type LitterboxUseEliminationType,
+} from 'shared';
 
 import type { Database } from '../../database/index.ts';
 import type { EventTable } from '../../database/types/EventTable.ts';
-import type {
-  LitterboxUseEventData,
-  WeightMeasurementEventData,
-} from '../../domain/events.ts';
-import {
-  getLitterboxCandidateWeights,
-  mergeAnalyzerIntoLitterboxData,
-} from '../devices/providers/esphome/analyzeLitterboxUse.ts';
-import { StateAnalyzer } from '../devices/providers/esphome/StateAnalyzer.ts';
 import {
   attributionColumns,
   isNonPetCause,
 } from '../../domain/eventAttribution.ts';
-import type { Selectable } from 'kysely';
+import type {
+  LitterboxUseEventData,
+  WeightMeasurementEventData,
+} from '../../domain/events.ts';
+import { visitDataFrom } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
+import { analyzeVisit } from './analyzeVisit.ts';
+import { getCatCandidates, getLitterboxRules } from './litterboxRules.ts';
+import { shouldJudge } from './visitEligibility.ts';
 
 export interface ReidentifyLitterboxVisitsResult {
   processed: number;
@@ -27,6 +30,35 @@ export interface ReidentifyLitterboxVisitsResult {
   skipped: number;
 }
 
+export interface VisitVerdict {
+  pet_id: number | null;
+  elimination_type: LitterboxUseEliminationType;
+}
+
+export interface RescoreResult extends ReidentifyLitterboxVisitsResult {
+  /** Visits whose pet or type the re-score changed. */
+  changes: {
+    event_id: number;
+    timestamp: Date;
+    from: VisitVerdict;
+    to: VisitVerdict;
+  }[];
+  /** How many visits a person reviewed, and how many the rules agree with. */
+  reviewed: { total: number; matching: number };
+}
+
+type VisitOutcome =
+  | { kind: 'skipped' }
+  | { kind: 'reviewed'; matches: boolean }
+  | {
+      kind: 'rescored';
+      from: VisitVerdict;
+      to: VisitVerdict;
+      petChanged: boolean;
+      weightChanged: boolean;
+      analysisChanged: boolean;
+    };
+
 function litterboxDataAnalysisChanged(
   before: LitterboxUseEventData,
   after: LitterboxUseEventData,
@@ -35,78 +67,121 @@ function litterboxDataAnalysisChanged(
     before.elimination_type !== after.elimination_type ||
     (before.straining ?? false) !== (after.straining ?? false) ||
     before.sample_rate_hz !== after.sample_rate_hz ||
-    JSON.stringify(before.segments ?? null) !==
-      JSON.stringify(after.segments ?? null)
+    !isDeepStrictEqual(before.segments ?? null, after.segments ?? null)
   );
 }
 
-async function reidentifyOneVisit(
+/**
+ * Makes a visit's weight reading the given pet's, or removes it when there is
+ * none to record. A reading a person reviewed is left as it is.
+ */
+async function syncWeightReading(
+  db: Kysely<Database>,
+  visit: Selectable<EventTable>,
+  petId: number | null,
+  catWeightG: number | null,
+): Promise<boolean> {
+  const child = await db
+    .selectFrom('event')
+    .selectAll()
+    .where('parent_event_id', '=', visit.id)
+    .where('type', '=', 'weight_measurement')
+    .executeTakeFirst();
+  if (child?.human_reviewed) return false;
+
+  if (petId === null || catWeightG === null) {
+    if (!child) return false;
+    await db.deleteFrom('event').where('id', '=', child.id).execute();
+    return true;
+  }
+
+  const data: WeightMeasurementEventData = {
+    type: 'weight_measurement',
+    weight: Math.round(catWeightG),
+  };
+  // A weight reading only exists when the analyzer matched a pet, so the
+  // child always carries that same pet on the same basis as its parent.
+  const attribution = attributionColumns('pet', petId, 'weight');
+
+  if (!child) {
+    await db
+      .insertInto('event')
+      .values({
+        parent_event_id: visit.id,
+        ...attribution,
+        device_id: visit.device_id,
+        timestamp: visit.timestamp,
+        recorded_at: new Date(),
+        data,
+        raw_data: null,
+      })
+      .execute();
+    return true;
+  }
+
+  if (
+    child.pet_id === petId &&
+    child.data.type === 'weight_measurement' &&
+    child.data.weight === data.weight
+  ) {
+    return false;
+  }
+  await db
+    .updateTable('event')
+    .set({ ...attribution, data })
+    .where('id', '=', child.id)
+    .execute();
+  return true;
+}
+
+async function rescoreVisit(
   db: Kysely<Database>,
   row: Selectable<EventTable>,
-): Promise<
-  | 'skipped'
-  | { petChanged: boolean; weightChanged: boolean; analysisChanged: boolean }
-> {
+  rules: LitterboxRulesDTO,
+): Promise<VisitOutcome> {
   const existing = row.data;
-  if (existing.type !== 'litterbox_use') {
-    return 'skipped';
+  if (existing.type !== 'litterbox_use') return { kind: 'skipped' };
+  const decoded = row.raw_data ? decodeLitterboxRawData(row.raw_data) : null;
+  if (!decoded?.weights.length || !shouldJudge(decoded)) {
+    return { kind: 'skipped' };
   }
 
-  const decoded = row.raw_data
-    ? decodeLitterboxRawData(
-        new Uint8Array(
-          row.raw_data.buffer,
-          row.raw_data.byteOffset,
-          row.raw_data.byteLength,
-        ),
-      )
-    : null;
-  const weights = decoded?.weights;
-  if (!weights?.length) {
-    return 'skipped';
-  }
-
-  const latestPetWeights = await getLitterboxCandidateWeights(
-    db,
-    row.timestamp,
-  );
-  const knownWeights = Array.from(latestPetWeights.values()).sort(
-    (a, b) => a - b,
-  );
-  const petIdsByWeight = new Map<number, number>();
-  for (const [pid, w] of latestPetWeights) {
-    petIdsByWeight.set(w, pid);
-  }
-
+  // A reviewed visit is judged without the person's choice of pet, to see
+  // whether the rules would have reached the same answer by themselves.
+  const setByHand =
+    !row.human_reviewed &&
+    row.attributed_by === 'manual' &&
+    row.pet_id !== null;
+  const judgeAsPetId = setByHand ? row.pet_id : null;
   const sampleRateHz = deriveLitterboxSampleRateHz(decoded, existing.duration);
-  const analyzer = new StateAnalyzer(knownWeights, sampleRateHz);
-  const analysis = analyzer.processEvent(weights);
+  const analysis = analyzeVisit({
+    weightsG: decoded.weights,
+    sampleRateHz,
+    cats: await getCatCandidates(db, row.timestamp, rules, judgeAsPetId),
+    box: rules.box,
+    judgeAsPetId,
+  });
 
-  // A visit already attributed to something other than a pet — the vacuum
-  // knocked the box, someone scooped it — must not be re-attributed by weight,
-  // or every re-run hands back the guess a human already rejected. Only the
-  // attribution freezes; the analysis below still refreshes.
-  const attributionFrozen = isNonPetCause(row.caused_by);
-
-  let newPetId: number | null = null;
-  if (
-    !attributionFrozen &&
-    analysis.detectedCatIndex >= 0 &&
-    analysis.detectedCatIndex < knownWeights.length
-  ) {
-    const detectedWeight = knownWeights[analysis.detectedCatIndex];
-    newPetId = petIdsByWeight.get(detectedWeight) ?? null;
+  if (row.human_reviewed) {
+    return {
+      kind: 'reviewed',
+      matches:
+        analysis.petId === row.pet_id &&
+        analysis.eliminationType === existing.elimination_type,
+    };
   }
 
-  const petChanged = !attributionFrozen && row.pet_id !== newPetId;
+  // A person's choice of pet, or of a cause that is no pet, stands: weight
+  // alone would hand back the guess they already rejected.
+  const keepsPet = setByHand || isNonPetCause(row.caused_by);
+  const petId = keepsPet ? row.pet_id : analysis.petId;
+  const petChanged = petId !== row.pet_id;
 
-  const newData = row.human_reviewed
-    ? existing
-    : mergeAnalyzerIntoLitterboxData(existing, analysis, sampleRateHz);
-  const analysisChanged =
-    !row.human_reviewed && litterboxDataAnalysisChanged(existing, newData);
+  const data = visitDataFrom(existing, analysis, sampleRateHz);
+  const analysisChanged = litterboxDataAnalysisChanged(existing, data);
+  const rulesChanged = !isDeepStrictEqual(existing.analysis, data.analysis);
 
-  if (petChanged || analysisChanged) {
+  if (petChanged || analysisChanged || rulesChanged) {
     await db
       .updateTable('event')
       .set({
@@ -115,79 +190,42 @@ async function reidentifyOneVisit(
         // a cause the analyzer never established.
         ...(petChanged
           ? attributionColumns(
-              newPetId !== null ? 'pet' : 'unknown',
-              newPetId,
-              newPetId !== null ? 'weight' : null,
+              petId !== null ? 'pet' : 'unknown',
+              petId,
+              petId !== null ? 'weight' : null,
             )
           : {}),
-        data: newData,
+        data,
       })
       .where('id', '=', row.id)
       .execute();
   }
 
-  const weightChild = await db
-    .selectFrom('event')
-    .selectAll()
-    .where('parent_event_id', '=', row.id)
-    .where('type', '=', 'weight_measurement')
-    .executeTakeFirst();
+  const weightChanged =
+    !setByHand &&
+    (await syncWeightReading(db, row, petId, analysis.catWeightG));
 
-  const newWeightGrams =
-    newPetId !== null && analysis.catWeight > 0
-      ? Math.round(analysis.catWeight)
-      : null;
-
-  let weightChanged = false;
-
-  if (newWeightGrams !== null) {
-    const weightData: WeightMeasurementEventData = {
-      type: 'weight_measurement',
-      weight: newWeightGrams,
-    };
-    // A weight reading only exists when the analyzer matched a pet, so the
-    // child always carries that same pet on the same basis as its parent.
-    const weightAttribution = attributionColumns('pet', newPetId, 'weight');
-    if (weightChild) {
-      const { data: oldData } = weightChild;
-      const oldWeight =
-        oldData.type === 'weight_measurement' ? oldData.weight : null;
-      if (oldWeight !== newWeightGrams || weightChild.pet_id !== newPetId) {
-        await db
-          .updateTable('event')
-          .set({ ...weightAttribution, data: weightData })
-          .where('id', '=', weightChild.id)
-          .execute();
-        weightChanged = true;
-      }
-    } else {
-      await db
-        .insertInto('event')
-        .values({
-          parent_event_id: row.id,
-          ...weightAttribution,
-          device_id: row.device_id,
-          timestamp: row.timestamp,
-          recorded_at: new Date(),
-          data: weightData,
-          raw_data: null,
-        })
-        .execute();
-      weightChanged = true;
-    }
-  } else if (weightChild) {
-    await db.deleteFrom('event').where('id', '=', weightChild.id).execute();
-    weightChanged = true;
-  }
-
-  return { petChanged, weightChanged, analysisChanged };
+  return {
+    kind: 'rescored',
+    from: { pet_id: row.pet_id, elimination_type: existing.elimination_type },
+    to: { pet_id: petId, elimination_type: data.elimination_type },
+    petChanged,
+    weightChanged,
+    analysisChanged,
+  };
 }
 
+/**
+ * Judges a device's past visits again by the rules saved now, oldest first:
+ * each visit's cat weights come from the ones before it. Reads and writes only
+ * through `db` and opens no transaction, so a caller can roll it all back.
+ */
 export async function reidentifyLitterboxVisits(
   db: Kysely<Database>,
   deviceId: number,
   after: Date,
-): Promise<ReidentifyLitterboxVisitsResult> {
+): Promise<RescoreResult> {
+  const rules = await getLitterboxRules(db, deviceId);
   const visits = await db
     .selectFrom('event')
     .selectAll()
@@ -198,27 +236,38 @@ export async function reidentifyLitterboxVisits(
     .orderBy('timestamp', 'asc')
     .execute();
 
-  let updated_pet = 0;
-  let updated_weight = 0;
-  let updated_analysis = 0;
-  let skipped = 0;
+  const result: RescoreResult = {
+    processed: visits.length,
+    updated_pet: 0,
+    updated_weight: 0,
+    updated_analysis: 0,
+    skipped: 0,
+    changes: [],
+    reviewed: { total: 0, matching: 0 },
+  };
 
   for (const row of visits) {
-    const result = await reidentifyOneVisit(db, row);
-    if (result === 'skipped') {
-      skipped += 1;
+    const outcome = await rescoreVisit(db, row, rules);
+    if (outcome.kind === 'skipped') {
+      result.skipped += 1;
+    } else if (outcome.kind === 'reviewed') {
+      result.reviewed.total += 1;
+      if (outcome.matches) result.reviewed.matching += 1;
     } else {
-      if (result.petChanged) updated_pet += 1;
-      if (result.weightChanged) updated_weight += 1;
-      if (result.analysisChanged) updated_analysis += 1;
+      const { from, to } = outcome;
+      if (outcome.petChanged) result.updated_pet += 1;
+      if (outcome.weightChanged) result.updated_weight += 1;
+      if (outcome.analysisChanged) result.updated_analysis += 1;
+      if (!isDeepStrictEqual(from, to)) {
+        result.changes.push({
+          event_id: row.id,
+          timestamp: row.timestamp,
+          from,
+          to,
+        });
+      }
     }
   }
 
-  return {
-    processed: visits.length,
-    updated_pet,
-    updated_weight,
-    updated_analysis,
-    skipped,
-  };
+  return result;
 }

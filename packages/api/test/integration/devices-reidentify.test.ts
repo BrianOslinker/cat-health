@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import {
+  DEFAULT_LITTERBOX_BOX_RULES,
+  DEFAULT_LITTERBOX_PET_RULES,
   encodeLitterboxRawData,
   LITTERBOX_RAW_DATA_VERSION_1,
   LITTERBOX_RAW_DATA_VERSION_2,
+  LITTERBOX_RAW_DATA_VERSION_3,
   type GetEventDTO,
   type GetEventWithChildrenDTO,
   type ReidentifyLitterboxVisitsResponseDTO,
 } from 'shared';
 import type { FastifyInstance } from 'fastify';
 
+import { saveLitterboxRules } from '../../src/services/litterbox/litterboxRules.ts';
+import { reidentifyLitterboxVisits } from '../../src/services/litterbox/reidentifyLitterboxVisits.ts';
 import { createDeviceFriendlyAccountManager } from '../helpers/accountManagerDoubles.ts';
 import {
   insertDevice,
@@ -20,6 +25,9 @@ import {
 } from '../helpers/fixtures.ts';
 import { gramsPlateauAround } from '../helpers/litterboxAnalyzerFixtures.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
+import { DURATION_CAT_RULES } from '../helpers/litterboxRules.ts';
+import { visitTrace } from '../helpers/litterboxTraces.ts';
+import { frameFor, visitWeights } from '../helpers/litterboxVisitFrames.ts';
 import {
   createTestApp,
   createTestDb,
@@ -98,6 +106,8 @@ describe('devices API litterbox reidentify', () => {
 
   beforeEach(async () => {
     await clearDeviceLitterboxVisits(ctx, deviceId);
+    await ctx.db.deleteFrom('litterbox_box_rules').execute();
+    await ctx.db.deleteFrom('litterbox_pet_rules').execute();
   });
 
   after(async () => {
@@ -213,19 +223,25 @@ describe('devices API litterbox reidentify', () => {
     assert.equal(reading.weight, 5200);
   });
 
-  it('reassigns a human-reviewed visit but keeps its analysis', async () => {
+  it('leaves a human-reviewed visit alone', async () => {
     const visit = await insertMislabeledVisit(
       new Date('2026-05-01T14:00:00.000Z'),
       { human_reviewed: true },
     );
 
+    const before = await readVisit(visit.id);
+
     await reidentify();
 
     const after = await readVisit(visit.id);
-    assert.equal(after.pet_id, heavyPetId);
+    assert.equal(after.pet_id, lightPetId);
+    assert.deepEqual(after.data, before.data);
     assert.equal(litterboxData(after).elimination_type, 'urination');
     assert.equal(litterboxData(after).elimination_weight, 18);
-    assert.equal(weightReading(after).pet_id, heavyPetId);
+    assert.deepEqual(weightReading(after), {
+      pet_id: lightPetId,
+      weight: 3500,
+    });
   });
 
   it('skips a visit without raw data', async () => {
@@ -258,9 +274,9 @@ describe('devices API litterbox reidentify', () => {
 
     assert.deepEqual(await reidentify(), {
       processed: 3,
-      updated_pet: 2,
+      updated_pet: 1,
       updated_analysis: 1,
-      updated_weight: 2,
+      updated_weight: 1,
       skipped: 1,
     });
   });
@@ -313,6 +329,7 @@ describe('devices API litterbox reidentify', () => {
       [after.pet_id, after.caused_by, after.children],
       [null, 'robot_vacuum', []],
     );
+    assert.notEqual(litterboxData(after).elimination_type, 'unknown');
   });
 
   it('respects the after query window', async () => {
@@ -330,5 +347,219 @@ describe('devices API litterbox reidentify', () => {
     assert.equal(report.processed, 1);
     assert.equal((await readVisit(early.id)).pet_id, lightPetId);
     assert.equal((await readVisit(late.id)).pet_id, heavyPetId);
+  });
+  /** A visit filed by weight, its trace holding still for `stillS`. */
+  const insertTraceVisit = async (
+    at: Date,
+    trace: { catG: number; stillS: number },
+    seed: Partial<Parameters<typeof insertLitterboxEvent>[1]> = {},
+  ) => {
+    const weights = visitTrace({ ...trace, wobbleG: 2, wasteG: 30 });
+    return insertLitterboxEvent(ctx.db, {
+      pet_id: trace.catG === 3500 ? lightPetId : heavyPetId,
+      attributed_by: 'weight',
+      device_id: deviceId,
+      timestamp: at,
+      elimination_type: 'no_elimination',
+      raw_data: Buffer.from(
+        encodeLitterboxRawData({
+          version: LITTERBOX_RAW_DATA_VERSION_2,
+          startTimeMs: at.getTime(),
+          weights,
+          sampleOffsetsMs: weights.map((_, i) => i * 100),
+        }),
+      ),
+      ...seed,
+    });
+  };
+
+  const lightCatByDuration = () =>
+    saveLitterboxRules(ctx.db, deviceId, {
+      box: DEFAULT_LITTERBOX_BOX_RULES,
+      pets: [{ pet_id: lightPetId, ...DURATION_CAT_RULES }],
+    });
+
+  const rescore = () =>
+    reidentifyLitterboxVisits(ctx.db, deviceId, new Date(0));
+
+  const shortAt = new Date('2026-05-01T12:00:00.000Z');
+  const longAt = new Date('2026-05-01T13:00:00.000Z');
+
+  it('leaves a continued record unassigned and unscored', async () => {
+    const { bytes } = frameFor(visitWeights(), {
+      continued: true,
+      visit: null,
+    });
+    const visit = await insertLitterboxEvent(ctx.db, {
+      pet_id: null,
+      device_id: deviceId,
+      timestamp: shortAt,
+      elimination_type: 'no_elimination',
+      raw_data: Buffer.from(
+        encodeLitterboxRawData({
+          version: LITTERBOX_RAW_DATA_VERSION_3,
+          startTimeMs: shortAt.getTime(),
+          context: {},
+          frame: bytes,
+        }),
+      ),
+    });
+
+    const result = await rescore();
+
+    assert.equal(result.skipped, 1);
+    assert.deepEqual(result.changes, []);
+    const after = await readVisit(visit.id);
+    assert.equal(after.pet_id, null);
+    assert.deepEqual(after.data, visit.data);
+  });
+
+  it('never changes the stored waste', async () => {
+    const visit = await insertTraceVisit(
+      shortAt,
+      { catG: 3500, stillS: 25 },
+      { elimination_weight: 18 },
+    );
+
+    await rescore();
+
+    const data = litterboxData(await readVisit(visit.id));
+    assert.equal(data.elimination_type, 'urination');
+    assert.equal(data.elimination_weight, 18);
+    assert.equal(data.straining, false);
+  });
+
+  it('judges past visits by rules saved since, and lists what changed', async () => {
+    const short = await insertTraceVisit(shortAt, { catG: 3500, stillS: 6.5 });
+    await insertTraceVisit(longAt, { catG: 5200, stillS: 25 });
+    await rescore();
+    await lightCatByDuration();
+
+    const result = await rescore();
+
+    assert.deepEqual(result.changes, [
+      {
+        event_id: short.id,
+        timestamp: shortAt,
+        from: { pet_id: lightPetId, elimination_type: 'no_elimination' },
+        to: { pet_id: lightPetId, elimination_type: 'urination' },
+      },
+    ]);
+    assert.equal(result.updated_analysis, 1);
+    assert.equal(
+      litterboxData(await readVisit(short.id)).elimination_type,
+      'urination',
+    );
+  });
+
+  it('stores the rules in effect without counting that as a change', async () => {
+    const visit = await insertTraceVisit(longAt, { catG: 5200, stillS: 25 });
+    await rescore();
+    await saveLitterboxRules(ctx.db, deviceId, {
+      box: { ...DEFAULT_LITTERBOX_BOX_RULES, max_movement_g: 100 },
+      pets: [],
+    });
+
+    const result = await rescore();
+
+    assert.equal(result.updated_analysis, 0);
+    assert.deepEqual(result.changes, []);
+    assert.equal(
+      litterboxData(await readVisit(visit.id)).analysis?.box.max_movement_g,
+      100,
+    );
+  });
+
+  it('counts how many reviewed visits the rules agree with', async () => {
+    await insertTraceVisit(
+      shortAt,
+      { catG: 5200, stillS: 25 },
+      { elimination_type: 'urination', human_reviewed: true },
+    );
+    await insertTraceVisit(
+      longAt,
+      { catG: 5200, stillS: 25 },
+      { elimination_type: 'defecation', human_reviewed: true },
+    );
+
+    const result = await rescore();
+
+    assert.deepEqual(result.reviewed, { total: 2, matching: 1 });
+    assert.deepEqual(result.changes, []);
+    assert.equal(result.skipped, 0);
+  });
+
+  it('judges a pet set by hand by its own rule and keeps its reading', async () => {
+    await lightCatByDuration();
+    const visit = await insertTraceVisit(
+      longAt,
+      { catG: 5200, stillS: 25 },
+      { pet_id: lightPetId, attributed_by: 'manual' },
+    );
+    await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: lightPetId,
+      device_id: deviceId,
+      parent_event_id: visit.id,
+      timestamp: longAt,
+      weight: 3500,
+    });
+
+    await rescore();
+
+    const after = await readVisit(visit.id);
+    assert.equal(after.pet_id, lightPetId);
+    assert.equal(litterboxData(after).elimination_type, 'defecation');
+    assert.deepEqual(weightReading(after), {
+      pet_id: lightPetId,
+      weight: 3500,
+    });
+  });
+
+  it('uses the rule of a pet set by hand that has no weight yet', async () => {
+    const unweighed = await insertPet(ctx.db, { name: 'New Cat' });
+    await saveLitterboxRules(ctx.db, deviceId, {
+      box: DEFAULT_LITTERBOX_BOX_RULES,
+      pets: [
+        {
+          ...DEFAULT_LITTERBOX_PET_RULES,
+          ...DURATION_CAT_RULES,
+          pet_id: unweighed.id,
+        },
+      ],
+    });
+    const visit = await insertTraceVisit(
+      longAt,
+      { catG: 5200, stillS: 25 },
+      { pet_id: unweighed.id, attributed_by: 'manual' },
+    );
+
+    await rescore();
+
+    assert.equal(
+      litterboxData(await readVisit(visit.id)).elimination_type,
+      'defecation',
+    );
+  });
+
+  it('writes only through the database it is given', async () => {
+    const visit = await insertTraceVisit(longAt, { catG: 5200, stillS: 25 });
+    const rollback = new Error('rollback');
+
+    await assert.rejects(
+      ctx.db.transaction().execute(async (trx) => {
+        const result = await reidentifyLitterboxVisits(
+          trx,
+          deviceId,
+          new Date(0),
+        );
+        assert.equal(result.changes.length, 1);
+        throw rollback;
+      }),
+      rollback,
+    );
+
+    const after = await readVisit(visit.id);
+    assert.deepEqual(after.data, visit.data);
+    assert.deepEqual(after.children, []);
   });
 });

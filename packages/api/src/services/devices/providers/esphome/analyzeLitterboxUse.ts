@@ -7,14 +7,15 @@ import {
   deriveLitterboxSampleRateHz,
   type LitterboxUseEliminationType,
 } from 'shared';
-import type { VisitAnalysis } from '../../../litterbox/analyzeVisit.ts';
-import { attributionCandidatesAt } from '../../../events/petPresence.ts';
-import { persistedLitterboxSegments } from './persistedLitterboxSegments.ts';
 import {
-  StateAnalyzer,
-  determineEliminationType,
-  type StateResult,
-} from './StateAnalyzer.ts';
+  analyzeVisit,
+  type VisitAnalysis,
+} from '../../../litterbox/analyzeVisit.ts';
+import {
+  getCatCandidates,
+  getLitterboxRules,
+} from '../../../litterbox/litterboxRules.ts';
+import { attributionCandidatesAt } from '../../../events/petPresence.ts';
 
 const NO_ELIMINATION_THRESHOLD = 10;
 
@@ -31,25 +32,6 @@ export function isStraining(
     eliminationType !== 'no_elimination' &&
     eliminationWeightG < NO_ELIMINATION_THRESHOLD
   );
-}
-
-/** Merge `StateAnalyzer` output into persisted litterbox visit `data` (segments, type, straining). */
-export function mergeAnalyzerIntoLitterboxData(
-  existing: LitterboxUseEventData,
-  analysis: StateResult,
-  sampleRateHz?: number,
-): LitterboxUseEventData {
-  const eliminationType = determineEliminationType(analysis.periods);
-  const straining = isStraining(eliminationType, existing.elimination_weight);
-  const segments = persistedLitterboxSegments(analysis.periods);
-
-  return {
-    ...existing,
-    elimination_type: eliminationType,
-    straining,
-    segments,
-    ...(sampleRateHz !== undefined ? { sample_rate_hz: sampleRateHz } : {}),
-  };
 }
 
 /** A visit's persisted `data` with the verdict `analyzeVisit` reached. */
@@ -138,11 +120,15 @@ export async function getLitterboxCandidateWeights(
 }
 
 /**
- * Run `StateAnalyzer` with the same pet-weight context as device ingest; returns merged `data` for persistence.
+ * Judges a stored visit again because a person asked, whatever its trace holds;
+ * returns the `data` to persist. The pet the visit is filed under, if any, says
+ * whose rule to use.
  */
 export async function computeLitterboxAnalysisData(
   db: Kysely<Database>,
   params: {
+    deviceId: number | null;
+    petId: number | null;
     timestamp: Date;
     raw_data: Buffer | null;
     existing: LitterboxUseEventData;
@@ -152,37 +138,29 @@ export async function computeLitterboxAnalysisData(
   | { ok: false; error: 'no_raw_data' | 'decode_failed' }
 > {
   const decoded = params.raw_data
-    ? decodeLitterboxRawData(
-        new Uint8Array(
-          params.raw_data.buffer,
-          params.raw_data.byteOffset,
-          params.raw_data.byteLength,
-        ),
-      )
+    ? decodeLitterboxRawData(params.raw_data)
     : null;
-  const weights = decoded?.weights ?? null;
-  if (!weights?.length) {
+  if (!decoded?.weights.length) {
     return params.raw_data && params.raw_data.length > 0
       ? { ok: false, error: 'decode_failed' }
       : { ok: false, error: 'no_raw_data' };
   }
 
-  const knownWeights = Array.from(
-    (await getLitterboxCandidateWeights(db, params.timestamp)).values(),
-  );
+  const rules = await getLitterboxRules(db, params.deviceId);
   const sampleRateHz = deriveLitterboxSampleRateHz(
     decoded,
     params.existing.duration,
   );
-  const analyzer = new StateAnalyzer(knownWeights, sampleRateHz);
-  const analysis = analyzer.processEvent(weights);
+  const analysis = analyzeVisit({
+    weightsG: decoded.weights,
+    sampleRateHz,
+    cats: await getCatCandidates(db, params.timestamp, rules, params.petId),
+    box: rules.box,
+    judgeAsPetId: params.petId,
+  });
 
   return {
     ok: true,
-    data: mergeAnalyzerIntoLitterboxData(
-      params.existing,
-      analysis,
-      sampleRateHz,
-    ),
+    data: visitDataFrom(params.existing, analysis, sampleRateHz),
   };
 }

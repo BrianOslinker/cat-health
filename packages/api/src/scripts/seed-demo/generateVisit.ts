@@ -2,7 +2,7 @@ import { encodeLitterboxRawData } from 'shared';
 import type { LitterboxUseEliminationType } from 'shared';
 
 import type { LitterboxUseEventData } from '../../domain/events.ts';
-import { mergeAnalyzerIntoLitterboxData } from '../../services/devices/providers/esphome/analyzeLitterboxUse.ts';
+import { persistedLitterboxSegments } from '../../services/devices/providers/esphome/persistedLitterboxSegments.ts';
 import { StateAnalyzer } from '../../services/devices/providers/esphome/StateAnalyzer.ts';
 
 const SAMPLE_HZ = 10;
@@ -131,25 +131,15 @@ export function generateDemoVisit(
   const analyzer = new StateAnalyzer(knownWeights);
   const analysis = analyzer.processEvent(weights);
 
-  const baseData: LitterboxUseEventData = {
-    type: 'litterbox_use',
-    elimination_type: scenario.eliminationType,
-    elimination_weight: scenario.eliminationWeightGrams,
-    duration: durationSeconds,
-    sample_rate_hz: SAMPLE_HZ,
-    straining: scenario.straining,
-    segments: null,
-  };
-
-  const analyzed = mergeAnalyzerIntoLitterboxData(baseData, analysis);
-
   return {
     data: {
-      ...analyzed,
+      type: 'litterbox_use',
       elimination_type: scenario.eliminationType,
       elimination_weight: scenario.eliminationWeightGrams,
       duration: durationSeconds,
+      sample_rate_hz: SAMPLE_HZ,
       straining: scenario.straining,
+      segments: persistedLitterboxSegments(analysis.periods),
     },
     rawData,
     detectedCatWeightGrams:
