@@ -604,6 +604,48 @@ describe('battery litter box over MQTT', () => {
       assert.equal(box.lastContact()?.awake, true);
     });
 
+    describe('pointed at another node', () => {
+      const old = secondsAt(Date.now() - 30 * MINUTE);
+      const older = secondsAt(Date.now() - 50 * MINUTE);
+      const lastSeen = async () =>
+        (
+          await app.inject({ method: 'GET', url: `/api/devices/${deviceId}` })
+        ).json<GetDeviceResponseDTO>().last_seen;
+
+      it('goes by the check-in of the new box, not the old one', async () => {
+        await say(`${NODE}/stats`, checkIn({ at: old }));
+        await patch({ config: { node: 'litterbox3' } });
+        assert.equal(await lastSeen(), null);
+
+        await say('cathealth/litterbox3/stats', checkIn({ at: older }), true);
+
+        assert.deepEqual(await presence(), {
+          status: 'online',
+          lastSeenMs: older * 1000,
+        });
+      });
+
+      it('forgets the old box while switched off, too', async () => {
+        await say(`${NODE}/stats`, checkIn({ at: old }));
+        await patch({ enabled: false });
+        assert.equal(await lastSeen(), new Date(old * 1000).toISOString());
+
+        await patch({ config: { node: 'litterbox3' } });
+
+        assert.equal(await lastSeen(), null);
+      });
+
+      it('keeps the contact through any other change to its config', async () => {
+        await say(`${NODE}/stats`, checkIn({ at: old }));
+
+        await patch({
+          config: { node: 'litterbox2', visit_annotation_enabled: true },
+        });
+
+        assert.equal(await lastSeen(), new Date(old * 1000).toISOString());
+      });
+    });
+
     it('stops listening and timing once it is switched off', async (t) => {
       const start = secondsAt(Date.now()) * 1000;
       t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: start });

@@ -166,6 +166,13 @@ export class IntegrationManager
     return provider?.normalizeDeviceConfig?.(device) ?? device.config;
   }
 
+  pointsElsewhere(
+    providerName: string,
+    args: { previousConfig: unknown; nextConfig: unknown },
+  ): boolean {
+    return this.providers.get(providerName)?.pointsElsewhere?.(args) ?? false;
+  }
+
   deviceModel(
     providerName: string,
     device: { type: DeviceType; config: unknown },
@@ -476,13 +483,19 @@ export class IntegrationManager
   /**
    * Make the running process match what the device row now says, after a patch
    * that may have moved either the config or the enable switch.
+   * `pointsElsewhere` says the row now stands for other hardware.
    */
-  async reconcileDeviceController(deviceId: number): Promise<void> {
-    const device = await this.loadReachableDevice(deviceId);
-    if (!device) return;
-
+  async reconcileDeviceController(
+    deviceId: number,
+    { pointsElsewhere = false }: { pointsElsewhere?: boolean } = {},
+  ): Promise<void> {
     // Unconditional: the config may have changed while the device stayed on.
     await this.invalidateDeviceController(deviceId);
+    // After the old controller, which stores its last contact as it goes.
+    if (pointsElsewhere) await this.presence.clearLastContact(deviceId);
+
+    const device = await this.loadReachableDevice(deviceId);
+    if (!device) return;
 
     if (isDeviceReachable(device)) {
       // Both before instantiating: reconnecting reports online, and that

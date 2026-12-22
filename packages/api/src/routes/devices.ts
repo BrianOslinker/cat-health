@@ -1249,6 +1249,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (updates.enabled !== undefined) {
         updateData.enabled = updates.enabled ? 1 : 0;
       }
+      let pointsElsewhere = false;
       if (updates.config !== undefined) {
         const existing = await db
           .selectFrom('device')
@@ -1291,6 +1292,10 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
             return invalidConfigReply(reply, error);
           }
         }
+        pointsElsewhere = integrationManager.pointsElsewhere(
+          existing.provider,
+          { previousConfig, nextConfig },
+        );
         updateData.config = JSON.stringify(nextConfig);
       }
 
@@ -1300,7 +1305,9 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .where('id', '=', id)
         .execute();
 
-      await integrationManager.reconcileDeviceController(id);
+      await integrationManager.reconcileDeviceController(id, {
+        pointsElsewhere,
+      });
 
       // Fetch updated device
       const device = await db

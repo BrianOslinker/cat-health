@@ -285,6 +285,14 @@ export interface DeviceProvider {
     config: Record<string, unknown>;
   }): Record<string, unknown>;
   /**
+   * Whether a device config edit points the row at other hardware, so what was
+   * last heard from it no longer applies. Omit when no key can do that.
+   */
+  pointsElsewhere?(args: {
+    previousConfig: unknown;
+    nextConfig: unknown;
+  }): boolean;
+  /**
    * Try the config against the remote before it is written. Account create
    * and config PATCH both call this; throw with a user-facing message to
    * reject the write with 400. Omit when the provider has nothing to reach
@@ -357,6 +365,11 @@ export interface DeviceIntegrationContext {
     providerName: string,
     device: { type: DeviceType; config: Record<string, unknown> },
   ): Record<string, unknown>;
+  /** See DeviceProvider.pointsElsewhere; false when the provider has none. */
+  pointsElsewhere(
+    providerName: string,
+    args: { previousConfig: unknown; nextConfig: unknown },
+  ): boolean;
   /** See DeviceProvider.deviceModel; `null` when the provider has none. */
   deviceModel(
     providerName: string,
@@ -390,7 +403,11 @@ export interface DeviceIntegrationContext {
   getAccountManager(accountId: number): AccountManager | undefined;
   instantiateDeviceController(device: Device): DeviceController | undefined;
   invalidateDeviceController(deviceId: number): Promise<void>;
-  reconcileDeviceController(deviceId: number): Promise<void>;
+  /** See IntegrationManager.reconcileDeviceController. */
+  reconcileDeviceController(
+    deviceId: number,
+    options?: { pointsElsewhere?: boolean },
+  ): Promise<void>;
   instantiateController(
     deviceId: number,
   ): Promise<DeviceController | undefined>;

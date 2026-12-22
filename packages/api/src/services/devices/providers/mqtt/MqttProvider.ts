@@ -1,4 +1,8 @@
-import type { ProviderCapabilities } from 'shared';
+import {
+  MqttLitterboxConfigSchema,
+  parseWithSchema,
+  type ProviderCapabilities,
+} from 'shared';
 import type {
   AccountManager,
   DeviceProvider,
@@ -32,6 +36,20 @@ export class MqttProvider implements DeviceProvider {
 
   validateAccountConfig(config: unknown): boolean {
     return parseMqttAccountConfig(config) !== undefined;
+  }
+
+  /** The node is the box; every other key only describes it. */
+  pointsElsewhere({
+    previousConfig,
+    nextConfig,
+  }: {
+    previousConfig: unknown;
+    nextConfig: unknown;
+  }): boolean {
+    const [previous, next] = [previousConfig, nextConfig].map(
+      (config) => parseWithSchema(MqttLitterboxConfigSchema, config)?.node,
+    );
+    return previous !== next;
   }
 
   /**

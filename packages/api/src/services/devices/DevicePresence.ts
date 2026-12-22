@@ -222,6 +222,20 @@ export class DevicePresence {
   }
 
   /**
+   * Drop what is known of a device whose row now stands for other hardware. An
+   * offline still pending stays: the old one is gone, and only the new one
+   * reporting online says otherwise.
+   */
+  async clearLastContact(deviceId: number): Promise<void> {
+    this.entries.delete(deviceId);
+    await this.db
+      .updateTable('device')
+      .set({ last_seen: null, status: 'unknown' })
+      .where('id', '=', deviceId)
+      .execute();
+  }
+
+  /**
    * Start listening again. Must run before the controller is rebuilt, or the
    * `online` that follows reconnection is swallowed with the noise.
    *
