@@ -45,6 +45,8 @@ export const ProviderCapabilitiesSchema = Type.Object({
   supports_publishing: Type.Optional(Type.Boolean()),
   /** The provider's litter boxes are judged by rules the user can change. */
   supports_visit_rules: Type.Optional(Type.Boolean()),
+  /** The provider's litter boxes take firmware uploaded to the app. */
+  supports_firmware: Type.Optional(Type.Boolean()),
 });
 export type ProviderCapabilities = Static<typeof ProviderCapabilitiesSchema>;
 
