@@ -1,17 +1,13 @@
 import type { LitterboxAnalysisStatePeriod } from 'shared';
 
-import type { StatePeriod } from './StateAnalyzer.ts';
-import { URINATION_VARIANCE_THRESHOLD_G } from './StateAnalyzer.ts';
+import { periodEliminationType, type StatePeriod } from './StateAnalyzer.ts';
 
-function eliminationTypeFromVariance(
-  variance: number | undefined,
-): 'urination' | 'defecation' | undefined {
-  if (variance === undefined) return undefined;
-  return variance < URINATION_VARIANCE_THRESHOLD_G ? 'urination' : 'defecation';
-}
-
+/** `label` says what a still period was; undefined leaves it unlabelled. */
 export function persistedLitterboxSegments(
   periods: StatePeriod[],
+  label: (
+    period: StatePeriod,
+  ) => 'urination' | 'defecation' | undefined = periodEliminationType,
 ): LitterboxAnalysisStatePeriod[] {
   return periods.map((p) => {
     const row: LitterboxAnalysisStatePeriod = {
@@ -19,12 +15,8 @@ export function persistedLitterboxSegments(
       start: p.start,
       end: p.end,
     };
-    if (p.state === 'eliminating' && p.variance !== undefined) {
-      const et = eliminationTypeFromVariance(p.variance);
-      if (et !== undefined) {
-        row.elimination_type = et;
-      }
-    }
+    const type = p.state === 'eliminating' ? label(p) : undefined;
+    if (type !== undefined) row.elimination_type = type;
     return row;
   });
 }

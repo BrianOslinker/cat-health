@@ -159,7 +159,12 @@ describe('determineEliminationType', () => {
     assert.equal(determineEliminationType([e(2), e(6)]), 'both');
   });
 
-  it('three+ eliminating periods → unknown', () => {
+  it('several eliminating periods on one side of the threshold → that type', () => {
+    assert.equal(determineEliminationType([e(2), e(3)]), 'urination');
+    assert.equal(determineEliminationType([e(5), e(6), e(7)]), 'defecation');
+  });
+
+  it('three+ eliminating periods on both sides → unknown', () => {
     assert.equal(determineEliminationType([e(2), e(3), e(4)]), 'unknown');
   });
 

@@ -36,20 +36,22 @@ export function visitTrace(opts: {
   stillS: number;
   wobbleG: number;
   wasteG: number;
+  movingS?: number; // each of the two movement stretches
   baseG?: number;
   hz?: number;
 }): number[] {
   const { catG, stillS, wobbleG, wasteG, baseG = 0, hz = HZ } = opts;
+  const { movingS = MOVING_S } = opts;
   const standingG = baseG + catG;
   return [
     ...samples(SETTLED_S, () => baseG, hz),
-    ...movingCat(MOVING_S, standingG, hz),
+    ...movingCat(movingS, standingG, hz),
     ...samples(
       stillS,
       (i) => standingG + wobbleG * Math.SQRT2 * Math.sin(1.3 * i),
       hz,
     ),
-    ...movingCat(MOVING_S, standingG, hz),
+    ...movingCat(movingS, standingG, hz),
     ...samples(SETTLED_S, (i) => baseG + wasteG + 0.3 * Math.sin(i), hz),
   ];
 }

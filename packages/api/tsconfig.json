@@ -109,7 +109,12 @@
     "skipLibCheck": true /* Skip type checking all .d.ts files. */,
     "erasableSyntaxOnly": true
   },
-  "include": ["src/**/*", "test/helpers/**/*", "test/integration/**/*"],
+  "include": [
+    "src/**/*",
+    "test/helpers/**/*",
+    "test/integration/**/*",
+    "test/parity/**/*"
+  ],
   "exclude": ["test/contracts/**/*"],
   "references": []
 }

@@ -49,6 +49,17 @@ export const DEFAULT_LITTERBOX_PET_RULES: LitterboxPetRules = {
   min_still_with_waste_s: null,
 };
 
+/** The rules that produced a verdict, stored with it. */
+export const LitterboxAnalysisRecordSchema = Type.Object({
+  rules_version: Type.Number(),
+  box: LitterboxBoxRulesSchema,
+  /** Null when no cat was matched or chosen. */
+  pet: Type.Union([LitterboxPetRulesSchema, Type.Null()]),
+});
+export type LitterboxAnalysisRecord = Static<
+  typeof LitterboxAnalysisRecordSchema
+>;
+
 export const LitterboxPetRulesEntrySchema = Type.Object({
   pet_id: Type.Number(),
   ...LitterboxPetRulesSchema.properties,

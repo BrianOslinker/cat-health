@@ -645,7 +645,7 @@ export class StateAnalyzer {
 }
 
 /** The median of a sorted, non-empty list. */
-function sortedMedian(sorted: number[]): number {
+export function sortedMedian(sorted: number[]): number {
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
@@ -693,31 +693,37 @@ export function eliminatingPeriodMotionMetric(
   return sortedMedian(rmsValues.sort((a, b) => a - b));
 }
 
+/**
+ * What one still period looks like by its wobble. Undefined for a period that
+ * is not still, has no variance, or moves `maxMovementG` or more: that is no cat
+ * holding still.
+ */
+export function periodEliminationType(
+  period: StatePeriod,
+  urinationVarianceThresholdG: number = URINATION_VARIANCE_THRESHOLD_G,
+  maxMovementG: number | null = null,
+): 'urination' | 'defecation' | undefined {
+  const { state, variance } = period;
+  if (state !== 'eliminating' || variance === undefined) return undefined;
+  if (maxMovementG !== null && variance >= maxMovementG) return undefined;
+  return variance < urinationVarianceThresholdG ? 'urination' : 'defecation';
+}
+
+/**
+ * The visit's type by the wobble of its still periods. Periods that all read the
+ * same are one elimination, split when the cat shifted position.
+ */
 export function determineEliminationType(
   periods: StatePeriod[],
   urinationVarianceThresholdG: number = URINATION_VARIANCE_THRESHOLD_G,
+  maxMovementG: number | null = null,
 ): LitterboxUseEliminationType {
-  const eliminatingPeriods = periods.filter(
-    (p) => p.state === 'eliminating' && p.variance !== undefined,
-  );
-  if (eliminatingPeriods.length === 0) {
-    return 'no_elimination';
-  }
-
-  if (eliminatingPeriods.length === 1) {
-    return (eliminatingPeriods[0].variance ?? 0) < urinationVarianceThresholdG
-      ? 'urination'
-      : 'defecation';
-  }
-
-  if (eliminatingPeriods.length === 2) {
-    const [a, b] = eliminatingPeriods;
-    const aIsUrination = (a.variance ?? 0) < urinationVarianceThresholdG;
-    const bIsUrination = (b.variance ?? 0) < urinationVarianceThresholdG;
-    if (aIsUrination !== bIsUrination) {
-      return 'both';
-    }
-  }
-
-  return 'unknown';
+  const types = periods
+    .map((p) =>
+      periodEliminationType(p, urinationVarianceThresholdG, maxMovementG),
+    )
+    .filter((type) => type !== undefined);
+  if (types.length === 0) return 'no_elimination';
+  if (types.every((type) => type === types[0])) return types[0];
+  return types.length === 2 ? 'both' : 'unknown';
 }

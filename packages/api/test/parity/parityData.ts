@@ -30,5 +30,5 @@ export function loadParityVisits(): ParityVisit[] | null {
   return readFileSync(join(dir, 'parity.jsonl'), 'utf8')
     .split('\n')
     .filter(Boolean)
-    .map((line) => JSON.parse(line) as ParityVisit);
+    .map((line): ParityVisit => JSON.parse(line));
 }
