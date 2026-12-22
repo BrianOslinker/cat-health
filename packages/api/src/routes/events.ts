@@ -70,7 +70,6 @@ import {
   attributionColumnsFromRequest,
 } from '../domain/eventAttribution.ts';
 import type { Database } from '../database/index.ts';
-import type { EventData } from '../domain/events.ts';
 import {
   assertPresenceWriteAllowed,
   fetchClosedPetIds,

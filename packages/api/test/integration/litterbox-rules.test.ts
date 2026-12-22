@@ -382,7 +382,8 @@ describe('litterbox rules', () => {
         },
       });
       assert.deepEqual(await storedAnalysis(), analysis);
-      const { analysis: _left_out, ...without } = data;
+      const without = { ...data };
+      delete without.analysis;
       await patch(id, { data: without });
       assert.deepEqual(await storedAnalysis(), analysis);
     });

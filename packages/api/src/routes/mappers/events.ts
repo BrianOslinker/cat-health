@@ -33,7 +33,8 @@ export function withStoredAnalysis(
   stored: EventData | null,
 ): EventData {
   if (incoming.type !== 'litterbox_use') return incoming;
-  const { analysis: _sent, ...data } = incoming;
+  const data = { ...incoming };
+  delete data.analysis;
   if (
     stored?.type !== 'litterbox_use' ||
     stored.elimination_type !== data.elimination_type ||
