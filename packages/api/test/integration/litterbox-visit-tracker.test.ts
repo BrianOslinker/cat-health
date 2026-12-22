@@ -120,6 +120,52 @@ describe('LitterboxVisitTracker', () => {
     );
   });
 
+  describe('a record from a device that has no clock', () => {
+    /** The `data` of the one event a record was stored as. */
+    const stored = async (
+      samples: number[],
+      overrides: Parameters<typeof frameFor>[1],
+    ) => {
+      const { bytes, frame } = frameFor(samples, overrides);
+      await tracker.ingestFrame(frame, bytes);
+      const events = await deviceEvents();
+      assert.equal(events.length, 1);
+      return events[0].data;
+    };
+    const undated = { id: 0, clock_valid: false };
+    const scoop = { ...trailerFor(weights).box, kind: 'scoop' };
+
+    it('marks the time of a visit as uncertain', async () => {
+      const data = await stored(weights, undated);
+      assert.equal('time_uncertain' in data && data.time_uncertain, true);
+    });
+
+    it('marks the time of unscored activity as uncertain', async () => {
+      const data = await stored(weights, {
+        ...undated,
+        long_enough: false,
+        visit: null,
+      });
+      assert.equal(data.type, 'litterbox_use');
+      assert.equal('time_uncertain' in data && data.time_uncertain, true);
+    });
+
+    it('marks the time of maintenance as uncertain', async () => {
+      const data = await stored(weights, {
+        ...undated,
+        visit: null,
+        box: scoop,
+      });
+      assert.equal(data.type, 'litterbox_maintenance');
+      assert.equal('time_uncertain' in data && data.time_uncertain, true);
+    });
+
+    it('says nothing about a record that carries its time', async () => {
+      const data = await stored(weights, {});
+      assert.equal('time_uncertain' in data, false);
+    });
+  });
+
   it('prefers the device record over native scoring', async () => {
     runNativeSession(VISIT_ID * 1000 + 500);
     const { bytes, frame } = frameFor(weights);

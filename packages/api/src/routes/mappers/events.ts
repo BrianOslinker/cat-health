@@ -24,25 +24,36 @@ export function eventDataFromDto(data: EventDataDTO): EventData {
 
 /**
  * The `data` a person's write may store, `stored` being null for a new event.
- * The record of the rules behind a visit's verdict is the server's: a client's
- * copy is ignored (body coercion turns its nulls into 0), and it goes once a
- * person changes the type those rules reached.
+ * The mark of an uncertain time and the record of the rules behind a verdict are
+ * the server's, so a client's copy of either is ignored (body coercion turns the
+ * record's nulls into 0). The record goes once a person changes the type those
+ * rules reached; the mark stays with the event.
  */
-export function withStoredAnalysis(
+export function withServerFields(
   incoming: EventData,
   stored: EventData | null,
 ): EventData {
-  if (incoming.type !== 'litterbox_use') return incoming;
+  if (
+    incoming.type !== 'litterbox_use' &&
+    incoming.type !== 'litterbox_maintenance'
+  ) {
+    return incoming;
+  }
   const data = { ...incoming };
+  delete data.time_uncertain;
+  if (stored && 'time_uncertain' in stored) {
+    data.time_uncertain = stored.time_uncertain;
+  }
+  if (data.type !== 'litterbox_use') return data;
   delete data.analysis;
   if (
-    stored?.type !== 'litterbox_use' ||
-    stored.elimination_type !== data.elimination_type ||
-    !stored.analysis
+    stored?.type === 'litterbox_use' &&
+    stored.elimination_type === data.elimination_type &&
+    stored.analysis
   ) {
-    return data;
+    data.analysis = stored.analysis;
   }
-  return { ...data, analysis: stored.analysis };
+  return data;
 }
 
 /**

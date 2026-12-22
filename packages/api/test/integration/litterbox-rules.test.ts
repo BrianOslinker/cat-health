@@ -21,6 +21,7 @@ import {
   LitterboxVisitTracker,
   deviceVerdictOf,
 } from '../../src/services/litterbox/LitterboxVisitTracker.ts';
+import { reidentifyLitterboxVisits } from '../../src/services/litterbox/reidentifyLitterboxVisits.ts';
 import {
   insertDevice,
   insertPet,
@@ -419,6 +420,104 @@ describe('litterbox rules', () => {
       );
       assert.ok(created);
       assert.equal('analysis' in created.data, false);
+    });
+  });
+
+  describe('the mark on a visit recorded without a clock', () => {
+    const recorded = async () => {
+      await send(0, shortPee, { id: 0, clock_valid: false });
+      const [visit] = await visits();
+      assert.equal(visit.data.time_uncertain, true);
+      return visit;
+    };
+
+    const storedMark = async () => (await visits())[0].data.time_uncertain;
+
+    it('survives a re-score', async () => {
+      const visit = await recorded();
+      await saveLitterboxRules(ctx.db, deviceId, lightRules());
+
+      const result = await reidentifyLitterboxVisits(
+        ctx.db,
+        deviceId,
+        new Date(visit.timestamp.getTime() - 1),
+      );
+
+      assert.equal(result.changes.length, 1);
+      assert.equal(await storedMark(), true);
+    });
+
+    it('survives analysing the visit again', async () => {
+      const { id } = await recorded();
+
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/events/${id}/analyze`,
+      });
+
+      assert.equal(res.statusCode, 200, res.body);
+      assert.equal(await storedMark(), true);
+    });
+
+    it('survives an edit that leaves it out', async () => {
+      const { id } = await recorded();
+
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/api/events/${id}`,
+        payload: {
+          data: {
+            type: 'litterbox_use',
+            elimination_type: 'urination',
+            duration: 20,
+          },
+        },
+      });
+
+      assert.equal(res.statusCode, 200, res.body);
+      assert.equal(res.json<GetEventDTO>().data.type, 'litterbox_use');
+      assert.equal(await storedMark(), true);
+    });
+
+    it('survives relabelling the visit as maintenance', async () => {
+      const { id } = await recorded();
+
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/api/events/${id}`,
+        payload: {
+          data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
+        },
+      });
+
+      assert.equal(res.statusCode, 200, res.body);
+      const row = await ctx.db
+        .selectFrom('event')
+        .select('data')
+        .where('id', '=', id)
+        .executeTakeFirstOrThrow();
+      assert.equal('time_uncertain' in row.data, true);
+    });
+
+    it('cannot be put on a visit by a client', async () => {
+      await send(0);
+      const [visit] = await visits();
+
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/api/events/${visit.id}`,
+        payload: {
+          data: {
+            type: 'litterbox_use',
+            elimination_type: 'urination',
+            duration: 20,
+            time_uncertain: true,
+          },
+        },
+      });
+
+      assert.equal(res.statusCode, 200, res.body);
+      assert.equal('time_uncertain' in (await visits())[0].data, false);
     });
   });
 

@@ -420,6 +420,14 @@ describe('EventDetailsModal', () => {
     assert.ok(screen.getByText('Straining'));
   });
 
+  it('says so when the time of a visit is not to be trusted', async () => {
+    await renderModal(GUESSED_VISIT, {
+      detail: { data: { ...GUESSED_VISIT.data, time_uncertain: true } },
+    });
+
+    assert.ok(screen.getByText('Time uncertain'));
+  });
+
   it('says so in the cat slot when the matcher could not name one', async () => {
     await renderModal(UNASSIGNED_WATER);
 

@@ -535,6 +535,9 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                           displayEvent.timestamp_precision,
                         )}
                       </span>
+                      {'time_uncertain' in displayEvent.data && (
+                        <span>{t('event_details.time_uncertain')}</span>
+                      )}
                       {device && <span>{device.name}</span>}
                     </div>
                   </div>

@@ -63,7 +63,7 @@ import {
   requireSerializedEventRow,
   serializeEventListRow,
   serializeEventRow,
-  withStoredAnalysis,
+  withServerFields,
 } from './mappers/events.ts';
 import {
   attributionColumns,
@@ -495,7 +495,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         });
       }
 
-      const storedEventData = withStoredAnalysis(eventDataFromDto(data), null);
+      const storedEventData = withServerFields(eventDataFromDto(data), null);
 
       const timestampPrecision = bodyPrecision ?? null;
       if (
@@ -876,7 +876,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
             ...(attribution ?? {}),
             ...(patchEventData !== undefined
               ? {
-                  data: withStoredAnalysis(
+                  data: withServerFields(
                     eventDataFromDto(patchEventData),
                     existing.data,
                   ),

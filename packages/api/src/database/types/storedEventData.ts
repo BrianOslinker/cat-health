@@ -230,6 +230,8 @@ export const StoredLitterboxUseSchema = Type.Object({
     }),
   ),
   analysis: Type.Optional(StoredLitterboxAnalysisRecordSchema),
+  /** The device had no clock, so the time is worked out from the arrival. */
+  time_uncertain: Type.Optional(Type.Literal(true)),
 });
 
 const StoredFoodTypeSchema = Type.Union([
@@ -279,6 +281,7 @@ export const StoredLitterboxMaintenanceSchema = Type.Object({
   ]),
   /** In grams, for `litter_change` and `litter_addition`. */
   litter_amount: Type.Optional(Type.Number()),
+  time_uncertain: Type.Optional(Type.Literal(true)),
 });
 
 export const StoredDeviceConnectivityStateSchema = Type.Union([

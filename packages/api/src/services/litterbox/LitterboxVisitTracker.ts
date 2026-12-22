@@ -277,6 +277,7 @@ export class LitterboxVisitTracker {
         data: {
           type: 'litterbox_maintenance',
           maintenance_type: maintenanceType,
+          ...timeCertainty(trailer),
           ...(maintenanceType === 'litter_addition'
             ? { litter_amount: Math.round(trailer.box.added) }
             : {}),
@@ -338,6 +339,7 @@ export class LitterboxVisitTracker {
       weightsG: frame.weights,
       box: trailer.box,
       wastePending: catInside,
+      timeCertainty: timeCertainty(trailer),
       sampleRateHz,
       rawData: await rawData(),
       deviceVerdict,
@@ -378,6 +380,7 @@ export class LitterboxVisitTracker {
         duration: frame.trailer.duration,
         sample_rate_hz: deriveLitterboxSampleRateHz(frame),
         segments: null,
+        ...timeCertainty(frame.trailer),
       },
       raw_data: await rawData(),
     });
@@ -561,6 +564,8 @@ export class LitterboxVisitTracker {
     box?: LitterboxVisitBox;
     /** The cat was still on the scale when the device closed its record. */
     wastePending?: boolean;
+    /** How far a device record's time can be trusted. */
+    timeCertainty?: TimeCertainty;
     sampleRateHz: number;
     rawData: Buffer;
     deviceVerdict?: LitterboxDeviceVerdict;
@@ -590,6 +595,7 @@ export class LitterboxVisitTracker {
             }),
         duration: visit.durationS,
         ...(visit.deviceVerdict ? { device_verdict: visit.deviceVerdict } : {}),
+        ...visit.timeCertainty,
       },
       analysis,
       visit.sampleRateHz,
@@ -689,6 +695,15 @@ export class LitterboxVisitTracker {
  */
 function frameStartMs(trailer: DecodedLitterboxVisitFrame['trailer']): number {
   return (trailer.ended - trailer.duration) * 1000;
+}
+
+type TimeCertainty = Pick<LitterboxUseEventData, 'time_uncertain'>;
+
+/** The mark for an event whose record came from a device with no clock. */
+function timeCertainty({
+  clock_valid,
+}: DecodedLitterboxVisitFrame['trailer']): TimeCertainty {
+  return clock_valid ? {} : { time_uncertain: true };
 }
 
 /**

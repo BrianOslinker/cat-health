@@ -94,6 +94,12 @@ export type LitterboxDeviceVerdictDTO = Static<
   typeof LitterboxDeviceVerdictSchema
 >;
 
+/**
+ * Set on an event recorded from a device that had no clock: its time is worked
+ * out from when the record arrived. Only the server writes it.
+ */
+const TimeUncertainSchema = Type.Optional(Type.Literal(true));
+
 export const LitterboxUseEventDataSchema = Type.Object({
   type: Type.Literal('litterbox_use'),
   elimination_type: LitterboxUseEliminationTypeSchema,
@@ -109,6 +115,7 @@ export const LitterboxUseEventDataSchema = Type.Object({
   device_verdict: Type.Optional(LitterboxDeviceVerdictSchema),
   /** The rules that judged the visit; absent on visits never judged by any. */
   analysis: Type.Optional(LitterboxAnalysisRecordSchema),
+  time_uncertain: TimeUncertainSchema,
 });
 export type LitterboxUseEventDataDTO = Static<
   typeof LitterboxUseEventDataSchema
@@ -182,6 +189,7 @@ export const LitterboxMaintenanceEventDataSchema = Type.Object({
   type: Type.Literal('litterbox_maintenance'),
   maintenance_type: LitterboxMaintenanceEventTypeSchema,
   litter_amount: Type.Optional(Type.Number()),
+  time_uncertain: TimeUncertainSchema,
 });
 export type LitterboxMaintenanceEventDataDTO = Static<
   typeof LitterboxMaintenanceEventDataSchema
