@@ -136,6 +136,23 @@ describe('a device no provider draws a view for', () => {
     );
   });
 
+  it('leaves sleep to the header, which already states it', async () => {
+    await renderView([
+      waterLevel,
+      {
+        key: 'sleep',
+        label_key: 'devices.signals.sleep',
+        value: { kind: 'timestamp', value: '2026-12-16T10:00:00.000Z' },
+        display: { kind: 'none' },
+        icon: 'clock',
+        category: 'primary',
+      },
+    ]);
+
+    assert.ok(screen.getByRole('group', { name: 'Water' }));
+    assert.equal(screen.queryByRole('group', { name: 'Sleep' }), null);
+  });
+
   it('offers the actions its provider declares', async () => {
     await renderView([waterLevel], {
       settings: [],
