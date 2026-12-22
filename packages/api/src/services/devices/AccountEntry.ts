@@ -92,6 +92,11 @@ export class AccountEntry {
     return this.current;
   }
 
+  /** The provider named by the row the current or last start ran on. */
+  get providerName(): string | undefined {
+    return this.account?.provider;
+  }
+
   /** Start now: a boot or a user action, so any backoff begins again. */
   start(): Promise<void> {
     return this.enqueue(async () => {

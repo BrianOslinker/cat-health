@@ -37,6 +37,9 @@ import {
   type AccountOverrides,
 } from './accountOverrides.ts';
 
+/** How long shutdown keeps visit listeners up for a broker account to stop. */
+const BROKER_STOP_WAIT_MS = 2_000;
+
 export class IntegrationManager
   implements DeviceDirectory, DeviceIntegrationContext
 {
@@ -230,7 +233,7 @@ export class IntegrationManager
     // A broker hands over its kept messages as soon as it is dialled, so the
     // accounts that listen for visits are up before anything else starts.
     const listeners = accounts.filter((account) =>
-      this.listensForVisits(account),
+      this.listensForVisits(account.provider),
     );
     await this.startAccounts(listeners);
     await this.startAccounts(
@@ -242,8 +245,8 @@ export class IntegrationManager
    * Whether an account judges litter box visits that arrive over a broker it
    * does not hold itself. Starting one reads the database and awaits no remote.
    */
-  private listensForVisits(account: ProviderAccount): boolean {
-    const capabilities = this.providers.get(account.provider)?.capabilities;
+  private listensForVisits(providerName: string): boolean {
+    const capabilities = this.providers.get(providerName)?.capabilities;
     return (
       capabilities?.supports_visit_rules === true &&
       capabilities.offers_mqtt_transport !== true
@@ -536,8 +539,36 @@ export class IntegrationManager
       : { ok: false, reason: 'unavailable' };
   }
 
+  /**
+   * A broker account takes messages until it has stopped, and one that arrives
+   * with nobody listening is acknowledged and gone. So the accounts that listen
+   * for visits stop after the accounts that lend a broker, or after a bounded
+   * wait for them; every other account stops at once.
+   */
   async shutdown() {
+    const listeners: AccountEntry[] = [];
+    const others: AccountEntry[] = [];
+    for (const entry of this.accounts.values()) {
+      const { providerName } = entry;
+      const listens =
+        providerName !== undefined && this.listensForVisits(providerName);
+      (listens ? listeners : others).push(entry);
+    }
+    const brokers = others.filter((entry) => entry.manager?.mqttTransport);
+
     // `stop` never throws: a manager's own shutdown error is logged inside.
-    await Promise.all([...this.accounts.values()].map((entry) => entry.stop()));
+    const stopping = new Map(others.map((entry) => [entry, entry.stop()]));
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      Promise.all(brokers.map((entry) => stopping.get(entry))),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, BROKER_STOP_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    await Promise.all([
+      ...stopping.values(),
+      ...listeners.map((entry) => entry.stop()),
+    ]);
   }
 }
