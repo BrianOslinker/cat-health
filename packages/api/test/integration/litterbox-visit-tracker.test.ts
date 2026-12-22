@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
+import { sql } from 'kysely';
 import { decodeLitterboxRawData } from 'shared';
 
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
@@ -276,6 +277,64 @@ describe('LitterboxVisitTracker', () => {
 
       assert.deepEqual(outcomes, ['duplicate']);
       assert.deepEqual(await waste(), before);
+    });
+
+    /** A long sit in parts, and an ordinary visit a minute long. */
+    const onBox = (samples: number) => Array<number>(samples).fill(CAT_G);
+    const finished = frameFor(
+      [...weights, ...Array<number>(600 - weights.length).fill(30)],
+      undated,
+    );
+    const firstHalf = frameFor([0, 0, ...onBox(2998)], undated);
+    const stillSitting = frameFor(onBox(1200), {
+      ...undated,
+      continued: true,
+    });
+    const lastPart = frameFor([...onBox(200), ...Array<number>(100).fill(75)], {
+      ...undated,
+      continued: true,
+    });
+    /** The waste of each recorded visit, in the order they were stored. */
+    const visitWaste = async () =>
+      (
+        await ctx.db
+          .selectFrom('event')
+          .select('data')
+          .where('device_id', '=', deviceId)
+          .where(
+            sql<boolean>`json_extract(data, '$.device_verdict') is not null`,
+          )
+          .orderBy('id', 'asc')
+          .execute()
+      ).map(
+        ({ data }) => data.type === 'litterbox_use' && data.elimination_weight,
+      );
+
+    it('gives a long sit its waste, and leaves the visit before it alone', async () => {
+      await deliver([finished]);
+      const [before] = await visitWaste();
+
+      await deliver([firstHalf, lastPart]);
+
+      assert.deepEqual(await visitWaste(), [before, 75]);
+    });
+
+    it('follows a sit of three parts back to its first', async () => {
+      await deliver([finished]);
+      const [before] = await visitWaste();
+
+      await deliver([firstHalf, stillSitting, lastPart]);
+
+      assert.deepEqual(await visitWaste(), [before, 75]);
+    });
+
+    it('patches nothing when the first part of a sit never arrived', async () => {
+      await deliver([finished]);
+      const before = await visitWaste();
+
+      await deliver([lastPart]);
+
+      assert.deepEqual(await visitWaste(), before);
     });
 
     /** A native session that has just ended and been scored. */

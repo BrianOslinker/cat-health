@@ -54,6 +54,8 @@ const DEFAULT_FRAME_WAIT_MS = 20_000;
 const CLOCK_SLACK_MS = 30_000;
 /** A continued record patches the visit it continues if it is this recent. */
 const CONTINUATION_WINDOW_MS = 30 * 60_000;
+/** How many stored records back the start of an undated long sit is sought. */
+const CONTINUATION_CHAIN_LIMIT = 20;
 
 /** The box's own counters, read off its live entities at visit end. */
 export interface LitterboxLiveCounters {
@@ -410,28 +412,10 @@ export class LitterboxVisitTracker {
     startTime: Date,
     log: (message: string) => void,
   ): Promise<boolean> {
-    const previous = await this.deps.db
-      .selectFrom('event')
-      .select(['id', 'data', 'timestamp'])
-      .where('device_id', '=', this.deviceId)
-      .where('type', '=', 'litterbox_use')
-      .where(sql<boolean>`json_extract(data, '$.device_verdict') is not null`)
-      .where(
-        'timestamp',
-        '>=',
-        new Date(startTime.getTime() - CONTINUATION_WINDOW_MS),
-      )
-      .where('timestamp', '<=', startTime)
-      .orderBy('timestamp', 'desc')
-      .executeTakeFirst();
-    if (!previous || previous.data.type !== 'litterbox_use') {
-      log('continues a visit that was never recorded');
-      return false;
-    }
-    if (await this.hasUnscoredFirstHalf(previous.timestamp, startTime)) {
-      log('continues a record that was kept unscored');
-      return false;
-    }
+    const previous = frame.trailer.clock_valid
+      ? await this.findVisitBefore(startTime, log)
+      : await this.findVisitAwaitingWaste(log);
+    if (previous?.data.type !== 'litterbox_use') return false;
     const lastWeightG = frame.weights[frame.weights.length - 1];
     const eliminationWeight = Math.round(Math.max(0, lastWeightG));
     const data: LitterboxUseEventData = {
@@ -447,6 +431,70 @@ export class LitterboxVisitTracker {
       .execute();
     log(`waste ${eliminationWeight} g patched onto event ${previous.id}`);
     return true;
+  }
+
+  /** The visit a dated record continues: the latest one shortly before it. */
+  private async findVisitBefore(
+    startTime: Date,
+    log: (message: string) => void,
+  ) {
+    const previous = await this.deps.db
+      .selectFrom('event')
+      .select(['id', 'data', 'timestamp'])
+      .where('device_id', '=', this.deviceId)
+      .where('type', '=', 'litterbox_use')
+      .where(sql<boolean>`json_extract(data, '$.device_verdict') is not null`)
+      .where(
+        'timestamp',
+        '>=',
+        new Date(startTime.getTime() - CONTINUATION_WINDOW_MS),
+      )
+      .where('timestamp', '<=', startTime)
+      .orderBy('timestamp', 'desc')
+      .executeTakeFirst();
+    if (!previous) {
+      log('continues a visit that was never recorded');
+      return undefined;
+    }
+    if (await this.hasUnscoredFirstHalf(previous.timestamp, startTime)) {
+      log('continues a record that was kept unscored');
+      return undefined;
+    }
+    return previous;
+  }
+
+  /**
+   * The visit an undated record continues. Its time says nothing about order,
+   * so this goes back through the box's records as they were stored (ids rise
+   * with each insert), past the earlier parts of the same sit, to the record
+   * that started it. Each of those ended with the cat still inside.
+   */
+  private async findVisitAwaitingWaste(log: (message: string) => void) {
+    const records = await this.deps.db
+      .selectFrom('event')
+      .select(['id', 'data', 'raw_data'])
+      .where('device_id', '=', this.deviceId)
+      .where('parent_event_id', 'is', null)
+      .where(
+        sql<boolean>`(substr(raw_data, 1, 1) = x'03'
+          or json_extract(data, '$.device_verdict') is not null)`,
+      )
+      .orderBy('id', 'desc')
+      .limit(CONTINUATION_CHAIN_LIMIT)
+      .execute();
+    for (const record of records) {
+      // A record that left only its verdict cannot show how it ended.
+      const frame = record.raw_data
+        ? decodeLitterboxRawData(record.raw_data)?.deviceVisit
+        : undefined;
+      if (!frame || !catStillInside(frame)) break;
+      if (frame.trailer.continued) continue;
+      if (record.data.type !== 'litterbox_use') break;
+      if (!record.data.device_verdict) break;
+      return record;
+    }
+    log('continues no visit that is waiting for its waste');
+    return undefined;
   }
 
   /**
