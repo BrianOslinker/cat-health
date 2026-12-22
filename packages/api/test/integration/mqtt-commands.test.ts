@@ -183,4 +183,127 @@ describe('MqttAccountManager commands', () => {
     );
     assert.equal(closed.mqttTransport()?.commands, undefined);
   });
+
+  describe('with messages kept while the app is off', () => {
+    const run = (prefix: string, key: string) => ({
+      topic: `${prefix}/hub/devices/4/actions/${key}/run`,
+      payload: Buffer.alloc(0),
+    });
+
+    /** An account on a broker of its own, which hands it `queued` on connect. */
+    const startKeeping = async (
+      prefix: string,
+      queued: { topic: string; payload: Buffer }[] = [],
+    ) => {
+      const own = await startMockBroker({ answer: () => 0, queued });
+      const account = await insertProviderAccount(ctx.db, {
+        provider: 'mqtt',
+        config: {
+          url: own.url,
+          topic_prefix: prefix,
+          client_id: prefix,
+          accept_commands: true,
+          keep_messages: true,
+        },
+      });
+      await integrationManager.initializeAccount(account.id);
+      const manager = integrationManager.getAccountManager(account.id);
+      assert.ok(manager instanceof MqttAccountManager);
+      managers.push(manager);
+      brokers.push(own);
+      const token = () =>
+        own.received.find((message) => message.topic.endsWith('/caught-up'));
+      await waitFor(() => token() !== undefined, `${prefix} catch-up token`);
+      const published = token();
+      assert.ok(published);
+      return { own, token: published };
+    };
+    const brokers: MockBroker[] = [];
+    const ran = () =>
+      written.map((entry) => entry.kind === 'action' && entry.key);
+
+    after(async () => {
+      for (const manager of managers) await manager.shutdown();
+      for (const own of brokers) await own.close();
+    });
+
+    it('runs none of the commands held for it, and every one sent after', async (t) => {
+      const log = t.mock.method(console, 'log');
+      const { own, token } = await startKeeping('held', [
+        run('held', 'feed'),
+        run('held', 'tare'),
+      ]);
+
+      own.publish(token.topic, token.payload);
+      own.publish(run('held', 'live').topic, '');
+      await waitFor(() => written.length > 0, 'the live command');
+
+      assert.deepEqual(ran(), ['live']);
+      const dropped = log.mock.calls
+        .map((call) => String(call.arguments[0]))
+        .filter((line) => line.includes('dropped'));
+      assert.equal(dropped.length, 1);
+      assert.match(dropped[0], /dropped 2 /);
+    });
+
+    it('asks with a token the broker will not hold or replay', async () => {
+      const { token } = await startKeeping('ask');
+
+      assert.equal(token.qos, 1);
+      assert.equal(token.retain, false);
+    });
+
+    it('is not caught up by the token of an earlier connection', async () => {
+      const { own, token } = await startKeeping('stale');
+
+      own.publish(token.topic, 'an-earlier-token');
+      own.publish(run('stale', 'held').topic, '');
+      own.publish(token.topic, token.payload);
+      own.publish(run('stale', 'live').topic, '');
+      await waitFor(() => written.length > 0, 'the live command');
+
+      assert.deepEqual(ran(), ['live']);
+    });
+
+    it('goes on refusing commands, and warns once, if the token never returns', async (t) => {
+      const warn = t.mock.method(console, 'warn', () => {});
+      const warnings = () =>
+        warn.mock.calls.filter((call) =>
+          String(call.arguments[0]).includes('commands are refused'),
+        ).length;
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const own = await startMockBroker({ answer: () => 0 });
+      brokers.push(own);
+      const account = await insertProviderAccount(ctx.db, {
+        provider: 'mqtt',
+        config: {
+          url: own.url,
+          topic_prefix: 'lost',
+          accept_commands: true,
+          keep_messages: true,
+        },
+      });
+      await integrationManager.initializeAccount(account.id);
+      const manager = integrationManager.getAccountManager(account.id);
+      assert.ok(manager instanceof MqttAccountManager);
+      managers.push(manager);
+      const spinUntil = async (condition: () => boolean) => {
+        while (!condition()) await new Promise(setImmediate);
+      };
+      await spinUntil(() =>
+        own.received.some((message) => message.topic.endsWith('/caught-up')),
+      );
+
+      t.mock.timers.tick(10 * 60_000);
+      own.publish(run('lost', 'late').topic, '');
+      own.publish('lost/other', 'marker');
+      let heard = false;
+      eventBus.subscribe('mqtt.message', () => (heard = true));
+      own.publish('lost/other', 'marker');
+      await spinUntil(() => heard);
+
+      assert.equal(warnings(), 1);
+      assert.deepEqual(written, []);
+    });
+  });
 });

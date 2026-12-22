@@ -62,8 +62,23 @@ export function hubAvailabilityTopic(
   config: MqttAccountConfig,
   clientId: string,
 ): string {
+  return `${hubConnectionRoot(config, clientId)}/availability`;
+}
+
+/** Where a connection sends itself the token that ends its queue. */
+export function hubCatchUpTopic(
+  config: MqttAccountConfig,
+  clientId: string,
+): string {
+  return `${hubConnectionRoot(config, clientId)}/caught-up`;
+}
+
+function hubConnectionRoot(
+  config: MqttAccountConfig,
+  clientId: string,
+): string {
   const connection = clientId.replace(/[^a-zA-Z0-9_-]+/g, '_');
-  return `${hubTopicRoot(config)}/connections/${connection}/availability`;
+  return `${hubTopicRoot(config)}/connections/${connection}`;
 }
 
 /**

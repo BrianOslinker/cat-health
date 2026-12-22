@@ -21,6 +21,7 @@ import {
   describeMqttConnectError,
   endClient,
   hubAvailabilityTopic,
+  hubCatchUpTopic,
   hubTopicRoot,
   isMqttCredentialsRefusal,
   mintMqttClientId,
@@ -35,6 +36,7 @@ import {
   parseMqttCommand,
   type MqttCommand,
 } from './mqttCommands.ts';
+import { HeldCommandGate } from './HeldCommandGate.ts';
 import { ProviderPermanentError } from '../../providerFailure.ts';
 
 const OFFLINE_ANNOUNCE_TIMEOUT_MS = 1_000;
@@ -95,6 +97,7 @@ export class MqttAccountManager implements AccountManager {
         },
       }),
     );
+    const gate = this.heldCommandGate(clientId);
     client.on('connect', () => {
       this.lastFailure = null;
       this.deps.logger.log(
@@ -110,6 +113,7 @@ export class MqttAccountManager implements AccountManager {
       this.lastFailure = error;
     });
     client.on('close', () => {
+      gate?.close();
       if (this.client !== client) return;
       const cause = this.lastFailure;
       const reason = cause
@@ -125,9 +129,10 @@ export class MqttAccountManager implements AccountManager {
       // The prefix subscription echoes the app's own publishes back, and
       // commands are the only thing anyone else sends there.
       if (topic.startsWith(ownTopics)) {
+        if (gate?.receive(topic, payload)) return;
         // A retained command would run again on every reconnect.
         if (this.config.accept_commands && !packet.retain) {
-          void this.runCommand(topic, payload);
+          void this.runCommand(topic, payload, gate);
         }
         return;
       }
@@ -145,10 +150,26 @@ export class MqttAccountManager implements AccountManager {
         this.deps.logger.warn(
           `MQTT account ${this.accountId} could not subscribe: ${error.message}`,
         );
+        return;
       }
+      gate?.ask(client);
     });
     this.client = client;
     this.transport = this.lend(client, availability);
+  }
+
+  /**
+   * A kept session hands over the commands sent while the app was off, which
+   * must not run now. A clean session holds none, so it needs no gate.
+   */
+  private heldCommandGate(clientId: string): HeldCommandGate | undefined {
+    const { keep_messages, accept_commands } = this.config;
+    if (!keep_messages || !accept_commands || !this.deps.controls) return;
+    return new HeldCommandGate(
+      hubCatchUpTopic(this.config, clientId),
+      this.accountId,
+      this.deps.logger,
+    );
   }
 
   /** The connection as a borrower sees it; it reads as down once replaced. */
@@ -179,7 +200,11 @@ export class MqttAccountManager implements AccountManager {
    * against the device's controls. Nothing answers on the broker: the
    * device's published state is the answer.
    */
-  private async runCommand(topic: string, payload: Buffer): Promise<void> {
+  private async runCommand(
+    topic: string,
+    payload: Buffer,
+    gate: HeldCommandGate | undefined,
+  ): Promise<void> {
     const { controls, logger, eventBus } = this.deps;
     const command = parseMqttCommand(hubTopicRoot(this.config), topic, payload);
     if (command === null || !controls) return;
@@ -187,6 +212,7 @@ export class MqttAccountManager implements AccountManager {
       logger.warn(`MQTT account ${this.accountId}: ${command}`);
       return;
     }
+    if (gate && !gate.admit()) return;
 
     const failure = await this.carryOut(controls, command).catch(
       (error: unknown) =>
