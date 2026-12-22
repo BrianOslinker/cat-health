@@ -66,6 +66,10 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
   );
 
   const model = deviceMakeAndModel(device, t);
+  /* A box that says it sleeps has been heard from, whatever it has weighed. */
+  const sleeping = meta.some(
+    (entry) => entry.signal.key === DEVICE_SIGNAL_KEYS.SLEEP,
+  );
 
   return (
     <Link
@@ -140,7 +144,7 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
                 />
               </div>
             </>
-          ) : (
+          ) : sleeping ? null : (
             /* A device can be reachable and still have told us nothing yet —
                a cloud account mid-first-sync, or one restored from a backup.
                Saying so beats an empty card, which reads as a broken one. */

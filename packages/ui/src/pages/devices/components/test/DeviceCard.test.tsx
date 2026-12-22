@@ -389,6 +389,13 @@ describe('DeviceCard of a box that sleeps', () => {
     );
   });
 
+  it('does not also say it has no readings, before it has weighed anything', async () => {
+    await renderBox([asleepUntil('2026-12-22T06:40:00.000Z')]);
+
+    assert.equal(within(card()).queryByText('No readings'), null);
+    assert.equal(within(card()).queryByRole('meter'), null);
+  });
+
   it('reads offline, and nothing of sleep, once the box is overdue', async () => {
     await renderCard({
       type: 'litterbox',
