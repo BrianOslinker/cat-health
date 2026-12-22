@@ -52,7 +52,12 @@ export interface StateResult {
   state: string;
   catWeight: number; // stable ELIMINATING mean, 0 if never stable (trendline only)
   wasteWeight: number; // last reading once the re-entry window has passed, else 0
-  wasteG: number | null; // null when the scale never settled after the cat
+  /**
+   * What the cat left: null when the scale never settled after it. Keeps the
+   * earlier value when a cat leaves for longer than the re-entry window,
+   * returns, and is still on the box when the trace ends.
+   */
+  wasteG: number | null;
   preEntryG: number; // what sat on the box before the cat, from the tare
   periods: StatePeriod[];
   detectedCatIndex: number; // index into knownCatWeights, -1 = unknown

@@ -85,7 +85,8 @@ describe('StateAnalyzer corrections', () => {
   });
 
   it("takes waste as the last second's median", () => {
-    const { wasteG } = analyze(longVisit.with(-1, -2010));
+    // Two neighbours, so the glitch check lets them into the window.
+    const { wasteG } = analyze(longVisit.with(-3, -2010).with(-2, -2010));
 
     assert.ok(wasteG !== null);
     assert.equal(Math.round(wasteG), 30);
@@ -110,6 +111,28 @@ describe('StateAnalyzer corrections', () => {
 
     assert.ok(Math.abs(result.preEntryG - 490) <= 2);
     assert.ok(Math.abs(result.catWeight - CAT_G) <= 10);
+    assert.ok(result.wasteG !== null);
+    assert.ok(Math.abs(result.wasteG - 30) <= 2);
+  });
+
+  it('reads a trace sampled at 7 Hz in seconds, not samples', () => {
+    const hz = 7;
+    const grams = visitTrace({
+      catG: CAT_G,
+      stillS: 12,
+      wobbleG: 2,
+      wasteG: 30,
+      baseG: 490,
+      hz,
+    });
+    // About 4 s of box before the cat: enough at 7 Hz, too few samples at 10.
+    const result = new StateAnalyzer([CAT_G], hz).processEvent(grams.slice(5));
+
+    const still = stillPeriods(result);
+    assert.equal(still.length, 1);
+    const seconds = (still[0].end - still[0].start) / hz;
+    assert.ok(Math.abs(seconds - 12) <= 1.5, `held still for ${seconds} s`);
+    assert.ok(Math.abs(result.preEntryG - 490) <= 2);
     assert.ok(result.wasteG !== null);
     assert.ok(Math.abs(result.wasteG - 30) <= 2);
   });
