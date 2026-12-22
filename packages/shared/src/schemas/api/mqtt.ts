@@ -41,6 +41,11 @@ export const MqttAccountConfigSchema = Type.Object({
    * could otherwise operate the devices.
    */
   accept_commands: Type.Optional(Type.Boolean()),
+  /**
+   * Keep the broker session across restarts, so messages published while the
+   * app is off are delivered when it connects again.
+   */
+  keep_messages: Type.Optional(Type.Boolean()),
 });
 export type MqttAccountConfig = Static<typeof MqttAccountConfigSchema>;
 

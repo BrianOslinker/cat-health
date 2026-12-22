@@ -158,6 +158,7 @@ describe('account config registry', () => {
       allow_untrusted_certs: true,
       topic_prefix: 'cathealth/home',
       accept_commands: true,
+      keep_messages: true,
     };
     assert.deepEqual(module.toConfig(module.toFormValues(config)), config);
     assert.deepEqual(module.toFormValues({ url: 'mqtt://broker.local' }), {

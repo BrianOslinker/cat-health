@@ -85,6 +85,8 @@ export class MqttAccountManager implements AccountManager {
       this.config.url,
       buildMqttClientOptions(this.config, clientId, {
         reconnectPeriod: 0,
+        // A clean session also drops whatever the broker had kept.
+        clean: !this.config.keep_messages,
         will: {
           topic: availability,
           payload: MQTT_AVAILABILITY_OFFLINE,

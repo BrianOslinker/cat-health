@@ -227,8 +227,34 @@ export class IntegrationManager
       .where('enabled', '=', 1) // Assuming 1 is true in SQLite/Kysely mapping
       .execute();
 
-    // Side by side: a start never throws, and one account waiting out a slow
-    // remote must not hold up the others or the server's listen.
+    // A broker hands over its kept messages as soon as it is dialled, so the
+    // accounts that listen for visits are up before anything else starts.
+    const listeners = accounts.filter((account) =>
+      this.listensForVisits(account),
+    );
+    await this.startAccounts(listeners);
+    await this.startAccounts(
+      accounts.filter((account) => !listeners.includes(account)),
+    );
+  }
+
+  /**
+   * Whether an account judges litter box visits that arrive over a broker it
+   * does not hold itself. Starting one reads the database and awaits no remote.
+   */
+  private listensForVisits(account: ProviderAccount): boolean {
+    const capabilities = this.providers.get(account.provider)?.capabilities;
+    return (
+      capabilities?.supports_visit_rules === true &&
+      capabilities.offers_mqtt_transport !== true
+    );
+  }
+
+  /**
+   * Side by side: a start never throws, and one account waiting out a slow
+   * remote must not hold up the others or the server's listen.
+   */
+  private async startAccounts(accounts: ProviderAccount[]): Promise<void> {
     await Promise.all(
       accounts.map((account) => this.entryFor(account)?.start()),
     );

@@ -14,6 +14,7 @@ export type MqttConfigFormValues = {
   allow_untrusted_certs: boolean;
   topic_prefix: string;
   accept_commands: boolean;
+  keep_messages: boolean;
 };
 
 export const mqttDefaultConfigValues: MqttConfigFormValues = {
@@ -27,6 +28,7 @@ export const mqttDefaultConfigValues: MqttConfigFormValues = {
   allow_untrusted_certs: false,
   topic_prefix: '',
   accept_commands: false,
+  keep_messages: false,
 };
 
 export function mqttToFormValues(config: unknown): MqttConfigFormValues {
@@ -42,6 +44,7 @@ export function mqttToFormValues(config: unknown): MqttConfigFormValues {
     allow_untrusted_certs: config.allow_untrusted_certs === true,
     topic_prefix: getStringValue(config, 'topic_prefix') ?? '',
     accept_commands: config.accept_commands === true,
+    keep_messages: config.keep_messages === true,
   };
 }
 
@@ -79,6 +82,7 @@ export function mqttToConfig(
   if (password) config.password = password;
   if (values.password === null) config.password = null;
   if (values.accept_commands === true) config.accept_commands = true;
+  if (values.keep_messages === true) config.keep_messages = true;
   if (secure && values.allow_untrusted_certs === true) {
     config.allow_untrusted_certs = true;
   }

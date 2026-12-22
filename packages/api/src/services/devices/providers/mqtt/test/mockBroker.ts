@@ -12,6 +12,11 @@ export interface MockBrokerOptions {
   acknowledge?: boolean;
   /** Serve MQTT over TLS with this key and certificate instead of plain TCP. */
   tls?: { key: string; cert: string };
+  /**
+   * Sent right behind an accepting CONNACK, ahead of any SUBSCRIBE, as a broker
+   * hands a kept session what it queued.
+   */
+  queued?: { topic: string; payload: Buffer }[];
 }
 
 export interface ReceivedPublish {
@@ -33,6 +38,21 @@ export interface MockBroker {
   /** Deliver a message to every connected client, subscribed or not. */
   publish(topic: string, payload: string | Buffer, retain?: boolean): void;
   close(): Promise<void>;
+}
+
+function publishPacket(
+  topic: string,
+  payload: string | Buffer,
+  retain: boolean,
+): Buffer {
+  return mqttPacket.generate({
+    cmd: 'publish',
+    topic,
+    payload: typeof payload === 'string' ? Buffer.from(payload) : payload,
+    qos: 0,
+    retain,
+    dup: false,
+  });
 }
 
 /**
@@ -65,6 +85,11 @@ export async function startMockBroker(
           }),
         );
         if (returnCode !== 0) socket.end();
+        else {
+          for (const { topic, payload } of options.queued ?? []) {
+            socket.write(publishPacket(topic, payload, false));
+          }
+        }
       } else if (packet.cmd === 'subscribe') {
         const subscribe = packet as ISubscribePacket;
         for (const sub of subscribe.subscriptions)
@@ -121,14 +146,7 @@ export async function startMockBroker(
     received,
     subscriptions,
     publish: (topic, payload, retain = false) => {
-      const packet = mqttPacket.generate({
-        cmd: 'publish',
-        topic,
-        payload: typeof payload === 'string' ? Buffer.from(payload) : payload,
-        qos: 0,
-        retain,
-        dup: false,
-      });
+      const packet = publishPacket(topic, payload, retain);
       for (const socket of sockets) socket.write(packet);
     },
     close: () =>

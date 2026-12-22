@@ -127,3 +127,54 @@ describe('MqttAccountManager client identity', () => {
     assert.notEqual(broker.connects[4].clientId, broker.connects[0].clientId);
   });
 });
+
+describe('MqttAccountManager broker session', () => {
+  let ctx: TestDbContext;
+  let broker: MockBroker;
+  let integrationManager: ReturnType<typeof createTestIntegrationManager>;
+
+  /** The CONNECT of each of two starts of one new account. */
+  const startTwice = async (config: Record<string, unknown>) => {
+    const account = await insertProviderAccount(ctx.db, {
+      provider: 'mqtt',
+      config: { url: broker.url, ...config },
+    });
+    const first = broker.connects.length;
+    for (const count of [first + 1, first + 2]) {
+      await integrationManager.initializeAccount(account.id);
+      for (let i = 0; i < 50 && broker.connects.length < count; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    await integrationManager.getAccountManager(account.id)?.shutdown();
+    return broker.connects.slice(first);
+  };
+
+  before(async () => {
+    ctx = await createTestDb();
+    broker = await startMockBroker({ answer: () => 0 });
+    integrationManager = createTestIntegrationManager(ctx.db);
+  });
+
+  after(async () => {
+    await broker.close();
+    await destroyTestDb(ctx);
+  });
+
+  it('asks the broker to keep its session when messages are kept', async () => {
+    const [first, restarted] = await startTwice({ keep_messages: true });
+
+    assert.equal(first.clean, false);
+    assert.equal(restarted.clean, false);
+    assert.equal(restarted.clientId, first.clientId);
+  });
+
+  it('starts a clean session unless messages are kept', async () => {
+    const connects = await startTwice({});
+
+    assert.deepEqual(
+      connects.map((connect) => connect.clean),
+      [true, true],
+    );
+  });
+});
