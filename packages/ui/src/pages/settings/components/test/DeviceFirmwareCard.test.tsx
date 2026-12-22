@@ -261,6 +261,57 @@ describe('the firmware card', () => {
     );
   });
 
+  describe('keyboard focus', () => {
+    const focusOn = (element: HTMLElement) =>
+      waitFor(() => assert.equal(document.activeElement, element));
+
+    it('goes to the latest update after a send', async () => {
+      const user = userEvent.setup();
+      await renderCard();
+
+      await user.click(button('Send build 7be20312 to the box'));
+      await user.click(button('Send to box'));
+
+      await focusOn(screen.getByRole('status'));
+    });
+
+    it('goes to the latest update after a cancel', async () => {
+      const user = userEvent.setup();
+      firmware = page([sent()]);
+      await renderCard();
+
+      await user.click(button('Cancel update'));
+
+      await focusOn(screen.getByRole('status'));
+    });
+
+    it('returns to the upload button after an upload', async () => {
+      await renderCard();
+      // Nothing holds focus, as after a browser drops it from a disabled button.
+      assert.equal(document.activeElement, document.body);
+
+      choose();
+
+      await screen.findByText('Build 7be20312 uploaded.');
+      await focusOn(button('Upload firmware file'));
+    });
+
+    it('returns to the send button when the dialog is closed', async () => {
+      const user = userEvent.setup();
+      await renderCard();
+      const opener = button('Send build 7be20312 to the box');
+
+      await user.click(opener);
+      await user.click(button('Cancel'));
+
+      await focusOn(opener);
+      assert.equal(
+        requests.some((request) => request.startsWith('POST')),
+        false,
+      );
+    });
+  });
+
   it('says an awake box will collect it shortly', async () => {
     firmware = page([sent()]);
     device = { status: 'online', signals: [] };

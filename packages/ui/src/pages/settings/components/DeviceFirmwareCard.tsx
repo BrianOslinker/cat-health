@@ -82,6 +82,18 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
 
   const busy = upload.isPending || send.isPending || cancel.isPending;
 
+  const status = React.useRef<HTMLDivElement>(null);
+  const uploadButton = React.useRef<HTMLButtonElement>(null);
+  const sendButton = React.useRef<HTMLButtonElement | null>(null);
+  const focusNext = React.useRef<React.RefObject<HTMLElement | null>>(null);
+  // An action disables or removes the button that had focus. It moves on once
+  // the action is over and the dialog is closed.
+  React.useEffect(() => {
+    if (busy || confirming || !focusNext.current) return;
+    focusNext.current.current?.focus();
+    focusNext.current = null;
+  });
+
   /** A new action takes the last one's message off the card. */
   const forget = () => {
     upload.reset();
@@ -95,13 +107,22 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
     event.target.value = '';
     if (!file || busy) return;
     forget();
-    upload.mutate(file);
+    upload.mutate(file, {
+      onSettled: () => {
+        focusNext.current = uploadButton;
+      },
+    });
   };
 
   const confirmSend = () => {
     if (!confirming) return;
     forget();
-    send.mutate(confirming.id, { onSettled: () => setConfirming(null) });
+    send.mutate(confirming.id, {
+      onSettled: () => {
+        focusNext.current = status;
+        setConfirming(null);
+      },
+    });
   };
 
   const failure = (): string | null => {
@@ -149,7 +170,12 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
         <p>{runningLine()}</p>
 
         {/* Always there, so that what appears in it is read out. */}
-        <div role="status" className="device-firmware-card-latest">
+        <div
+          ref={status}
+          tabIndex={-1}
+          role="status"
+          className="device-firmware-card-latest"
+        >
           {upload.data ? (
             <p>
               {t('device_firmware.uploaded', {
@@ -176,7 +202,11 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
             disabled={busy}
             onClick={() => {
               forget();
-              cancel.mutate();
+              cancel.mutate(undefined, {
+                onSettled: () => {
+                  focusNext.current = status;
+                },
+              });
             }}
           >
             {t('device_firmware.cancel_send')}
@@ -186,6 +216,7 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
         <Callout tone="error" message={failure()} />
 
         <Button
+          ref={uploadButton}
           type="button"
           className="device-firmware-card-action"
           disabled={busy}
@@ -242,7 +273,8 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
                         aria-label={t('device_firmware.send_aria', {
                           build: file.build,
                         })}
-                        onClick={() => {
+                        onClick={(event) => {
+                          sendButton.current = event.currentTarget;
                           // Nothing polls the box's state until a send waits.
                           void refresh();
                           setConfirming(file);
@@ -287,7 +319,10 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
         confirmLabel={t('device_firmware.send')}
         isConfirming={send.isPending}
         onConfirm={confirmSend}
-        onCancel={() => setConfirming(null)}
+        onCancel={() => {
+          focusNext.current = sendButton;
+          setConfirming(null);
+        }}
       />
     </FormCard>
   );
