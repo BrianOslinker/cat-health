@@ -110,6 +110,11 @@ export class DevicePresence {
     this.hydrateComplete = true;
   }
 
+  /**
+   * `at` is when the device was last heard from, which can be long past for one
+   * that sleeps. The transition is dated now, so it never lands before the
+   * offline it ends.
+   */
   reportOnline(deviceId: number, at: number = Date.now()): void {
     const prev = this.entries.get(deviceId);
     const previousStatus = prev?.status ?? 'unknown';
@@ -124,7 +129,12 @@ export class DevicePresence {
     void this.persistImmediate(deviceId, entry);
 
     if (recordedStatus !== 'online') {
-      this.emitConnectivityTransition(deviceId, 'online', recordedStatus, at);
+      this.emitConnectivityTransition(
+        deviceId,
+        'online',
+        recordedStatus,
+        Date.now(),
+      );
     }
   }
 

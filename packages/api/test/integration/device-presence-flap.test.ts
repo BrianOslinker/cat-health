@@ -111,6 +111,22 @@ describe('DevicePresence on a flapping link', () => {
     ]);
   });
 
+  it('stores a return after the drop it ends, however long ago the device was heard', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { deviceId, presence } = await setup('flap-asleep');
+
+    presence.reportOnline(deviceId);
+    presence.reportOffline(deviceId);
+    t.mock.timers.tick(PAST_OFFLINE_EVENT_DELAY_MS);
+    presence.reportOnline(deviceId, Date.now() - 30 * 60_000);
+    await settle();
+
+    assert.deepEqual(
+      (await storedTransitions(deviceId)).map(({ state }) => state),
+      ['online', 'offline', 'online'],
+    );
+  });
+
   it('collapses the drop a connect reports before its first session', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const { deviceId, presence } = await setup('flap-restart');
