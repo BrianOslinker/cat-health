@@ -12,8 +12,13 @@ import {
   type ReidentifyLitterboxVisitsResponseDTO,
 } from 'shared';
 import type { FastifyInstance } from 'fastify';
+import { sql } from 'kysely';
 
-import { saveLitterboxRules } from '../../src/services/litterbox/litterboxRules.ts';
+import {
+  getLitterboxRules,
+  saveLitterboxRules,
+} from '../../src/services/litterbox/litterboxRules.ts';
+import { previewLitterboxRules } from '../../src/services/litterbox/previewLitterboxRules.ts';
 import { reidentifyLitterboxVisits } from '../../src/services/litterbox/reidentifyLitterboxVisits.ts';
 import { createDeviceFriendlyAccountManager } from '../helpers/accountManagerDoubles.ts';
 import {
@@ -583,6 +588,100 @@ describe('devices API litterbox reidentify', () => {
       pet_id: heavyPetId,
       weight: 5200,
     });
+  });
+
+  /**
+   * A visit filed under the light cat by `attributed_by`, its trace weighing
+   * `catG`, with the reading that goes with it.
+   */
+  const insertIdentifiedVisit = async (
+    attributed_by: 'microchip' | 'recognizer',
+    catG: number,
+  ) => {
+    const visit = await insertTraceVisit(
+      longAt,
+      { catG, stillS: 25 },
+      { pet_id: lightPetId, attributed_by, elimination_type: 'urination' },
+    );
+    await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: lightPetId,
+      device_id: deviceId,
+      parent_event_id: visit.id,
+      timestamp: longAt,
+      weight: 3500,
+    });
+    return visit;
+  };
+
+  /* At a weight that is no known cat's, the analyzer sees nobody hold still. */
+  for (const [attributed_by, catG, type, when] of [
+    ['microchip', 5200, 'defecation', 'though its weight matches another cat'],
+    ['microchip', 9000, 'no_elimination', 'when its weight matches no cat'],
+    ['recognizer', 9000, 'no_elimination', 'when its weight matches no cat'],
+  ] as const) {
+    it(`keeps a ${attributed_by} pet ${when}, judged by its rule`, async () => {
+      await lightCatByDuration();
+      const visit = await insertIdentifiedVisit(attributed_by, catG);
+
+      const preview = await previewLitterboxRules(
+        ctx.db,
+        deviceId,
+        await getLitterboxRules(ctx.db, deviceId),
+      );
+      const result = await rescore();
+
+      for (const { from, to } of [...preview.changes, ...result.changes]) {
+        assert.equal(to.pet_id, from.pet_id);
+      }
+      assert.equal(preview.changes.length, 1);
+      assert.equal(preview.weight_changes, 0);
+      assert.equal(result.updated_pet, 0);
+      assert.equal(result.updated_weight, 0);
+      const after = await readVisit(visit.id);
+      assert.equal(after.pet_id, lightPetId);
+      assert.equal(after.attributed_by, attributed_by);
+      assert.equal(litterboxData(after).elimination_type, type);
+      assert.equal(litterboxData(after).analysis?.pet?.rule, 'duration');
+      assert.deepEqual(weightReading(after), {
+        pet_id: lightPetId,
+        weight: 3500,
+      });
+    });
+  }
+
+  it('lets a weight match overrule the camera, as at ingest', async () => {
+    const visit = await insertIdentifiedVisit('recognizer', 5200);
+
+    const result = await rescore();
+
+    assert.equal(result.updated_pet, 1);
+    const after = await readVisit(visit.id);
+    assert.equal(after.pet_id, heavyPetId);
+    assert.equal(after.attributed_by, 'weight');
+    assert.equal(weightReading(after).pet_id, heavyPetId);
+  });
+
+  it('leaves every visit as it was when a re-score fails halfway', async () => {
+    await insertMislabeledVisit(shortAt);
+    const second = await insertMislabeledVisit(longAt);
+    const rows = () =>
+      ctx.db.selectFrom('event').selectAll().orderBy('id').execute();
+    const unchanged = await rows();
+    await sql`CREATE TRIGGER refuse_second BEFORE UPDATE ON event
+      WHEN OLD.id = ${sql.lit(second.id)}
+      BEGIN SELECT RAISE(ABORT, 'update refused'); END`.execute(ctx.db);
+
+    try {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/devices/${deviceId}/litterbox-visits/reidentify`,
+      });
+      assert.equal(res.statusCode, 500, res.body);
+    } finally {
+      await sql`DROP TRIGGER refuse_second`.execute(ctx.db);
+    }
+
+    assert.deepEqual(await rows(), unchanged);
   });
 
   it('writes only through the database it is given', async () => {

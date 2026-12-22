@@ -146,21 +146,36 @@ async function rescoreVisit(
     return { kind: 'skipped' };
   }
 
-  // A reviewed visit is judged without the person's choice of pet, to see
-  // whether the rules would have reached the same answer by themselves.
-  const setByHand =
-    !row.human_reviewed &&
-    row.attributed_by === 'manual' &&
-    row.pet_id !== null;
-  const judgeAsPetId = setByHand ? row.pet_id : null;
   const sampleRateHz = deriveLitterboxSampleRateHz(decoded, existing.duration);
-  const analysis = analyzeVisit({
-    weightsG: decoded.weights,
-    sampleRateHz,
-    cats: await getCatCandidates(db, row.timestamp, rules, judgeAsPetId),
-    box: rules.box,
-    judgeAsPetId,
-  });
+  const judge = async (judgeAsPetId: number | null) =>
+    analyzeVisit({
+      weightsG: decoded.weights,
+      sampleRateHz,
+      cats: await getCatCandidates(db, row.timestamp, rules, judgeAsPetId),
+      box: rules.box,
+      judgeAsPetId,
+    });
+
+  // A pet a person named or a chip read stands, whatever the visit weighs. A
+  // reviewed visit is judged without it, to see whether the rules would have
+  // reached the same answer by themselves.
+  let keptPetId =
+    !row.human_reviewed &&
+    (row.attributed_by === 'manual' || row.attributed_by === 'microchip')
+      ? row.pet_id
+      : null;
+  let analysis = await judge(keptPetId);
+  // A camera's pet gives way to a weight match, as at ingest, and stands
+  // where there is none.
+  if (
+    !row.human_reviewed &&
+    row.attributed_by === 'recognizer' &&
+    row.pet_id !== null &&
+    analysis.petId === null
+  ) {
+    keptPetId = row.pet_id;
+    analysis = await judge(keptPetId);
+  }
 
   if (row.human_reviewed) {
     return {
@@ -171,9 +186,9 @@ async function rescoreVisit(
     };
   }
 
-  // A person's choice of pet, or of a cause that is no pet, stands: weight
-  // alone would hand back the guess they already rejected.
-  const keepsPet = setByHand || isNonPetCause(row.caused_by);
+  // So does a cause that is no pet: weight alone would hand back the guess
+  // already rejected.
+  const keepsPet = keptPetId !== null || isNonPetCause(row.caused_by);
   const petId = keepsPet ? row.pet_id : analysis.petId;
   const petChanged = petId !== row.pet_id;
 
@@ -202,7 +217,7 @@ async function rescoreVisit(
   }
 
   const weightChanged =
-    !setByHand &&
+    keptPetId === null &&
     (await syncWeightReading(db, row, petId, analysis.catWeightG));
 
   return {
@@ -218,7 +233,8 @@ async function rescoreVisit(
 /**
  * Judges a device's past visits again by the rules saved now, oldest first:
  * each visit's cat weights come from the ones before it. Reads and writes only
- * through `db` and opens no transaction, so a caller can roll it all back.
+ * through `db` and opens no transaction: a caller passes one, to have the
+ * re-score land whole or to roll it all back.
  */
 export async function reidentifyLitterboxVisits(
   db: Kysely<Database>,

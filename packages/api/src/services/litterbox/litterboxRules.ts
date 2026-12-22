@@ -104,8 +104,8 @@ export async function saveLitterboxRules(
 
 /**
  * The cats a visit at `at` may be matched to, each with its rules. `chosenPetId`
- * is a person's choice: its rules are listed even when it cannot be matched by
- * weight, with a weight of 0.
+ * is a pet the visit is already known by: its rules are listed even when it
+ * cannot be matched by weight, with a weight of 0.
  */
 export async function getCatCandidates(
   db: Kysely<Database>,

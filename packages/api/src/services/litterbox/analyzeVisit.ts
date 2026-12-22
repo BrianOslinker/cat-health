@@ -39,8 +39,9 @@ export interface VisitAnalysis {
 
 /**
  * Judges one visit from its weight trace: which cat, pee or poop, which weight.
- * With `judgeAsPetId`, a person's choice, that cat's rule and still times apply
- * whatever the weight matched; an id not among `cats` counts as no choice.
+ * With `judgeAsPetId`, a pet already known by other means than this trace, that
+ * cat's rule and still times apply whatever the weight matched; an id not among
+ * `cats` counts as no choice.
  */
 export function analyzeVisit(input: {
   weightsG: number[];

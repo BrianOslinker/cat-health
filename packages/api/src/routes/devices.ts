@@ -1089,7 +1089,10 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       const afterDate = after ? new Date(after) : new Date(0);
-      return reidentifyLitterboxVisits(db, id, afterDate);
+      // All or nothing: half a re-score would leave history judged two ways.
+      return db
+        .transaction()
+        .execute((trx) => reidentifyLitterboxVisits(trx, id, afterDate));
     },
   );
 
