@@ -6,6 +6,26 @@ import {
 /** Urination vs defecation split from eliminating-period variance (server-only). */
 export const URINATION_VARIANCE_THRESHOLD_G = 4;
 
+/** From this much on, the visit counts as having left waste. */
+const WASTE_LEFT_G = 10;
+
+/**
+ * A garbled reading sits further than `GLITCH_G` from the mean of its two
+ * neighbours while they agree within `GLITCH_PAIR_G`. A cat's jolt spans
+ * several samples.
+ */
+const GLITCH_G = 250;
+const GLITCH_PAIR_G = 40;
+
+/**
+ * What sat on the box before the cat: a level spreading less than
+ * `PRE_ENTRY_STILL_G` over 1 s, held for `PRE_ENTRY_HOLD_S`. The cap keeps
+ * part of a cat's weight, resting on the rim, from passing for one.
+ */
+const PRE_ENTRY_STILL_G = 2;
+const PRE_ENTRY_HOLD_S = 3;
+const PRE_ENTRY_MAX_G = 600;
+
 // --- State analyzer (plateau detection for accurate cat weight and elimination type) ---
 
 export interface StatePeriod {
@@ -15,10 +35,25 @@ export interface StatePeriod {
   variance?: number;
 }
 
+/** How long a cat must hold still for it to count as eliminating. */
+export interface StillTimes {
+  minStillS: number;
+  minStillWithWasteS: number; // applies when the visit left waste
+}
+
+interface AnalyzerOptions {
+  minEliminationSeconds?: number;
+  rmsWindowSamples?: number;
+  mergeGapSeconds?: number;
+  stillTimesFor?: (catIndex: number) => StillTimes;
+}
+
 export interface StateResult {
   state: string;
   catWeight: number; // stable ELIMINATING mean, 0 if never stable (trendline only)
-  wasteWeight: number;
+  wasteWeight: number; // last reading once the re-entry window has passed, else 0
+  wasteG: number | null; // null when the scale never settled after the cat
+  preEntryG: number; // what sat on the box before the cat, from the tare
   periods: StatePeriod[];
   detectedCatIndex: number; // index into knownCatWeights, -1 = unknown
   catPresence: number[]; // per-cat sample counts in OCCUPIED+ELIMINATING
@@ -59,6 +94,10 @@ export class Ring {
       s += d * d;
     }
     return s / (this.filled - 1);
+  }
+
+  median(): number {
+    return this.filled ? sortedMedian(this.toArray().sort((a, b) => a - b)) : 0;
   }
 
   every(fn: (v: number) => boolean): boolean {
@@ -107,7 +146,8 @@ export class StateAnalyzer {
   private maxSession: number;
   private knownPresenceTol = 0.1;
   private windowSize: number;
-  private minEliminationSamples: number;
+  private stillTimesFor: (catIndex: number) => StillTimes;
+  private preEntryHold: number;
   private rmsWindowSamples: number;
 
   private currentState = this.states.EMPTY;
@@ -115,13 +155,20 @@ export class StateAnalyzer {
   private window: Ring;
   private weightHistory: Ring;
   private meanHistory = new Ring(3);
+  private previousReadings: number[] = []; // up to two, newest last
+  private preEntryWindow: Ring;
+  private preEntryStillCnt = 0;
+  private preEntryG = 0;
+  private catSeen = false;
   private exitBelowCnt = 0;
   private gapCnt = 0;
   private stableCnt = 0;
   private sessionActive = false;
   private sessionStartSample = 0;
   private currentSample = 0;
+  private stateEnteredSample = 0; // not backdated, unlike a transition's index
   private wasteWeight = 0;
+  private wasteG: number | null = null;
   private catWeight = 0;
   private elimSum = 0;
   private elimCount = 0;
@@ -140,7 +187,10 @@ export class StateAnalyzer {
    * `minEliminationSeconds` demotes shorter eliminating periods to occupied;
    * `rmsWindowSamples` (default `round(hz)`) sizes the windows whose median
    * RMS becomes `period.variance` — the value the urination / defecation
-   * threshold is compared against.
+   * threshold is compared against. `mergeGapSeconds` is the longest movement
+   * that leaves the still stretches around it one period. `stillTimesFor`
+   * replaces `minEliminationSeconds` with times for the cat that was found:
+   * its index into the ascending known weights, -1 for no match.
    *
    * Defaults re-tuned 2026-08-19 for true-hz operation (n=1818 fixture
    * sweep, `test/tuneTrueHzThresholds.ts`): demotion 8s (was an effective
@@ -148,13 +198,9 @@ export class StateAnalyzer {
    * 4g. True-hz metrics vs the old hz=10 baseline: elim accuracy 0.9208
    * (tie), bout P/R/F1 0.930/0.992/0.960 vs 0.925/0.990/0.956.
    */
-  constructor(
-    knownCatWeights?: number[],
-    hz = 10,
-    opts?: { minEliminationSeconds?: number; rmsWindowSamples?: number },
-  ) {
+  constructor(knownCatWeights?: number[], hz = 10, opts?: AnalyzerOptions) {
     this.hz = hz;
-    this.stableMergeGap = 1.5 * hz;
+    this.stableMergeGap = (opts?.mergeGapSeconds ?? 1.5) * hz;
     this.reentryWindow = 15 * hz;
     // Runaway guard only — NOT a clinical judgment; this number has been
     // teeter-tottered before, so the evidence is pinned here: a real cat sat
@@ -165,20 +211,23 @@ export class StateAnalyzer {
     // fixture set before/after; see analyzerSmoke MAX_SESSION test.
     this.maxSession = 60 * 60 * hz;
     this.windowSize = Math.max(2, Math.round(hz));
-    this.minEliminationSamples = Math.round(
-      (opts?.minEliminationSeconds ?? 8) * hz,
-    );
+    this.preEntryHold = Math.round(PRE_ENTRY_HOLD_S * hz);
+    const minStillS = opts?.minEliminationSeconds ?? 8;
+    this.stillTimesFor =
+      opts?.stillTimesFor ??
+      (() => ({ minStillS, minStillWithWasteS: minStillS }));
     this.rmsWindowSamples =
       opts?.rmsWindowSamples ?? Math.max(1, Math.round(hz));
     this.window = new Ring(this.windowSize);
     this.weightHistory = new Ring(this.windowSize);
+    this.preEntryWindow = new Ring(this.windowSize);
     this.knownCatWeights =
       knownCatWeights && knownCatWeights.length
         ? knownCatWeights.slice().sort((a, b) => a - b)
         : [];
   }
 
-  processSample(weight: number, index: number): void {
+  processSample(reading: number, index: number): void {
     if (
       this.sessionActive &&
       index - this.sessionStartSample > this.maxSession
@@ -186,6 +235,9 @@ export class StateAnalyzer {
       return;
     }
     this.currentSample = index;
+    const steadied = this.dropGlitch(reading);
+    this.trackPreEntry(steadied);
+    const weight = steadied - this.preEntryG;
     this.window.push(weight);
     this.weightHistory.push(weight);
     const mean1s = this.window.mean();
@@ -288,7 +340,8 @@ export class StateAnalyzer {
             this.transitionTo(this.states.ENTERING);
           }
         } else if (this.gapCnt > this.reentryWindow) {
-          this.wasteWeight = weight;
+          this.wasteWeight = this.catSeen ? weight : steadied;
+          this.wasteG = this.window.median();
           return;
         }
         break;
@@ -296,6 +349,45 @@ export class StateAnalyzer {
       case this.states.ENDED: {
         return;
       }
+    }
+  }
+
+  /**
+   * The previous reading, or its neighbours' mean where it was garbled. A
+   * reading can only be judged once the next is in, hence one sample late.
+   */
+  private dropGlitch(reading: number): number {
+    const [older, previous] =
+      this.previousReadings.length === 2
+        ? this.previousReadings
+        : [undefined, this.previousReadings[0]];
+    this.previousReadings = [...this.previousReadings, reading].slice(-2);
+    if (previous === undefined) return reading;
+    if (older === undefined) return previous;
+    const neighbours = (older + reading) / 2;
+    const garbled =
+      Math.abs(reading - older) <= GLITCH_PAIR_G &&
+      Math.abs(previous - neighbours) > GLITCH_G;
+    return garbled ? neighbours : previous;
+  }
+
+  private trackPreEntry(weight: number): void {
+    if (this.catSeen) return;
+    this.preEntryWindow.push(weight);
+    if (
+      this.preEntryWindow.size() < this.windowSize ||
+      Math.sqrt(this.preEntryWindow.variance()) >= PRE_ENTRY_STILL_G
+    ) {
+      this.preEntryStillCnt = 0;
+      return;
+    }
+    this.preEntryStillCnt++;
+    const level = this.preEntryWindow.mean();
+    if (
+      this.preEntryStillCnt >= this.preEntryHold &&
+      Math.abs(level) <= PRE_ENTRY_MAX_G
+    ) {
+      this.preEntryG = level;
     }
   }
 
@@ -318,7 +410,10 @@ export class StateAnalyzer {
     return best;
   }
 
-  private postProcessTransitions(): StatePeriod[] {
+  private postProcessTransitions(
+    stillTimes: StillTimes,
+    wasteG: number | null,
+  ): StatePeriod[] {
     if (!this.transitions.length) return [];
 
     let initialPeriods: StatePeriod[] = [];
@@ -344,8 +439,8 @@ export class StateAnalyzer {
         curr.state === this.states.OCCUPIED &&
         next.state === this.states.ELIMINATING &&
         curr.end - curr.start < this.stableMergeGap &&
-        prev.end - prev.start > 1 * this.hz &&
-        next.end - next.start > 1 * this.hz
+        prev.end - prev.start >= this.hz &&
+        next.end - next.start >= this.hz
       ) {
         prev.end = next.end;
         initialPeriods.splice(i, 2);
@@ -353,7 +448,12 @@ export class StateAnalyzer {
       }
     }
 
-    const minEliminationDuration = this.minEliminationSamples;
+    // The shorter time applies with waste, whichever of the two it is.
+    const minStillS =
+      wasteG !== null && wasteG >= WASTE_LEFT_G
+        ? Math.min(stillTimes.minStillS, stillTimes.minStillWithWasteS)
+        : stillTimes.minStillS;
+    const minEliminationDuration = Math.round(minStillS * this.hz);
     initialPeriods.forEach((p) => {
       if (
         p.state === this.states.ELIMINATING &&
@@ -379,8 +479,6 @@ export class StateAnalyzer {
   }
 
   private getSessionSummary(): StateResult {
-    const finalStatePeriods = this.postProcessTransitions();
-
     let bestW = this.bestElimWeight;
     if (this.elimCount > this.bestElimDur && this.elimCount > 0) {
       bestW = this.elimSum / this.elimCount;
@@ -395,14 +493,36 @@ export class StateAnalyzer {
       }
     }
 
+    const wasteG = this.settledWaste();
+
     return {
       state: this.states.ENDED,
       catWeight: bestW > 0 ? bestW : this.catWeight,
       wasteWeight: this.wasteWeight,
-      periods: finalStatePeriods,
+      wasteG,
+      preEntryG: this.preEntryG,
+      periods: this.postProcessTransitions(
+        this.stillTimesFor(detectedCatIndex),
+        wasteG,
+      ),
       detectedCatIndex,
       catPresence: [...this.catPresence],
     };
+  }
+
+  /**
+   * What the scale settled on after the cat, from the last second's median so
+   * one garbled reading can't swing it. A trace usually ends well inside the
+   * re-entry window, so a second in the gap is enough. With no cat to measure
+   * from, it is relative to the tare.
+   */
+  private settledWaste(): number | null {
+    const settled =
+      this.currentState === this.states.GAP &&
+      this.currentSample - this.stateEnteredSample >= this.windowSize;
+    const wasteG = settled ? this.window.median() : this.wasteG;
+    if (wasteG === null || this.catSeen) return wasteG;
+    return wasteG + this.preEntryG;
   }
 
   processEvent(weights: number[]): StateResult {
@@ -450,6 +570,12 @@ export class StateAnalyzer {
 
   private transitionTo(newState: string, offset?: number): void {
     if (this.currentState !== newState) {
+      if (
+        newState === this.states.OCCUPIED ||
+        newState === this.states.ELIMINATING
+      ) {
+        this.catSeen = true;
+      }
       if (this.sessionActive && newState === this.states.EMPTY) {
         this.currentState = newState;
         this.endSession();
@@ -461,6 +587,7 @@ export class StateAnalyzer {
         index: this.currentSample - (offset || 0),
       });
       this.currentState = newState;
+      this.stateEnteredSample = this.currentSample;
     }
   }
 
@@ -491,6 +618,12 @@ export class StateAnalyzer {
     this.sessionActive = false;
     this.window = new Ring(this.windowSize);
     this.weightHistory = new Ring(this.windowSize);
+    this.meanHistory = new Ring(3);
+    this.previousReadings = [];
+    this.preEntryWindow = new Ring(this.windowSize);
+    this.preEntryStillCnt = 0;
+    this.preEntryG = 0;
+    this.catSeen = false;
     this.catWeight = 0;
     this.elimSum = 0;
     this.elimCount = 0;
@@ -502,7 +635,14 @@ export class StateAnalyzer {
     this.stableCnt = 0;
     this.transitions = [];
     this.wasteWeight = 0;
+    this.wasteG = null;
   }
+}
+
+/** The median of a sorted, non-empty list. */
+function sortedMedian(sorted: number[]): number {
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 function rmsAroundMean(samples: number[]): number {
@@ -545,11 +685,7 @@ export function eliminatingPeriodMotionMetric(
     rmsValues.push(rmsAroundMean(samples.slice(start, start + windowSize)));
   }
 
-  rmsValues.sort((a, b) => a - b);
-  const mid = Math.floor(rmsValues.length / 2);
-  return rmsValues.length % 2
-    ? rmsValues[mid]
-    : (rmsValues[mid - 1] + rmsValues[mid]) / 2;
+  return sortedMedian(rmsValues.sort((a, b) => a - b));
 }
 
 export function determineEliminationType(
