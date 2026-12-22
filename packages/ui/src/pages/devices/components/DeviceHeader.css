@@ -23,6 +23,13 @@
     text-transform: capitalize;
   }
 
+  /* A sentence rather than a word, so it wraps where the line is too short. */
+  .device-sleep-pill {
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
+  }
+
   .device-header-edit,
   .device-header-icon-action {
     flex-shrink: 0;

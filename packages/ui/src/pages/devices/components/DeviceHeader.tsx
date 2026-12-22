@@ -74,6 +74,10 @@ export const DeviceHeader: React.FC<DeviceHeaderProps> = ({
     (signal) => signal.key === DEVICE_SIGNAL_KEYS.SLEEP,
   );
 
+  /* Set only where the pill says sleep: switched off or offline outranks it. */
+  const sleepShown =
+    !disabled && device.status !== 'offline' ? sleep : undefined;
+
   const connectivityLabel = (): React.ReactNode => {
     if (inactiveReason === 'account') {
       return t('devices.status.account_disabled');
@@ -86,7 +90,7 @@ export const DeviceHeader: React.FC<DeviceHeaderProps> = ({
           })
         : t('devices.never_seen');
     }
-    if (sleep) return <SleepSummary value={sleep.value} />;
+    if (sleepShown) return <SleepSummary value={sleepShown.value} />;
     return t(`devices.status.${device.status ?? 'unknown'}`);
   };
   const statusLabel = connectivityLabel();
@@ -107,6 +111,7 @@ export const DeviceHeader: React.FC<DeviceHeaderProps> = ({
             {/* No separator before the pill — it is not a text item, and on a
                 phone the meta line wraps, which left a bullet dangling. */}
             <StatusPill
+              className={sleepShown ? 'device-sleep-pill' : undefined}
               variant={
                 disabled
                   ? 'off'
