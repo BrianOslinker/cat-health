@@ -496,6 +496,31 @@ describe('device firmware', () => {
     assert.ok(!log.includes(ctx.tmpDir), log);
   });
 
+  it('stores two uploads sent at once', async () => {
+    const builds = ['11111111', '22222222'];
+    await Promise.all(builds.map((build) => uploaded(imageOf(build))));
+
+    const { files } = await listed();
+    assert.deepEqual(files.map((file) => file.build).sort(), builds);
+    for (const { id, build } of files) {
+      assert.deepEqual(
+        await readFile(join(folder, `${id}.bin`)),
+        imageOf(build),
+      );
+    }
+    assert.equal((await onDisk()).length, 2);
+  });
+
+  it('stores one image sent twice at once only once', async () => {
+    await Promise.all([
+      uploaded(imageOf('11111111')),
+      uploaded(imageOf('11111111')),
+    ]);
+
+    assert.equal((await listed()).files.length, 1);
+    assert.equal((await onDisk()).length, 1);
+  });
+
   it('forgets files and history with the device', async () => {
     const id = (await uploaded(imageOf('11111111'))).files[0].id;
     await insertSend({
