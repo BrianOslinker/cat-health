@@ -15,7 +15,13 @@ import {
   timestampSignal,
 } from '../../signalBuilders.ts';
 import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
-import type { Device, DeviceController, ProviderDeps } from '../../types.ts';
+import type {
+  Device,
+  DeviceController,
+  FirmwareReport,
+  FirmwareUpdatable,
+  ProviderDeps,
+} from '../../types.ts';
 import {
   contactFrom,
   contactFromVisit,
@@ -52,7 +58,9 @@ export interface MqttLitterboxOptions {
  * once `offlineAtMs` has passed. Its visit records take the same path as those
  * of a box that stays connected.
  */
-export class MqttLitterboxController implements DeviceController {
+export class MqttLitterboxController
+  implements DeviceController, FirmwareUpdatable
+{
   readonly deviceId: number;
   private readonly deps: ProviderDeps;
   private readonly accountId: number;
@@ -115,6 +123,13 @@ export class MqttLitterboxController implements DeviceController {
 
   lastCheckIn(): BoxCheckIn | null {
     return this.heard?.checkIn ?? null;
+  }
+
+  firmwareReport(): FirmwareReport | null {
+    const checkIn = this.lastCheckIn();
+    if (!checkIn) return null;
+    const { fw, project, chip, slot } = checkIn;
+    return { build: fw.toLowerCase(), project, chip, slot };
   }
 
   /** When the box was last there, or null until it is heard from. */

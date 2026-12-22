@@ -187,6 +187,32 @@ export interface DeviceController {
   controls?(): ControlSurface | undefined;
 }
 
+/** What a device last said about the firmware it can take. */
+export interface FirmwareReport {
+  /** The build it runs. */
+  build: string;
+  project: string;
+  /** ESP-IDF chip id. */
+  chip: number | null;
+  /** Bytes an update may take. */
+  slot: number | null;
+}
+
+/** A controller of a device that takes firmware from the app. */
+export interface FirmwareUpdatable {
+  /** Null until the device is heard from. */
+  firmwareReport(): FirmwareReport | null;
+}
+
+export function isFirmwareUpdatable(
+  controller: DeviceController,
+): controller is DeviceController & FirmwareUpdatable {
+  return (
+    'firmwareReport' in controller &&
+    typeof controller.firmwareReport === 'function'
+  );
+}
+
 export function isRecordingSource(
   controller: DeviceController,
 ): controller is RecordingSource {

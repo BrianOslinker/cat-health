@@ -1,0 +1,55 @@
+import { type Static, Type } from '@fastify/type-provider-typebox';
+
+const Timestamp = Type.String({ format: 'date-time' });
+
+export const DeviceFirmwareFileSchema = Type.Object({
+  id: Type.Integer(),
+  /** First 8 hex characters of the image's ELF SHA-256. */
+  build: Type.String(),
+  /**
+   * `yyyy-MM-ddTHH:mm:ss` on the wall clock of the machine that built it, with
+   * no time zone: shown as written, never converted.
+   */
+  builtAt: Type.String(),
+  size: Type.Integer(),
+  /** The uploader's name for the file. */
+  fileName: Type.String(),
+  uploadedAt: Timestamp,
+  /** Whether this is the build the device last reported. */
+  running: Type.Boolean(),
+});
+export type DeviceFirmwareFileDTO = Static<typeof DeviceFirmwareFileSchema>;
+
+export const DeviceFirmwareSendStateSchema = Type.Union([
+  Type.Literal('waiting'),
+  Type.Literal('installed'),
+  Type.Literal('went_back'),
+  Type.Literal('failed'),
+  Type.Literal('cancelled'),
+]);
+export type DeviceFirmwareSendState = Static<
+  typeof DeviceFirmwareSendStateSchema
+>;
+
+export const DeviceFirmwareSendSchema = Type.Object({
+  id: Type.String(),
+  build: Type.String(),
+  state: DeviceFirmwareSendStateSchema,
+  reason: Type.Union([Type.String(), Type.Null()]),
+  sentAt: Timestamp,
+  finishedAt: Type.Union([Timestamp, Type.Null()]),
+});
+export type DeviceFirmwareSendDTO = Static<typeof DeviceFirmwareSendSchema>;
+
+export const GetDeviceFirmwareResponseSchema = Type.Object({
+  /** The build the device last reported, or null while that is not known. */
+  running: Type.Union([Type.String(), Type.Null()]),
+  files: Type.Array(DeviceFirmwareFileSchema),
+  /** Newest first. */
+  sends: Type.Array(DeviceFirmwareSendSchema),
+});
+export type GetDeviceFirmwareResponseDTO = Static<
+  typeof GetDeviceFirmwareResponseSchema
+>;
+
+export const PostDeviceFirmwareResponseSchema = GetDeviceFirmwareResponseSchema;

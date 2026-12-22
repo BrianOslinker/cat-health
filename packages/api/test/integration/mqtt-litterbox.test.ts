@@ -22,6 +22,7 @@ import {
 } from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
 import { batterySignal } from '../../src/services/devices/signalBuilders.ts';
 import { saveLitterboxRules } from '../../src/services/litterbox/litterboxRules.ts';
+import { firmwareImage } from '../helpers/firmwareImage.ts';
 import {
   insertDevice,
   insertPet,
@@ -257,6 +258,30 @@ describe('battery litter box over MQTT', () => {
       assert.notEqual(types[0], 'no_elimination');
       assert.equal(types[1], 'no_elimination');
     });
+  });
+
+  it('judges a firmware upload by what the box checked in with', async () => {
+    await startBroker();
+    await startApp();
+    await say(`${NODE}/stats`, checkIn({ fw: '0A1B2C3D' }));
+    const app = await createTestApp(ctx, { integrationManager });
+    const form = new FormData();
+    form.append(
+      'file',
+      new Blob([Uint8Array.from(firmwareImage({ project: 'litterbox' }))]),
+      'firmware.bin',
+    );
+
+    const url = `/api/devices/${deviceId}/firmware`;
+    const refused = await app.inject({ method: 'POST', url, payload: form });
+    const listed = await app.inject({ method: 'GET', url });
+    await app.close();
+
+    assert.equal(
+      refused.json<{ message: string }>().message,
+      'This firmware is for litterbox, not litterbox-2',
+    );
+    assert.equal(listed.json<{ running: string }>().running, '0a1b2c3d');
   });
 
   it('records a visit the broker hands over as it accepts the connection', async () => {

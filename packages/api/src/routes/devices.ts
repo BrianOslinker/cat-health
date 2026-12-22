@@ -4,7 +4,7 @@ import {
   type Static,
   Type,
 } from '@fastify/type-provider-typebox';
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   GetDeviceParamsSchema,
   GetDeviceResponseSchema,
@@ -38,6 +38,8 @@ import {
   LitterboxRulesDTOSchema,
   LitterboxRulesPreviewDTOSchema,
   litterboxRulesProblem,
+  GetDeviceFirmwareResponseSchema,
+  PostDeviceFirmwareResponseSchema,
   DeviceWriteAppliedSchema,
   WriteFailureSchema,
   type WriteFailureReason,
@@ -70,8 +72,20 @@ import type {
   LiveControllerFailure,
 } from '../services/devices/types.ts';
 import type { ControlResult } from '../services/devices/control/DeviceControl.ts';
-import { isCamera, isLiveStreamCapable } from '../services/devices/types.ts';
+import {
+  isCamera,
+  isFirmwareUpdatable,
+  isLiveStreamCapable,
+} from '../services/devices/types.ts';
 import { isDeviceReachable } from '../services/devices/deviceEnablement.ts';
+import {
+  firmwareTarget,
+  FirmwareRefused,
+  getDeviceFirmware,
+  storeFirmware,
+  tooBigForSlot,
+  type FirmwareTarget,
+} from '../services/firmware/deviceFirmware.ts';
 import { loadPublishingCatalog } from '../services/publishing/publishingCatalog.ts';
 import { householdTimezone } from '../services/settings/appSettings.ts';
 import { EMPTY_ATLAS_LAYOUT } from '../services/devices/cameraPreview/composeAtlas.ts';
@@ -233,6 +247,41 @@ function sendWriteFailure(
     message: failure.message ?? failure.reason,
     reason: failure.reason,
   });
+}
+
+/**
+ * The one file of a firmware upload. Reading stops at the slot's size, and
+ * anything else in the body is refused.
+ */
+async function readFirmwareUpload(
+  request: FastifyRequest,
+  target: FirmwareTarget,
+): Promise<{ data: Buffer; fileName: string }> {
+  if (!request.isMultipart()) {
+    throw new FirmwareRefused('Expected multipart/form-data');
+  }
+  let upload: { data: Buffer; fileName: string } | undefined;
+  try {
+    const parts = request.parts({
+      limits: { fileSize: target.slot, files: 1, fields: 0 },
+    });
+    for await (const part of parts) {
+      if (part.type !== 'file') continue;
+      upload = { data: await part.toBuffer(), fileName: part.filename };
+    }
+  } catch (error) {
+    // The rest is read off and dropped, or the connection never finishes.
+    request.raw.unpipe();
+    request.raw.resume();
+    const code = isRecord(error) ? error.code : undefined;
+    if (code === 'FST_REQ_FILE_TOO_LARGE') throw tooBigForSlot(target);
+    if (code === 'FST_FILES_LIMIT' || code === 'FST_FIELDS_LIMIT') {
+      throw new FirmwareRefused('Upload one firmware file and nothing else');
+    }
+    throw new FirmwareRefused('The upload could not be read');
+  }
+  if (!upload) throw new FirmwareRefused('Missing file');
+  return upload;
 }
 
 const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -1143,6 +1192,63 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     }
     return null;
   }
+
+  fastify.get(
+    '/:id/firmware',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        response: {
+          '200': GetDeviceFirmwareResponseSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const resolved = await integrationManager.resolveLiveController(id);
+      if (!resolved.ok) {
+        if (resolved.reason === 'missing') {
+          return sendControllerFailure(reply, id, resolved.reason);
+        }
+        return getDeviceFirmware(db, id, null);
+      }
+      const { controller } = resolved;
+      const report = isFirmwareUpdatable(controller)
+        ? controller.firmwareReport()
+        : null;
+      return getDeviceFirmware(db, id, report?.build ?? null);
+    },
+  );
+
+  fastify.post(
+    '/:id/firmware',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        response: {
+          '200': PostDeviceFirmwareResponseSchema,
+          '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const resolved = await integrationManager.resolveLiveController(id);
+      if (!resolved.ok) {
+        return sendControllerFailure(reply, id, resolved.reason);
+      }
+      const { controller } = resolved;
+      if (!isFirmwareUpdatable(controller)) {
+        throw new FirmwareRefused(`Device ${id} does not take firmware`);
+      }
+      const target = firmwareTarget(controller.firmwareReport());
+      const upload = await readFirmwareUpload(request, target);
+      await storeFirmware(db, { deviceId: id, target, ...upload }, request.log);
+      return getDeviceFirmware(db, id, target.build);
+    },
+  );
 
   fastify.get(
     '/:id/litterbox-rules',

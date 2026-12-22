@@ -19,6 +19,10 @@ import type {
   LitterboxBoxRulesTable,
   LitterboxPetRulesTable,
 } from './types/LitterboxRulesTables.ts';
+import type {
+  DeviceFirmwareFileTable,
+  DeviceFirmwareSendTable,
+} from './types/DeviceFirmwareTables.ts';
 
 export interface Database {
   pet: PetTable;
@@ -33,6 +37,8 @@ export interface Database {
   app_setting: AppSettingTable;
   litterbox_box_rules: LitterboxBoxRulesTable;
   litterbox_pet_rules: LitterboxPetRulesTable;
+  device_firmware_file: DeviceFirmwareFileTable;
+  device_firmware_send: DeviceFirmwareSendTable;
 }
 
 /** `SQLITE_PATH`, or `<repo>/data/database.sqlite`. */
