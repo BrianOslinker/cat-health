@@ -463,6 +463,7 @@ describe('device firmware', () => {
       reason: null,
       sentAt: new Date(2000).toISOString(),
       finishedAt: null,
+      unseen: false,
     });
     assert.equal(res.json<GetDeviceFirmwareResponseDTO>().sends.length, 2);
   });
