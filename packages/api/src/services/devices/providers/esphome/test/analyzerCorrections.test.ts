@@ -115,6 +115,26 @@ describe('StateAnalyzer corrections', () => {
     assert.ok(Math.abs(result.wasteG - 30) <= 2);
   });
 
+  it('weighs a cat that comes soon after a refill without the new litter', () => {
+    const visit = visitTrace({
+      catG: CAT_G,
+      stillS: 12,
+      wobbleG: 2,
+      wasteG: 30,
+      baseG: 1000,
+    });
+    const after = (stillS: number) =>
+      analyze([...new Array<number>(stillS * HZ).fill(1000), ...visit]);
+
+    const result = after(14);
+    assert.ok(Math.abs(result.preEntryG - 1000) <= 2);
+    assert.ok(Math.abs(result.catWeight - CAT_G) <= 10);
+    assert.ok(result.wasteG !== null);
+    assert.ok(Math.abs(result.wasteG - 30) <= 2);
+    // A cat has held still for 11 s: too soon to call it litter.
+    assert.equal(after(0).preEntryG, 0);
+  });
+
   it('reads a trace sampled at 7 Hz in seconds, not samples', () => {
     const hz = 7;
     const grams = visitTrace({

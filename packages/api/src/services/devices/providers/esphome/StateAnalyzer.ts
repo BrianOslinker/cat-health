@@ -20,11 +20,14 @@ const GLITCH_PAIR_G = 40;
 /**
  * What sat on the box before the cat: a level spreading less than
  * `PRE_ENTRY_STILL_G` over 1 s, held for `PRE_ENTRY_HOLD_S`. The cap keeps
- * part of a cat's weight, resting on the rim, from passing for one.
+ * part of a cat's weight, resting on the rim, from passing for one. Beyond it,
+ * a level held for `PRE_ENTRY_LITTER_HOLD_S` is fresh litter: the stillest cat
+ * on record managed 11 s. Same rule as the box's `track_pre_entry`.
  */
 const PRE_ENTRY_STILL_G = 2;
 const PRE_ENTRY_HOLD_S = 3;
 const PRE_ENTRY_MAX_G = 600;
+const PRE_ENTRY_LITTER_HOLD_S = 12;
 
 // --- State analyzer (plateau detection for accurate cat weight and elimination type) ---
 
@@ -152,6 +155,7 @@ export class StateAnalyzer {
   private windowSize: number;
   private stillTimesFor: (catIndex: number) => StillTimes;
   private preEntryHold: number;
+  private preEntryLitterHold: number;
   private rmsWindowSamples: number;
 
   private currentState = this.states.EMPTY;
@@ -215,6 +219,7 @@ export class StateAnalyzer {
     this.maxSession = 60 * 60 * hz;
     this.windowSize = Math.max(2, Math.round(hz));
     this.preEntryHold = Math.round(PRE_ENTRY_HOLD_S * hz);
+    this.preEntryLitterHold = Math.round(PRE_ENTRY_LITTER_HOLD_S * hz);
     const minStillS = opts?.minEliminationSeconds ?? 8;
     this.stillTimesFor =
       opts?.stillTimesFor ??
@@ -385,12 +390,11 @@ export class StateAnalyzer {
     }
     this.preEntryStillCnt++;
     const level = this.preEntryWindow.mean();
-    if (
-      this.preEntryStillCnt >= this.preEntryHold &&
+    const hold =
       Math.abs(level) <= PRE_ENTRY_MAX_G
-    ) {
-      this.preEntryG = level;
-    }
+        ? this.preEntryHold
+        : this.preEntryLitterHold;
+    if (this.preEntryStillCnt >= hold) this.preEntryG = level;
   }
 
   private closestKnownCat(
