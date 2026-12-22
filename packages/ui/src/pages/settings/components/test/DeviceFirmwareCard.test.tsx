@@ -358,6 +358,24 @@ describe('the firmware card', () => {
     );
   });
 
+  it('gives no time once the box is past due', async () => {
+    firmware = page([sent()]);
+    device = {
+      status: 'online',
+      signals: [
+        {
+          ...SLEEPING.signals[0],
+          value: { kind: 'timestamp', value: '2020-01-01T10:30:00.000Z' },
+        },
+      ],
+    };
+    await renderCard();
+
+    await latest().findByText(
+      'The box will collect it when it next checks in.',
+    );
+  });
+
   it('cancels a waiting update', async () => {
     const user = userEvent.setup();
     firmware = page([sent({ reason: 'battery' })]);
