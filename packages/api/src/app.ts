@@ -57,7 +57,8 @@ export interface BuildAppOptions {
   deviceControl?: DeviceControl;
   /** Told about every successful write, as `record.changed`. */
   eventBus?: EventBus;
-  logger?: boolean;
+  /** A stream takes the log lines in place of standard output. */
+  logger?: boolean | { stream: { write(line: string): void } };
 }
 
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);

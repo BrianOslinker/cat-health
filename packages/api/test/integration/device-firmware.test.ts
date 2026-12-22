@@ -479,6 +479,23 @@ describe('device firmware', () => {
     assert.deepEqual(await onDisk(), []);
   });
 
+  it('says only the kind of a storage error in the log', async () => {
+    await writeFile(folder, '');
+    const logged: string[] = [];
+    const { integrationManager } = app;
+    await app.close();
+    app = await createTestApp(ctx, {
+      integrationManager,
+      logger: { stream: { write: (line) => logged.push(line) } },
+    });
+
+    await upload(imageOf('11111111'));
+
+    const log = logged.join('');
+    assert.match(log, /could not be stored: Error EEXIST/);
+    assert.ok(!log.includes(ctx.tmpDir), log);
+  });
+
   it('forgets files and history with the device', async () => {
     const id = (await uploaded(imageOf('11111111'))).files[0].id;
     await insertSend({

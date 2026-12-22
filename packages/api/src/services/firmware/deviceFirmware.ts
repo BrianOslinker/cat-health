@@ -6,6 +6,7 @@ import type { Kysely, Transaction } from 'kysely';
 import type { GetDeviceFirmwareResponseDTO } from 'shared';
 
 import type { Database } from '../../database/index.ts';
+import { errorCode } from '../../helpers/errorCode.ts';
 import { getFirmwarePath } from '../../mediaPaths.ts';
 import type { FirmwareReport } from '../devices/types.ts';
 import { readFirmwareImage } from './readFirmwareImage.ts';
@@ -15,6 +16,10 @@ const KEPT_FILES = 3;
 /** No ESP32 slot is larger, whatever a check-in claims. */
 const MAX_SLOT_BYTES = 16 * 1024 * 1024;
 const NAME_CHARS = 100;
+
+interface FirmwareLogger {
+  warn(message: string): void;
+}
 
 export class FirmwareRefused extends Error {
   readonly statusCode = 400;
@@ -66,7 +71,7 @@ export interface FirmwareUpload {
 export async function storeFirmware(
   db: Kysely<Database>,
   { deviceId, target, data, fileName }: FirmwareUpload,
-  logger: { warn(message: string): void },
+  logger: FirmwareLogger,
 ): Promise<void> {
   if (data.length === 0) throw new FirmwareRefused('The file is empty');
   if (data.length > target.slot) throw tooBigForSlot(target);
@@ -144,10 +149,10 @@ export async function storeFirmware(
     });
   } catch (error) {
     if (added) await discard(added);
-    const code =
-      error instanceof Error && 'code' in error
-        ? String(error.code)
-        : 'unknown';
+    const code = errorCode(error) ?? 'unknown';
+    logger.warn(
+      `A firmware file could not be stored: ${describeCause(error, code)}`,
+    );
     throw new FirmwareNotStored(
       `The firmware file could not be stored (${code})`,
     );
@@ -163,6 +168,11 @@ export async function storeFirmware(
       }),
     ),
   );
+}
+
+/** An error's name and code. Its message can name paths. */
+function describeCause(error: unknown, code: string): string {
+  return `${error instanceof Error ? error.name : 'unknown error'} ${code}`;
 }
 
 /** Drops the rows of files past the newest few, and says which they were. */
