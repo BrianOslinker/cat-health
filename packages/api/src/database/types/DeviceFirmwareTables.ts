@@ -1,4 +1,5 @@
 import type { Generated } from 'kysely';
+import type { DeviceFirmwareSendState } from 'shared';
 
 export interface DeviceFirmwareFileTable {
   id: Generated<number>;
@@ -25,7 +26,7 @@ export interface DeviceFirmwareSendTable {
   build: string;
   /** Lets the holder download the file, so it stays out of responses and logs. */
   code: string;
-  state: 'waiting' | 'installed' | 'went_back' | 'failed' | 'cancelled';
+  state: DeviceFirmwareSendState;
   reason: string | null;
   sent_at: number;
   finished_at: number | null;
