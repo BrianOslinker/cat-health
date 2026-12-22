@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import type { TranslationKey } from '@/lib/translationKey';
 import type {
   DeviceType,
   GetDeviceResponseDTO,
@@ -46,5 +47,7 @@ export interface AddDeviceFlow {
    * list to types the form actually handles and to drive any type selector.
    */
   supportedTypes: readonly DeviceType[];
+  /** See DiscoverDevicesStep's `emptyMessage`. */
+  noDevicesMessageKey?: TranslationKey;
   RegisterDeviceForm: React.FC<RegisterDeviceFormProps>;
 }

@@ -340,6 +340,8 @@
     "surepet_pet_unlinked": "Neasociat",
     "surepet_tag_id": "ID tag: {{id}}",
     "surepet_confirm_device_details": "Confirmă detaliile hrănitorului SureFeed Connect.",
+    "mqtt_confirm_device_details": "Confirmă detaliile litierei cu baterie.",
+    "mqtt_no_boxes_found": "Nu s-a auzit încă de nicio litieră cu baterie. Una în repaus poate apărea abia după cel mult intervalul ei de raportare.",
     "petkit_confirm_device_details": "Confirmă detaliile dispozitivului PetKit.",
     "snapshot_url_placeholder": "http://ip-camera/snapshot.jpg",
     "edit_device_title": "Editează dispozitiv",

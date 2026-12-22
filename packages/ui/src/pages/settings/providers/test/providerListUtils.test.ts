@@ -65,6 +65,25 @@ describe('accountDeviceCount', () => {
     );
   });
 
+  it('has no count for a broker with no box added, which most never have', () => {
+    const lender = {
+      name: 'mqtt',
+      capabilities: {
+        supported_device_types: ['litterbox' as const],
+        offers_mqtt_transport: true,
+      },
+    };
+
+    assert.equal(
+      accountDeviceCount({ id: 12, provider: 'mqtt' }, [lender], counts),
+      null,
+    );
+    assert.equal(
+      accountDeviceCount({ id: 10, provider: 'mqtt' }, [lender], counts),
+      2,
+    );
+  });
+
   it('has no count for an account whose provider registers no devices', () => {
     assert.equal(
       accountDeviceCount({ id: 12, provider: 'broker' }, providers, counts),

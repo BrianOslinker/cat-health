@@ -12,6 +12,7 @@ import { SurePetRegisterDeviceForm } from './surepet/SurePetRegisterDeviceForm';
 import { PetLibroRegisterDeviceForm } from './petlibro/PetLibroRegisterDeviceForm';
 import { ThinginoRegisterDeviceForm } from './thingino/ThinginoRegisterDeviceForm';
 import { PetKitRegisterDeviceForm } from './petkit/PetKitRegisterDeviceForm';
+import { MqttRegisterDeviceForm } from './mqtt/MqttRegisterDeviceForm';
 
 const ALL_DEVICE_TYPES: readonly DeviceType[] = [
   'litterbox',
@@ -87,6 +88,17 @@ const petkitFlow: AddDeviceFlow = {
   buildDeviceFromDiscovery: importAsDiscovered,
 };
 
+/**
+ * Battery litter boxes, asked only for a name. Most brokers have none, so
+ * discovery finding nothing is an ordinary answer.
+ */
+const mqttFlow: AddDeviceFlow = {
+  supportedTypes: ['litterbox'],
+  RegisterDeviceForm: MqttRegisterDeviceForm,
+  buildDeviceFromDiscovery: importAsDiscovered,
+  noDevicesMessageKey: 'settings.mqtt_no_boxes_found',
+};
+
 const PROVIDER_FLOWS: Record<string, AddDeviceFlow> = {
   camera: cameraFlow,
   thingino: thinginoFlow,
@@ -94,6 +106,7 @@ const PROVIDER_FLOWS: Record<string, AddDeviceFlow> = {
   surepet: surepetFlow,
   petlibro: petlibroFlow,
   petkit: petkitFlow,
+  mqtt: mqttFlow,
 };
 
 export function getFlow(provider: string): AddDeviceFlow {

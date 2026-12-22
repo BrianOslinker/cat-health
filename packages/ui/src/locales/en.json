@@ -390,6 +390,8 @@
     "surepet_pet_unlinked": "Not linked",
     "surepet_tag_id": "Tag ID: {{id}}",
     "surepet_confirm_device_details": "Confirm your SureFeed Connect feeder details.",
+    "mqtt_confirm_device_details": "Confirm your battery litter box details.",
+    "mqtt_no_boxes_found": "No battery litter box has been heard yet. A sleeping box can take up to its check-in interval to appear.",
     "petkit_confirm_device_details": "Confirm your PetKit device details.",
     "snapshot_url_placeholder": "http://camera-ip/snapshot.jpg",
     "edit_device_title": "Edit Device",

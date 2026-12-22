@@ -29,6 +29,11 @@ interface DiscoverDevicesStepProps {
   existingDevices: GetDeviceResponseDTO[];
   allowsDirectRegistration: boolean;
   /**
+   * The provider's own words for a scan that found nothing, where that is an
+   * expected answer: the step then offers only to skip it.
+   */
+  emptyMessage?: string;
+  /**
    * `multi` imports the whole selection at once; `single` hands one candidate
    * to the provider's registration form.
    */
@@ -158,6 +163,7 @@ export const DiscoverDevicesStep: React.FC<DiscoverDevicesStepProps> = ({
   discoveredDevices,
   existingDevices,
   allowsDirectRegistration,
+  emptyMessage,
   selectionMode,
   isImporting = false,
   importError,
@@ -215,7 +221,9 @@ export const DiscoverDevicesStep: React.FC<DiscoverDevicesStepProps> = ({
       );
     }
     if (candidates.length === 0) {
-      return <EmptyState message={t('settings.no_devices_found')} />;
+      return (
+        <EmptyState message={emptyMessage ?? t('settings.no_devices_found')} />
+      );
     }
     return (
       <div aria-busy={isImporting || undefined}>
@@ -257,6 +265,9 @@ export const DiscoverDevicesStep: React.FC<DiscoverDevicesStepProps> = ({
     );
   };
 
+  const nothingExpected =
+    emptyMessage !== undefined && !isDiscovering && candidates.length === 0;
+
   return (
     <div
       className="discover-devices-step"
@@ -289,7 +300,7 @@ export const DiscoverDevicesStep: React.FC<DiscoverDevicesStepProps> = ({
 
       {importError && <Callout message={importError} />}
 
-      {selectionMode === 'multi' ? (
+      {selectionMode === 'multi' && !nothingExpected ? (
         <FormActions
           onCancel={onSkip ?? onCancel}
           cancelLabel={

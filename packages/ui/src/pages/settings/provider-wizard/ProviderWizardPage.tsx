@@ -476,6 +476,9 @@ const ProviderWizardPage: React.FC<ProviderWizardPageProps> = ({ entry }) => {
             discoveredDevices={discoveredDevices}
             existingDevices={existingDevices}
             allowsDirectRegistration={flow.allowsDirectRegistration ?? false}
+            emptyMessage={
+              flow.noDevicesMessageKey ? t(flow.noDevicesMessageKey) : undefined
+            }
             selectionMode={entry === 'connect' ? selectionMode : 'single'}
             isImporting={isImporting}
             importError={serverError}

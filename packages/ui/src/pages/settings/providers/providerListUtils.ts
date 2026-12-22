@@ -33,7 +33,8 @@ export function countDevicesByAccount(
  * The device count an account's row shows, or `null` for an account whose
  * provider registers no devices: "0 devices" on a broker or a model endpoint
  * reads as something missing. `providerRegistersDevices` decides which those
- * are.
+ * are, and an account that lends its broker shows a count only once it has a
+ * device.
  */
 export function accountDeviceCount(
   account: Pick<ProviderAccountDTO, 'id' | 'provider'>,
@@ -44,5 +45,7 @@ export function accountDeviceCount(
     (provider) => provider.name === account.provider,
   )?.capabilities;
   if (!providerRegistersDevices(capabilities)) return null;
-  return counts.get(account.id) ?? 0;
+  const count = counts.get(account.id) ?? 0;
+  if (count === 0 && capabilities?.offers_mqtt_transport) return null;
+  return count;
 }
