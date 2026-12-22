@@ -348,6 +348,7 @@ describe('devices API litterbox reidentify', () => {
     assert.equal((await readVisit(early.id)).pet_id, lightPetId);
     assert.equal((await readVisit(late.id)).pet_id, heavyPetId);
   });
+
   /** A visit filed by weight, its trace holding still for `stillS`. */
   const insertTraceVisit = async (
     at: Date,
@@ -539,6 +540,49 @@ describe('devices API litterbox reidentify', () => {
       litterboxData(await readVisit(visit.id)).elimination_type,
       'defecation',
     );
+  });
+
+  it('judges oldest first, each visit by the weights the ones before it left', async () => {
+    const trace = (catG: number) => ({ catG, stillS: 25 });
+    // The later visit is stored first, so row order is not time order.
+    const later = await insertTraceVisit(longAt, trace(4150), {
+      pet_id: null,
+    });
+    // 3800 g is the light cat (3500 g); 4150 g is too only once it weighs that.
+    const earlier = await insertTraceVisit(shortAt, trace(3800), {
+      pet_id: null,
+    });
+
+    await rescore();
+
+    assert.equal((await readVisit(earlier.id)).pet_id, lightPetId);
+    assert.equal((await readVisit(later.id)).pet_id, lightPetId);
+  });
+
+  it('keeps a reviewed weight reading when no cat matches any more', async () => {
+    const visit = await insertTraceVisit(longAt, { catG: 9000, stillS: 25 });
+    const reading = await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: heavyPetId,
+      device_id: deviceId,
+      parent_event_id: visit.id,
+      timestamp: longAt,
+      weight: 5200,
+    });
+    await ctx.db
+      .updateTable('event')
+      .set({ human_reviewed: true })
+      .where('id', '=', reading.id)
+      .execute();
+
+    const result = await rescore();
+
+    assert.equal(result.updated_weight, 0);
+    const after = await readVisit(visit.id);
+    assert.equal(after.pet_id, null);
+    assert.deepEqual(weightReading(after), {
+      pet_id: heavyPetId,
+      weight: 5200,
+    });
   });
 
   it('writes only through the database it is given', async () => {

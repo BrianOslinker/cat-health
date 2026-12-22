@@ -13,7 +13,7 @@ import {
 
 import type { Database } from '../../database/index.ts';
 import { attributionColumns } from '../../domain/eventAttribution.ts';
-import type { LitterboxUseEventData } from '../../domain/events.ts';
+import type { EventData, LitterboxUseEventData } from '../../domain/events.ts';
 import type { EventBus } from '../devices/EventBus.ts';
 import {
   isStraining,
@@ -295,8 +295,8 @@ export class LitterboxVisitTracker {
       deviceVisit: frame,
     };
     // A record that is no visit to judge is kept unscored, unless a native
-    // session was scored before it arrived: that verdict stands, and takes the
-    // samples and what the device made of them.
+    // session was scored before it arrived: that verdict stands, and takes what
+    // the device made of the record, and its samples when it holds them all.
     const lateForScoredSession =
       frame.trailer.visit !== null &&
       existing?.data.type === 'litterbox_use' &&
@@ -314,11 +314,14 @@ export class LitterboxVisitTracker {
         log(`already recorded as event ${existing.id}`);
         return 'duplicate';
       }
+      // A refused record that lost samples must not replace a complete trace.
+      const incomplete =
+        !shouldJudge(decoded) && trailer.stored < trailer.samples;
       await this.deps.db
         .updateTable('event')
         .set({
           data: { ...existing.data, device_verdict: deviceVerdict },
-          raw_data: await rawData(),
+          ...(incomplete ? {} : { raw_data: await rawData() }),
         })
         .where('id', '=', existing.id)
         .execute();
@@ -471,7 +474,7 @@ export class LitterboxVisitTracker {
       .where('timestamp', '<=', new Date(at.getTime() + CLOCK_SLACK_MS))
       .execute();
     const candidates = inWindow.filter(
-      (event) => !holdsOtherRecord(event.raw_data, recordId),
+      (event) => !holdsOtherRecord(event, recordId),
     );
     const distance = (event: { timestamp: Date }) =>
       Math.abs(event.timestamp.getTime() - at.getTime());
@@ -689,13 +692,23 @@ function frameStartMs(trailer: DecodedLitterboxVisitFrame['trailer']): number {
 }
 
 /**
- * Whether an event stores a device record named other than `recordId`.
+ * Whether an event holds a device record, its trace or only its verdict, named
+ * other than `recordId`.
  * Retained redelivery repeats a record's id and two visits never share one;
  * 0 is what a device without a clock sends, and names nothing.
  */
-function holdsOtherRecord(rawData: Buffer | null, recordId: number): boolean {
-  if (recordId === 0 || rawData?.[0] !== 3) return false;
-  const storedId = decodeLitterboxRawData(rawData)?.deviceVisit?.trailer.id;
+function holdsOtherRecord(
+  { data, raw_data }: { data: EventData; raw_data: Buffer | null },
+  recordId: number,
+): boolean {
+  if (recordId === 0) return false;
+  const verdictId =
+    data.type === 'litterbox_use' ? data.device_verdict?.visit_id : undefined;
+  const storedId =
+    verdictId ??
+    (raw_data?.[0] === 3
+      ? decodeLitterboxRawData(raw_data)?.deviceVisit?.trailer.id
+      : undefined);
   return storedId !== undefined && storedId !== 0 && storedId !== recordId;
 }
 

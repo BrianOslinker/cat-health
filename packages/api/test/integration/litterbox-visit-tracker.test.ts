@@ -509,6 +509,7 @@ describe('LitterboxVisitTracker', () => {
     assert.equal(children.length, 1);
     assert.equal(children[0].pet_id, petId);
   });
+
   /** A record with a device verdict that is still no visit to judge. */
   const refusedFrame = (grams: number[], id = VISIT_ID) =>
     frameFor(grams, {
@@ -536,6 +537,37 @@ describe('LitterboxVisitTracker', () => {
     const { device_verdict, ...judged } = events[0].data;
     assert.equal(device_verdict?.visit_id, VISIT_ID);
     assert.deepEqual(judged, scored.data);
+  });
+
+  it('keeps a complete native trace when the refused record lost samples', async () => {
+    runNativeSession(VISIT_ID * 1000 + 500);
+    await sleep(FRAME_WAIT_MS * 3);
+    const [scored] = await deviceEvents();
+
+    const { bytes, frame } = frameFor(weights, {
+      samples: weights.length + 100,
+    });
+    assert.equal(
+      await tracker.ingestFrame(frame, bytes),
+      'attached_to_existing',
+    );
+    assert.equal(await tracker.ingestFrame(frame, bytes), 'duplicate');
+
+    const [event, ...rest] = await deviceEvents();
+    assert.equal(rest.length, 0);
+    assert.deepEqual(event.raw_data, scored.raw_data);
+    assert.ok(event.data.type === 'litterbox_use');
+    assert.equal(event.data.device_verdict?.visit_id, VISIT_ID);
+
+    // The verdict still names the record, so another one close by is its own.
+    const next = frameFor(weights, {
+      id: VISIT_ID + 20,
+      ended: VISIT_ID + 20 + Math.round(weights.length / 10),
+    });
+    assert.equal(
+      await tracker.ingestFrame(next.frame, next.bytes),
+      'recorded_visit',
+    );
   });
 
   it('ignores a refused record with a verdict that it has kept unscored', async () => {
