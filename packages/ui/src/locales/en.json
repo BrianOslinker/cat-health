@@ -1267,6 +1267,7 @@
     "files": "Uploaded files",
     "no_files": "No files uploaded yet.",
     "file_details": "Built {{built}} · {{size}} MB",
+    "file_details_no_date": "{{size}} MB",
     "file_running": "Running on the box",
     "send": "Send to box",
     "send_aria": "Send build {{build}} to the box",

@@ -1193,6 +1193,7 @@
     "files": "Fișiere încărcate",
     "no_files": "Niciun fișier încărcat încă.",
     "file_details": "Compilată la {{built}} · {{size}} MB",
+    "file_details_no_date": "{{size}} MB",
     "file_running": "Rulează pe litieră",
     "send": "Trimite la litieră",
     "send_aria": "Trimite versiunea {{build}} la litieră",

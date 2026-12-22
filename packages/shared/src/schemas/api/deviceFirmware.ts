@@ -8,9 +8,10 @@ export const DeviceFirmwareFileSchema = Type.Object({
   build: Type.String(),
   /**
    * `yyyy-MM-ddTHH:mm:ss` on the wall clock of the machine that built it, with
-   * no time zone: shown as written, never converted.
+   * no time zone: shown as written, never converted. Null when the image does
+   * not say.
    */
-  builtAt: Type.String(),
+  builtAt: Type.Union([Type.String(), Type.Null()]),
   size: Type.Integer(),
   /** The uploader's name for the file. */
   fileName: Type.String(),

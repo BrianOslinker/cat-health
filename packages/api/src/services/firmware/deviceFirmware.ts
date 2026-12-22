@@ -181,7 +181,7 @@ export async function storeFirmware(
             ...upload,
             device_id: deviceId,
             build: image.build,
-            built_at: image.builtAt.replace(/[-:]/g, ''),
+            built_at: storedBuildTime(image.builtAt),
             size: data.length,
             md5,
           })
@@ -311,8 +311,14 @@ function displayName(uploaded: string): string {
   return `${stem.slice(0, NAME_CHARS) || 'firmware'}.bin`;
 }
 
-/** `20261222T142405` as `2026-12-22T14:24:05`. */
-function separatedBuildTime(stored: string): string {
+/** `2026-12-22T14:24:05` as `20261222T142405`, or empty when it is not known. */
+function storedBuildTime(builtAt: string | null): string {
+  return builtAt?.replace(/[-:]/g, '') ?? '';
+}
+
+/** The reverse of `storedBuildTime`. */
+function separatedBuildTime(stored: string): string | null {
+  if (!stored) return null;
   return stored.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/, '$1-$2-$3T$4:$5:');
 }
 

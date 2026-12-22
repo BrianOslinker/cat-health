@@ -26,6 +26,12 @@ describe('readFirmwareImage', () => {
     assert.equal(readFirmwareImage(image)?.builtAt, '2027-01-02T14:24:05');
   });
 
+  it('reads a reproducible build, which leaves out when it was built', () => {
+    const image = readFirmwareImage(firmwareImage({ date: '', time: '' }));
+    assert.equal(image?.builtAt, null);
+    assert.equal(image?.build, '7be20312');
+  });
+
   it('refuses a file that does not start like an ESP image', () => {
     const image = firmwareImage();
     image[0] = 0x7f;
@@ -49,7 +55,8 @@ describe('readFirmwareImage', () => {
     ['a date that is not one', { date: 'Feb 30 2026' }],
     ['a month that is not one', { date: 'Foo 22 2026' }],
     ['a time that is not one', { time: '24:00:00' }],
-    ['no build time', { date: '', time: '' }],
+    ['a date without a time', { time: '' }],
+    ['a time without a date', { date: '' }],
   ] as const) {
     it(`refuses ${what}`, () => {
       assert.equal(readFirmwareImage(firmwareImage(fields)), null);

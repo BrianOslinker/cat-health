@@ -9,9 +9,10 @@ export interface FirmwareImage {
   version: string;
   /**
    * `yyyy-MM-ddTHH:mm:ss` on the wall clock of the machine that built it. The
-   * image names no time zone, so this is not an instant.
+   * image names no time zone, so this is not an instant. Null for a
+   * reproducible build, which leaves both fields empty.
    */
-  builtAt: string;
+  builtAt: string | null;
   /** Whether it can collect the next update from the app, and undo a bad one. */
   takesUpdates: boolean;
 }
@@ -42,7 +43,7 @@ const MONTHS = [
 
 /**
  * Null unless the bytes start an ESP-IDF application whose text fields are
- * printable ASCII and whose build date and time can be read.
+ * printable ASCII and whose build date and time can be read or are both empty.
  */
 export function readFirmwareImage(file: Buffer): FirmwareImage | null {
   if (file.length < HEADER_BYTES) return null;
@@ -56,8 +57,9 @@ export function readFirmwareImage(file: Buffer): FirmwareImage | null {
   if (version === null || !project || time === null || date === null) {
     return null;
   }
-  const builtAt = readBuildTime(date, time);
-  if (!builtAt) return null;
+  const dated = date !== '' || time !== '';
+  const builtAt = dated ? readBuildTime(date, time) : null;
+  if (dated && !builtAt) return null;
 
   return {
     chip: file.readUInt16LE(12),

@@ -145,7 +145,7 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
   const runningLine = () => {
     if (!firmware) return null;
     if (!firmware.running) return t('device_firmware.running_unknown');
-    if (!running) {
+    if (!running?.builtAt) {
       return t('device_firmware.running_no_date', { build: firmware.running });
     }
     return t('device_firmware.running', {
@@ -161,6 +161,18 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
     });
   const sendTime = (sent: DeviceFirmwareSendDTO) =>
     formatDateTime(new Date(sent.finishedAt ?? sent.sentAt));
+
+  const fileDetails = ({ builtAt, size: bytes }: DeviceFirmwareFileDTO) => {
+    const size = formatNumber(bytes / MEGABYTE, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    if (!builtAt) return t('device_firmware.file_details_no_date', { size });
+    return t('device_firmware.file_details', {
+      built: buildTime(builtAt),
+      size,
+    });
+  };
 
   const [latest, ...earlier] = firmware?.sends ?? [];
 
@@ -255,13 +267,7 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
                     <div className="device-firmware-card-file">
                       <strong>{file.build}</strong>
                       <span className="device-firmware-card-detail">
-                        {t('device_firmware.file_details', {
-                          built: buildTime(file.builtAt),
-                          size: formatNumber(file.size / MEGABYTE, {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          }),
-                        })}
+                        {fileDetails(file)}
                       </span>
                       <span className="device-firmware-card-detail">
                         {file.fileName}

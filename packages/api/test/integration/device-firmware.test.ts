@@ -211,6 +211,23 @@ describe('device firmware', () => {
     assert.deepEqual(await listed(), body);
   });
 
+  it('stores builds that do not say when they were built', async () => {
+    const undated = { date: '', time: '' };
+    await uploaded(firmwareImage({ ...undated, build: '11111111' }));
+    const body = await uploaded(
+      firmwareImage({ ...undated, build: '22222222' }),
+    );
+
+    assert.deepEqual(
+      body.files.map(({ build, builtAt }) => [build, builtAt]),
+      [
+        ['22222222', null],
+        ['11111111', null],
+      ],
+    );
+    assert.deepEqual(await listed(), body);
+  });
+
   it('keeps the uploaded name out of the file system', async () => {
     const body = await uploaded(imageOf('11111111'), '../../e\u0007vil.bin');
 

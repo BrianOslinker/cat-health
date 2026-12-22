@@ -193,6 +193,17 @@ describe('the firmware card', () => {
     screen.getByText('Built 2026-05-17 23:40 · 1.10 MB');
   });
 
+  it('names builds that do not say when they were built', async () => {
+    firmware = page();
+    firmware.files = firmware.files.map((f) => ({ ...f, builtAt: null }));
+    await renderCard();
+
+    screen.getByText('Running now: build 0a1b2c3d');
+    screen.getByText('7be20312');
+    assert.equal(screen.getAllByText('1.10 MB').length, 2);
+    assert.equal(screen.queryByText(/Built/), null);
+  });
+
   it('keeps the refusal of an upload and lets the file be chosen again', async () => {
     await renderCard();
     refusal = 'This firmware is for litterbox-9, not litterbox-2';
