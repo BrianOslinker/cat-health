@@ -148,15 +148,17 @@ broker is down.
 A litterbox that runs on a battery sleeps between visits, so there is no
 native API connection to hold. It is a device of the `mqtt` account and says
 everything on the broker, under `<prefix>/<node>` (for example
-`cathealth/litterbox2`). All messages are QoS 1.
+`cathealth/litterbox2`). Messages are QoS 1, except the `online` the box
+sends as it connects and the `offline` of its last will, which are QoS 0.
 
-| Topic          | Direction  | Retained | Payload                                                               |
-| -------------- | ---------- | -------- | --------------------------------------------------------------------- |
-| `visit/last`   | box to app | yes      | One `LBV1` visit record, as [above](#visit-record-over-mqtt-optional) |
-| `stats`        | box to app | yes      | The check-in, JSON                                                    |
-| `status`       | box to app | yes      | `online`, `asleep`, or `offline` (the box's last will)                |
-| `cmd/firmware` | app to box | yes      | The update that waits, JSON; empty when none does                     |
-| `cmd/echo`     | box to box | no       | A token the box sends itself                                          |
+| Topic             | Direction     | Retained | Payload                                                                                     |
+| ----------------- | ------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `visit/last`      | box to app    | yes      | One `LBV1` visit record, as [above](#visit-record-over-mqtt-optional)                       |
+| `stats`           | box to app    | yes      | The check-in, JSON                                                                          |
+| `status`          | box to app    | yes      | `online`, `asleep`, or `offline` (the box's last will)                                      |
+| `cmd/firmware`    | app to box    | yes      | The update that waits, JSON; empty when none does                                           |
+| `cmd/maintenance` | anyone to box | yes      | While it says `on`, the box stays awake once it reaches the broker; the app does not use it |
+| `cmd/echo`        | box to box    | no       | A token the box sends itself                                                                |
 
 There is no native session, so a visit is scored from its record alone. The
 rules of _Litter box rules_ apply as they do to any other box.
@@ -241,12 +243,12 @@ switched off or pointed at another node.
 
 #### Results
 
-| `ota_result` | Meaning                                                                                         |
-| ------------ | ----------------------------------------------------------------------------------------------- |
-| `not_yet`    | Still waiting. The box tries again at a later wake                                              |
-| `installed`  | The new build passed its trial. With a reason: it failed, but there was no earlier build to run |
-| `went_back`  | The new build failed its trial and the earlier one runs again                                   |
-| `failed`     | Three downloads failed, one per wake. Send it again to retry                                    |
+| `ota_result` | Meaning                                                                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_yet`    | Still waiting. The box tries again at a later wake                                                                                                                            |
+| `installed`  | The new build passed its trial. With a reason it stays although it did not pass: there was no earlier build to run, or an upload over the box's hotspot ended the trial early |
+| `went_back`  | The new build failed its trial and the earlier one runs again                                                                                                                 |
+| `failed`     | Three downloads failed, one per wake. Send it again to retry                                                                                                                  |
 
 | `ota_reason` | Meaning                                                                       |
 | ------------ | ----------------------------------------------------------------------------- |
@@ -279,7 +281,9 @@ cause is the broker: it does not tell a client that its publish was refused.
 ### Broker permissions
 
 With Mosquitto's `acl_file`, for a box that logs in as `litterbox2` and an
-app that logs in as `pet-assistant`:
+app that logs in as `pet-assistant`. Add these lines to what the app is
+already allowed: they cover the battery box and the app's own node, not Home
+Assistant discovery, for example, which needs its own.
 
 ```
 user litterbox2
