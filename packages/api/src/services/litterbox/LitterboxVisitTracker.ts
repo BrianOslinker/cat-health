@@ -817,8 +817,9 @@ function holdsRecord({
 /**
  * Whether an event holds a device record, its trace or only its verdict, named
  * other than `recordId`.
- * Retained redelivery repeats a record's id and two visits never share one;
- * 0 is what a device without a clock sends, and names nothing.
+ * Redelivery repeats a record's id and two visits never share one. A device
+ * without a clock sends 0, which cannot tell its records apart, but does tell
+ * them from any that has a name: a record keeps the id it was closed with.
  */
 function holdsOtherRecord(
   { data, raw_data }: { data: EventData; raw_data: Buffer | null },
@@ -832,7 +833,7 @@ function holdsOtherRecord(
     (raw_data?.[0] === 3
       ? decodeLitterboxRawData(raw_data)?.deviceVisit?.trailer.id
       : undefined);
-  return storedId !== undefined && storedId !== 0 && storedId !== recordId;
+  return storedId !== undefined && storedId !== recordId;
 }
 
 /**

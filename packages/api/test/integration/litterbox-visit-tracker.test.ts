@@ -204,6 +204,18 @@ describe('LitterboxVisitTracker', () => {
       assert.equal((await deviceEvents()).length, 3);
     });
 
+    it('records the dated visit that began as the held one arrived', async () => {
+      const receivedAt = new Date((VISIT_ID + 20) * 1000);
+      await deliver([burst[0]], receivedAt);
+      const next = frameFor(weights);
+
+      assert.deepEqual(await deliver([next, next]), [
+        'recorded_visit',
+        'duplicate',
+      ]);
+      assert.equal((await deviceEvents()).length, 2);
+    });
+
     it('records a visit another box has the same verdict for', async () => {
       const lossy = frameFor(weights, {
         ...undated,
