@@ -1,0 +1,62 @@
+.device-firmware-card {
+  overflow-wrap: anywhere;
+
+  h3 {
+    margin: 0 0 var(--space-xs);
+    font-size: var(--text-base);
+    font-weight: var(--font-bold);
+    color: var(--color-text);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    padding-top: var(--space-sm);
+    border-top: var(--border-thin);
+  }
+
+  .device-firmware-card-help,
+  .device-firmware-card-detail {
+    font-size: var(--text-sm);
+    color: var(--color-text-light);
+  }
+
+  .device-firmware-card-latest {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+
+  .device-firmware-card-file {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .device-firmware-card-running {
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    color: var(--color-text);
+  }
+
+  .device-firmware-card-action {
+    align-self: flex-start;
+    white-space: normal;
+  }
+}

@@ -29,6 +29,7 @@ import type {
   PostLiveFeedSignalResponseDTO,
   LitterboxRulesDTO,
   LitterboxRulesPreviewDTO,
+  GetDeviceFirmwareResponseDTO,
 } from 'shared';
 import apiClient from './apiClient';
 
@@ -347,4 +348,35 @@ export async function signalLiveFeed(
 
 export async function stopLiveFeed(deviceId: number) {
   await apiClient.delete(`/devices/${deviceId}/live-feed`);
+}
+
+export async function getDeviceFirmware(deviceId: number) {
+  const { data } = await apiClient.get<GetDeviceFirmwareResponseDTO>(
+    `/devices/${deviceId}/firmware`,
+  );
+  return data;
+}
+
+export async function uploadDeviceFirmware(deviceId: number, file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  const { data } = await apiClient.post<GetDeviceFirmwareResponseDTO>(
+    `/devices/${deviceId}/firmware`,
+    form,
+  );
+  return data;
+}
+
+export async function sendDeviceFirmware(deviceId: number, fileId: number) {
+  const { data } = await apiClient.post<GetDeviceFirmwareResponseDTO>(
+    `/devices/${deviceId}/firmware/${fileId}/send`,
+  );
+  return data;
+}
+
+export async function cancelDeviceFirmwareSend(deviceId: number) {
+  const { data } = await apiClient.delete<GetDeviceFirmwareResponseDTO>(
+    `/devices/${deviceId}/firmware/send`,
+  );
+  return data;
 }

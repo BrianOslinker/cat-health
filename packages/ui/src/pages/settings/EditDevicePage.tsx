@@ -31,6 +31,7 @@ import { useAppForm, useUnsavedBlocker } from '@/hooks/form';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
 import { isRecord } from '@/lib/utils';
 import { isVisitAnnotationEnabled } from '@/lib/deviceAnnotation';
+import { DeviceFirmwareCard } from './components/DeviceFirmwareCard';
 import { DeviceSummary } from './components/DeviceSummary';
 import { DeviceTypeTile } from './components/DeviceTypeTile';
 import {
@@ -157,10 +158,12 @@ const EditDevicePage: React.FC = () => {
     t,
   );
 
-  const hasVisitRules =
-    device.type === 'litterbox' &&
-    providers.find((p) => p.name === device.provider)?.capabilities
-      .supports_visit_rules === true;
+  const capabilities =
+    device.type === 'litterbox'
+      ? providers.find((p) => p.name === device.provider)?.capabilities
+      : undefined;
+  const hasVisitRules = capabilities?.supports_visit_rules === true;
+  const takesFirmware = capabilities?.supports_firmware === true;
 
   return (
     <div className="page-shell-narrow page-edit-device">
@@ -225,6 +228,12 @@ const EditDevicePage: React.FC = () => {
               <CardListContent title={t('litterbox_rules.title')} />
             </CardListItem>
           </CardList>
+        </div>
+      ) : null}
+
+      {takesFirmware ? (
+        <div className="firmware-section">
+          <DeviceFirmwareCard deviceId={device.id} />
         </div>
       ) : null}
 

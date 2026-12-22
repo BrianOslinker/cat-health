@@ -1,0 +1,379 @@
+import assert from 'node:assert/strict';
+import { afterEach, describe, it, mock } from 'node:test';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { AxiosError } from 'axios';
+import {
+  createDefaultSettingsResponse,
+  type DeviceFirmwareSendDTO,
+  type GetDeviceFirmwareResponseDTO,
+} from 'shared';
+
+import EditDevicePage from '../../EditDevicePage.tsx';
+import { DeviceFirmwareCard } from '../DeviceFirmwareCard.tsx';
+import apiClient from '@/api/apiClient';
+import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
+import { renderWithProviders } from '@/test/render.tsx';
+
+const file = (build: string, running = false) => ({
+  id: running ? 1 : 2,
+  build,
+  builtAt: running ? '2026-05-01T09:15:00' : '2026-05-17T23:40:12',
+  size: 1_153_434,
+  fileName: `${build}.bin`,
+  uploadedAt: '2026-05-17T10:00:00.000Z',
+  running,
+});
+
+const sent = (
+  overrides: Partial<DeviceFirmwareSendDTO> = {},
+): DeviceFirmwareSendDTO => ({
+  id: 'aaaa0001',
+  build: '7be20312',
+  state: 'waiting',
+  reason: null,
+  sentAt: '2026-05-17T10:00:00.000Z',
+  finishedAt: null,
+  unseen: false,
+  ...overrides,
+});
+
+const page = (
+  sends: DeviceFirmwareSendDTO[] = [],
+): GetDeviceFirmwareResponseDTO => ({
+  running: '0a1b2c3d',
+  files: [file('7be20312'), file('0a1b2c3d', true)],
+  sends,
+});
+
+const SLEEPING = {
+  status: 'online',
+  signals: [
+    {
+      key: 'sleep',
+      label_key: 'devices.signals.sleep',
+      value: { kind: 'timestamp', value: '2100-01-01T10:30:00.000Z' },
+      display: { kind: 'none' },
+    },
+  ],
+};
+
+const SETTINGS = {
+  ...createDefaultSettingsResponse(),
+  timezone: 'Asia/Tokyo',
+  time_format: 'h24',
+};
+
+let firmware = page();
+let providers: object[] = [];
+let device: Record<string, unknown> = SLEEPING;
+/** While set, the server refuses anything that changes something. */
+let refusal: string | null = null;
+/** While set, answers to such changes wait for it. */
+let held: Promise<void> | null = null;
+const requests: string[] = [];
+const queryClients: QueryClient[] = [];
+
+apiClient.defaults.adapter = async (config) => {
+  const method = config.method?.toUpperCase() ?? '';
+  const url = config.url ?? '';
+  requests.push(`${method} ${url}`);
+  const respond = (data: unknown, status = 200) => ({
+    data,
+    status,
+    statusText: '',
+    headers: {},
+    config,
+  });
+  if (method !== 'GET') await held;
+  if (method !== 'GET' && refusal) {
+    throw new AxiosError(
+      'refused',
+      undefined,
+      config,
+      null,
+      respond({ message: refusal }, 400),
+    );
+  }
+  if (url === '/settings') return respond(SETTINGS);
+  if (url === '/devices/providers') return respond(providers);
+  if (url === '/devices') return respond([]);
+  if (url === '/devices/5') {
+    return respond({
+      id: 5,
+      name: 'Hallway box',
+      type: 'litterbox',
+      provider: 'mqtt',
+      enabled: true,
+      account_enabled: true,
+      config: {},
+      ...device,
+    });
+  }
+  if (method === 'POST' && url.endsWith('/send')) firmware = page([sent()]);
+  if (method === 'DELETE') {
+    firmware = page([sent({ state: 'cancelled' })]);
+  }
+  return respond(firmware);
+};
+
+afterEach(() => {
+  cleanup();
+  mock.timers.reset();
+  focusManager.setFocused(undefined);
+  for (const client of queryClients.splice(0)) client.clear();
+  firmware = page();
+  providers = [];
+  device = SLEEPING;
+  refusal = null;
+  held = null;
+  requests.splice(0);
+});
+
+function createClient() {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
+  queryClients.push(client);
+  client.setQueryData(['settings'], SETTINGS);
+  return client;
+}
+
+async function renderCard() {
+  const client = createClient();
+  await renderWithProviders(
+    <QueryClientProvider client={client}>
+      <RegionalPreferencesProvider>
+        <DeviceFirmwareCard deviceId={5} />
+      </RegionalPreferencesProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText(/Running now: build 0a1b2c3d/);
+}
+
+const button = (name: string | RegExp) =>
+  screen.getByRole<HTMLButtonElement>('button', { name });
+const fileInput = () =>
+  screen.getByLabelText<HTMLInputElement>('Firmware file');
+const choose = (name = 'box.bin') =>
+  fireEvent.change(fileInput(), {
+    target: { files: [new File(['x'], name)] },
+  });
+const latest = () => within(screen.getByRole('status'));
+const firmwareReads = () =>
+  requests.filter((request) => request === 'GET /devices/5/firmware').length;
+
+describe('the firmware card', () => {
+  it('names the running build and when it was built', async () => {
+    await renderCard();
+
+    screen.getByText('Running now: build 0a1b2c3d, built 2026-05-01 09:15');
+    screen.getByText('Built 2026-05-17 23:40 · 1.10 MB');
+  });
+
+  it('keeps the refusal of an upload and lets the file be chosen again', async () => {
+    await renderCard();
+    refusal = 'This firmware is for litterbox-9, not litterbox-2';
+
+    choose();
+
+    const alert = await screen.findByRole('alert');
+    assert.match(alert.textContent ?? '', /for litterbox-9, not litterbox-2/);
+    assert.equal(fileInput().value, '');
+    refusal = null;
+    choose();
+    await screen.findByText('Build 7be20312 uploaded.');
+    assert.equal(screen.queryByRole('alert'), null);
+  });
+
+  it('takes one upload at a time', async () => {
+    await renderCard();
+    let release = () => {};
+    held = new Promise((resolve) => {
+      release = resolve;
+    });
+
+    choose();
+    await waitFor(() => assert.equal(button('Uploading…').disabled, true));
+    choose();
+    release();
+    await screen.findByText('Build 7be20312 uploaded.');
+
+    assert.equal(
+      requests.filter((request) => request.startsWith('POST')).length,
+      1,
+    );
+  });
+
+  it('asks before sending and says when the box will collect it', async () => {
+    const user = userEvent.setup();
+    await renderCard();
+
+    await user.click(button('Send build 7be20312 to the box'));
+    const dialog = within(await screen.findByRole('dialog'));
+    // 10:30 UTC is 19:30 in the household's zone.
+    dialog.getByText(/collect it at its next check-in, around .*19:30/);
+    assert.equal(
+      requests.some((request) => request.startsWith('POST')),
+      false,
+    );
+    await user.click(dialog.getByRole('button', { name: 'Send to box' }));
+
+    await latest().findByText('Build 7be20312: Waiting for the box');
+    latest().getByText(/around .*19:30/);
+    assert.ok(requests.includes('POST /devices/5/firmware/2/send'));
+  });
+
+  it('says an awake box will collect it shortly', async () => {
+    firmware = page([sent()]);
+    device = { status: 'online', signals: [] };
+    await renderCard();
+
+    await latest().findByText('The box is awake and will collect it shortly.');
+  });
+
+  it('says an offline box will collect it when it next checks in', async () => {
+    firmware = page([sent()]);
+    device = { status: 'offline', signals: [] };
+    await renderCard();
+
+    await latest().findByText(
+      'The box will collect it when it next checks in.',
+    );
+  });
+
+  it('cancels a waiting update', async () => {
+    const user = userEvent.setup();
+    firmware = page([sent({ reason: 'battery' })]);
+    await renderCard();
+    latest().getByText(
+      'Build 7be20312: Waiting: the box said not yet (the battery was too low)',
+    );
+
+    await user.click(button('Cancel update'));
+
+    await latest().findByText('Build 7be20312: Cancelled');
+    assert.equal(screen.queryByRole('button', { name: 'Cancel update' }), null);
+  });
+
+  it('says so when the box checked in without seeing the update', async () => {
+    firmware = page([sent({ unseen: true })]);
+    await renderCard();
+
+    latest().getByText(
+      "The box checked in but didn't see this update. Check the app's broker permissions.",
+    );
+  });
+
+  it('puts results and reasons into words', async () => {
+    const done = (
+      id: string,
+      state: DeviceFirmwareSendDTO['state'],
+      reason: DeviceFirmwareSendDTO['reason'] = null,
+    ) =>
+      sent({
+        id,
+        build: id,
+        state,
+        reason,
+        finishedAt: '2026-05-17T11:00:00.000Z',
+      });
+    firmware = page([
+      done('b1', 'installed'),
+      done('b2', 'went_back', 'broker'),
+      done('b3', 'failed', 'checksum'),
+      done('b4', 'installed', 'scale'),
+    ]);
+    await renderCard();
+
+    latest().getByText('Build b1: Installed');
+    screen.getByText("Build b2: Went back: couldn't reach the broker");
+    screen.getByText('Build b3: Failed: the downloaded file was damaged');
+    screen.getByText(
+      "Build b4: Installed, although it failed its own test (the scale didn't respond): there was no earlier version to return to",
+    );
+  });
+
+  describe('on the device settings page', () => {
+    const renderSettings = async (capabilities: object) => {
+      const client = createClient();
+      providers = [{ name: 'mqtt', capabilities }];
+      const router = createMemoryRouter(
+        [{ path: '/settings/devices/:id', element: <EditDevicePage /> }],
+        { initialEntries: ['/settings/devices/5'] },
+      );
+      await renderWithProviders(
+        <QueryClientProvider client={client}>
+          <RegionalPreferencesProvider>
+            <RouterProvider router={router} />
+          </RegionalPreferencesProvider>
+        </QueryClientProvider>,
+      );
+      await screen.findByRole('button', { name: 'Save Changes' });
+    };
+    const section = () => screen.queryByRole('heading', { name: 'Firmware' });
+
+    it('is there for a box whose provider takes firmware', async () => {
+      await renderSettings({ supports_firmware: true });
+
+      assert.notEqual(section(), null);
+    });
+
+    it('is not there for any other', async () => {
+      await renderSettings({});
+
+      assert.equal(section(), null);
+    });
+  });
+
+  describe('refreshing', () => {
+    /** Ticks well past one interval and gives any request time to leave. */
+    const tick = () =>
+      act(async () => {
+        mock.timers.tick(60_000);
+        await new Promise((resolve) => setImmediate(resolve));
+      });
+
+    it('follows a waiting update until it ends', async () => {
+      mock.timers.enable({ apis: ['setInterval'] });
+      firmware = page([sent()]);
+      await renderCard();
+
+      firmware = page([sent({ state: 'installed' })]);
+      await tick();
+
+      await latest().findByText('Build 7be20312: Installed');
+      const reads = firmwareReads();
+      await tick();
+      assert.equal(firmwareReads(), reads);
+    });
+
+    it('stops while the page is hidden', async () => {
+      mock.timers.enable({ apis: ['setInterval'] });
+      firmware = page([sent()]);
+      await renderCard();
+      const reads = firmwareReads();
+
+      focusManager.setFocused(false);
+      await tick();
+
+      assert.equal(firmwareReads(), reads);
+    });
+  });
+});
