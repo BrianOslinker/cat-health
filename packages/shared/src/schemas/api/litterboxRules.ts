@@ -1,5 +1,5 @@
 import { Type, type Static } from '@fastify/type-provider-typebox';
-import { LitterboxUseEliminationTypeSchema } from './eventData.ts';
+import { LitterboxUseEliminationTypeSchema } from './eliminationType.ts';
 
 const WOBBLE_THRESHOLD_G = { minimum: 0.5, maximum: 100 } as const;
 const MERGE_GAP_S = { minimum: 0, maximum: 10 } as const;

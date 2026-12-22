@@ -3,11 +3,12 @@ import {
   decodeLitterboxRawData,
   deriveLitterboxSampleRateHz,
   encodeLitterboxRawData,
+  LITTERBOX_RAW_DATA_VERSION_3,
   parseLitterboxUseEliminationType,
   type DecodedLitterboxVisitFrame,
   type LitterboxDeviceVerdict,
-  type LitterboxMaintenanceEventTypeDTO,
   type LitterboxRawDataV2Context,
+  type LitterboxVisitBox,
 } from 'shared';
 
 import type { Database } from '../../database/index.ts';
@@ -15,17 +16,23 @@ import { attributionColumns } from '../../domain/eventAttribution.ts';
 import type { LitterboxUseEventData } from '../../domain/events.ts';
 import type { EventBus } from '../devices/EventBus.ts';
 import {
-  getLitterboxCandidateWeights,
   isStraining,
-  mergeAnalyzerIntoLitterboxData,
+  visitDataFrom,
 } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
 import { persistedLitterboxSegments } from '../devices/providers/esphome/persistedLitterboxSegments.ts';
 import {
-  StateAnalyzer,
+  periodEliminationType,
   type StatePeriod,
 } from '../devices/providers/esphome/StateAnalyzer.ts';
 import { recordDeviceEvent } from '../events/recordDeviceEvent.ts';
+import { analyzeVisit } from './analyzeVisit.ts';
 import { getDepositsSinceScoop } from './depositsSinceScoop.ts';
+import { getCatCandidates, getLitterboxRules } from './litterboxRules.ts';
+import {
+  MAINTENANCE_KINDS,
+  shouldJudge,
+  storedWasteG,
+} from './visitEligibility.ts';
 
 /** A visit shorter than this is noise on the native path. */
 const MIN_SESSION_MS = 10_000;
@@ -83,13 +90,6 @@ export type FrameOutcome =
   | 'duplicate'
   | 'unusable';
 
-const MAINTENANCE_KINDS: Record<string, LitterboxMaintenanceEventTypeDTO> = {
-  scoop: 'scoop',
-  deep_clean: 'deep_clean',
-  top_up: 'litter_addition',
-  lifted: 'lifted',
-};
-
 /**
  * Turns what a litterbox reports into visit and maintenance events.
  *
@@ -100,8 +100,9 @@ const MAINTENANCE_KINDS: Record<string, LitterboxMaintenanceEventTypeDTO> = {
  * verdict it reached. A native session therefore waits a little for the
  * frame before scoring itself, and a frame that turns up after the native
  * scoring attaches itself to that event instead of making a second one.
- * The server's `StateAnalyzer` scores every visit either way; the device's
- * verdict is kept beside it as `device_verdict` until the two agree.
+ * The server's `analyzeVisit` scores every visit either way, by the rules saved
+ * at that moment; the device's verdict is kept beside it as `device_verdict`
+ * until the two agree. A record that is no visit to judge is kept unscored.
  */
 export class LitterboxVisitTracker {
   private session: NativeSession | null = null;
@@ -287,7 +288,14 @@ export class LitterboxVisitTracker {
       return 'recorded_maintenance';
     }
 
-    if (!trailer.visit) return keepUnscored();
+    const decoded = {
+      version: LITTERBOX_RAW_DATA_VERSION_3,
+      startTime,
+      context: {},
+      weights: frame.weights,
+      deviceVisit: frame,
+    };
+    if (!shouldJudge(decoded)) return keepUnscored();
 
     const deviceVerdict = deviceVerdictOf(frame);
     if (existing) {
@@ -321,7 +329,8 @@ export class LitterboxVisitTracker {
       startTime,
       durationS: trailer.duration,
       weightsG: frame.weights,
-      eliminationWeightG: catInside ? 0 : lastWeightG,
+      box: trailer.box,
+      wastePending: catInside,
       sampleRateHz,
       rawData: await rawData(),
       deviceVerdict,
@@ -336,7 +345,8 @@ export class LitterboxVisitTracker {
    * Keeps a record that no visit or maintenance verdict claims, unscored and
    * unattributed, so its samples are there to relabel or re-run later. The
    * device scores no visit under 10 s (`long_enough`), so a brush, a paw or a
-   * box being set back arrives this way, as does the tail of a long sit.
+   * box being set back arrives this way, as do the tail of a long sit and a
+   * trace the device could not trust (see `shouldJudge`).
    */
   private async recordUnscored(
     frame: DecodedLitterboxVisitFrame,
@@ -496,7 +506,6 @@ export class LitterboxVisitTracker {
         startTime: session.startTime,
         durationS: Math.round(durationMs / 1000),
         weightsG: session.weightsG,
-        eliminationWeightG,
         sampleRateHz,
         rawData,
       });
@@ -512,43 +521,37 @@ export class LitterboxVisitTracker {
     startTime: Date;
     durationS: number;
     weightsG: number[];
-    eliminationWeightG: number;
+    /** The device record's box verdict; a native session has none. */
+    box?: LitterboxVisitBox;
+    /** The cat was still on the scale when the device closed its record. */
+    wastePending?: boolean;
     sampleRateHz: number;
     rawData: Buffer;
     deviceVerdict?: LitterboxDeviceVerdict;
   }): Promise<number> {
-    const latestPetWeights = await getLitterboxCandidateWeights(
-      this.deps.db,
-      visit.startTime,
-    );
-    const knownWeights = Array.from(latestPetWeights.values()).sort(
-      (a, b) => a - b,
-    );
-    const petIdsByWeight = new Map<number, number>();
-    for (const [petId, weight] of latestPetWeights) {
-      petIdsByWeight.set(weight, petId);
-    }
-
-    const analyzer = new StateAnalyzer(knownWeights, visit.sampleRateHz);
-    const analysis = analyzer.processEvent(visit.weightsG);
-
-    let petId: number | null = null;
-    if (
-      analysis.detectedCatIndex >= 0 &&
-      analysis.detectedCatIndex < knownWeights.length
-    ) {
-      petId =
-        petIdsByWeight.get(knownWeights[analysis.detectedCatIndex]) ?? null;
-    }
+    const rules = await getLitterboxRules(this.deps.db, this.deviceId);
+    const analysis = analyzeVisit({
+      weightsG: visit.weightsG,
+      sampleRateHz: visit.sampleRateHz,
+      cats: await getCatCandidates(this.deps.db, visit.startTime, rules),
+      box: rules.box,
+    });
+    const { petId, catWeightG } = analysis;
     this.deps.logger.log(
-      `[Litterbox ${this.deviceId}] pet ${petId ?? 'unknown'} (index=${analysis.detectedCatIndex}, presence=${JSON.stringify(analysis.catPresence)})`,
+      `[Litterbox ${this.deviceId}] pet ${petId ?? 'unknown'}, ${analysis.eliminationType}`,
     );
 
-    const data = mergeAnalyzerIntoLitterboxData(
+    const data = visitDataFrom(
       {
         type: 'litterbox_use',
         elimination_type: 'unknown',
-        elimination_weight: Math.round(Math.max(0, visit.eliminationWeightG)),
+        elimination_weight: visit.wastePending
+          ? 0
+          : storedWasteG({
+              analysis,
+              lastWeightG: visit.weightsG[visit.weightsG.length - 1],
+              box: visit.box,
+            }),
         duration: visit.durationS,
         ...(visit.deviceVerdict ? { device_verdict: visit.deviceVerdict } : {}),
       },
@@ -566,7 +569,7 @@ export class LitterboxVisitTracker {
       raw_data: visit.rawData,
     });
 
-    if (petId !== null && analysis.catWeight > 0) {
+    if (petId !== null && catWeightG !== null) {
       await this.deps.db
         .insertInto('event')
         .values({
@@ -577,7 +580,7 @@ export class LitterboxVisitTracker {
           recorded_at: new Date(),
           data: {
             type: 'weight_measurement',
-            weight: Math.round(analysis.catWeight),
+            weight: Math.round(catWeightG),
           },
           raw_data: null,
         })
@@ -680,6 +683,21 @@ function devicePeriods(frame: DecodedLitterboxVisitFrame): StatePeriod[] {
   }));
 }
 
+/**
+ * The device's periods, each labelled with its verdict when that was a pee or a
+ * poop (it may have judged by duration), and otherwise by the wobble threshold
+ * the record ran under.
+ */
+function deviceSegments(frame: DecodedLitterboxVisitFrame) {
+  const { visit, config } = frame.trailer;
+  const type = parseLitterboxUseEliminationType(visit?.type);
+  return persistedLitterboxSegments(devicePeriods(frame), (period) =>
+    type === 'urination' || type === 'defecation'
+      ? type
+      : periodEliminationType(period, config.sd_threshold),
+  );
+}
+
 export function deviceVerdictOf(
   frame: DecodedLitterboxVisitFrame,
 ): LitterboxDeviceVerdict {
@@ -692,7 +710,7 @@ export function deviceVerdictOf(
     cat_index: visit?.cat ?? -1,
     cat_weight: Math.round(visit?.cat_weight ?? 0),
     waste_weight: Math.round(visit?.waste_weight ?? 0),
-    segments: persistedLitterboxSegments(devicePeriods(frame)),
+    segments: deviceSegments(frame),
     firmware: `${trailer.fw.project} ${trailer.fw.version}`,
   };
 }

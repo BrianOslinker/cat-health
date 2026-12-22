@@ -47,6 +47,12 @@ export const LitterboxVisitBoxSchema = Type.Object({
   zero: NUMBER,
   absent: Type.Boolean(),
   scooped: Type.Boolean(),
+  /** Grams the lid going back on (or coming off) moved the level by. */
+  lid_delta: Type.Optional(NUMBER),
+  /** The visit ended well below where it began, with nothing to explain it. */
+  low_end: Type.Optional(Type.Boolean()),
+  /** Grams the box came back up to where it stood before a low end. */
+  recovered_g: Type.Optional(NUMBER),
 });
 export type LitterboxVisitBox = Static<typeof LitterboxVisitBoxSchema>;
 

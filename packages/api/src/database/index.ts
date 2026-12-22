@@ -15,6 +15,10 @@ import type { DeviceCameraTable } from './types/DeviceCameraTable.ts';
 import type { DeviceRecognitionTable } from './types/DeviceRecognitionTable.ts';
 import type { FoodTable } from './types/FoodTable.ts';
 import type { AppSettingTable } from './types/AppSettingTable.ts';
+import type {
+  LitterboxBoxRulesTable,
+  LitterboxPetRulesTable,
+} from './types/LitterboxRulesTables.ts';
 
 export interface Database {
   pet: PetTable;
@@ -27,6 +31,8 @@ export interface Database {
   device_recognition: DeviceRecognitionTable;
   food: FoodTable;
   app_setting: AppSettingTable;
+  litterbox_box_rules: LitterboxBoxRulesTable;
+  litterbox_pet_rules: LitterboxPetRulesTable;
 }
 
 /** `SQLITE_PATH`, or `<repo>/data/database.sqlite`. */

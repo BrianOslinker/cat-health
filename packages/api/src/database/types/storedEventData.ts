@@ -168,6 +168,32 @@ export const StoredEliminationTypeSchema = Type.Union([
   Type.Literal('unknown'),
 ]);
 
+const StoredLitterboxBoxRulesSchema = Type.Object({
+  wobble_threshold_g: Type.Number(),
+  merge_gap_s: Type.Number(),
+  min_still_s: Type.Number(),
+  min_still_with_waste_s: Type.Number(),
+  max_movement_g: Type.Union([Type.Number(), Type.Null()]),
+  cat_weight_method: Type.Union([
+    Type.Literal('steadiest'),
+    Type.Literal('average'),
+  ]),
+});
+
+const StoredLitterboxPetRulesSchema = Type.Object({
+  rule: Type.Union([Type.Literal('wobble'), Type.Literal('duration')]),
+  longest_pee_s: Type.Number(),
+  min_still_s: Type.Union([Type.Number(), Type.Null()]),
+  min_still_with_waste_s: Type.Union([Type.Number(), Type.Null()]),
+});
+
+/** No limits on the numbers: they are what was in effect at the time. */
+const StoredLitterboxAnalysisRecordSchema = Type.Object({
+  rules_version: Type.Number(),
+  box: StoredLitterboxBoxRulesSchema,
+  pet: Type.Union([StoredLitterboxPetRulesSchema, Type.Null()]),
+});
+
 export const StoredLitterboxUseSchema = Type.Object({
   type: Type.Literal('litterbox_use'),
   elimination_type: StoredEliminationTypeSchema,
@@ -203,6 +229,7 @@ export const StoredLitterboxUseSchema = Type.Object({
       firmware: Type.String(),
     }),
   ),
+  analysis: Type.Optional(StoredLitterboxAnalysisRecordSchema),
 });
 
 const StoredFoodTypeSchema = Type.Union([

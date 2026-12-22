@@ -6,17 +6,13 @@ import {
   WaterBandSettingSchema,
   WaterPlanSchema,
 } from './dietaryNeeds.ts';
+import {
+  LitterboxUseEliminationTypeSchema,
+  type LitterboxUseEliminationType,
+} from './eliminationType.ts';
+import { LitterboxAnalysisRecordSchema } from './litterboxRules.ts';
 
-export const LitterboxUseEliminationTypeSchema = Type.Union([
-  Type.Literal('urination'),
-  Type.Literal('defecation'),
-  Type.Literal('both'),
-  Type.Literal('no_elimination'),
-  Type.Literal('unknown'),
-]);
-export type LitterboxUseEliminationType = Static<
-  typeof LitterboxUseEliminationTypeSchema
->;
+export * from './eliminationType.ts';
 
 export function parseLitterboxUseEliminationType(
   raw: unknown,
@@ -111,6 +107,8 @@ export const LitterboxUseEventDataSchema = Type.Object({
     Type.Union([Type.Array(LitterboxAnalysisStatePeriodSchema), Type.Null()]),
   ),
   device_verdict: Type.Optional(LitterboxDeviceVerdictSchema),
+  /** The rules that judged the visit; absent on visits never judged by any. */
+  analysis: Type.Optional(LitterboxAnalysisRecordSchema),
 });
 export type LitterboxUseEventDataDTO = Static<
   typeof LitterboxUseEventDataSchema

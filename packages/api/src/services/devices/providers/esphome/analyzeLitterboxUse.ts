@@ -7,6 +7,7 @@ import {
   deriveLitterboxSampleRateHz,
   type LitterboxUseEliminationType,
 } from 'shared';
+import type { VisitAnalysis } from '../../../litterbox/analyzeVisit.ts';
 import { attributionCandidatesAt } from '../../../events/petPresence.ts';
 import { persistedLitterboxSegments } from './persistedLitterboxSegments.ts';
 import {
@@ -48,6 +49,25 @@ export function mergeAnalyzerIntoLitterboxData(
     straining,
     segments,
     ...(sampleRateHz !== undefined ? { sample_rate_hz: sampleRateHz } : {}),
+  };
+}
+
+/** A visit's persisted `data` with the verdict `analyzeVisit` reached. */
+export function visitDataFrom(
+  existing: LitterboxUseEventData,
+  analysis: VisitAnalysis,
+  sampleRateHz: number,
+): LitterboxUseEventData {
+  return {
+    ...existing,
+    elimination_type: analysis.eliminationType,
+    straining: isStraining(
+      analysis.eliminationType,
+      existing.elimination_weight,
+    ),
+    segments: analysis.segments,
+    sample_rate_hz: sampleRateHz,
+    analysis: analysis.analysis,
   };
 }
 
