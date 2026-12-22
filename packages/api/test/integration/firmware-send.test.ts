@@ -170,6 +170,14 @@ describe('sending firmware to a battery box', () => {
       await app.inject({ method: 'GET', url: url() })
     ).json<GetDeviceFirmwareResponseDTO>().sends;
   const states = async () => (await sends()).map(({ state }) => state);
+  const patch = async (payload: Record<string, unknown>) => {
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/api/devices/${deviceId}`,
+      payload,
+    });
+    assert.equal(res.statusCode, 200, res.body);
+  };
   const download = (code: string) =>
     app.inject({ method: 'GET', url: `/api/firmware/${code}` });
   const refusal = async (fileId: number) => {
@@ -598,6 +606,72 @@ describe('sending firmware to a battery box', () => {
         assert.equal(statusCode, 200);
         assert.ok(!body.includes(code));
       }
+    });
+  });
+
+  describe('when the device goes', () => {
+    let code: string;
+
+    beforeEach(async () => {
+      await send(await upload());
+      code = heldNotice().code;
+    });
+
+    it('cancels the send and clears the notice when it is switched off', async () => {
+      await patch({ enabled: false });
+
+      assert.equal(lastNotice(), '');
+      assert.deepEqual(await states(), ['cancelled']);
+      assert.equal((await download(code)).statusCode, 404);
+    });
+
+    it('leaves nothing waiting when it is switched on again', async () => {
+      await patch({ enabled: false });
+      const before = notices().length;
+      await patch({ enabled: true });
+      await waitFor(() => notices().length > before, 'the notice topic');
+
+      assert.equal(lastNotice(), '');
+      assert.deepEqual(await states(), ['cancelled']);
+    });
+
+    it('clears the old node when it is pointed at another', async () => {
+      await patch({ config: { node: 'litterbox3' } });
+      await waitFor(
+        () => notices('cathealth/litterbox3').length > 0,
+        'the new node',
+      );
+
+      assert.equal(lastNotice(), '');
+      assert.equal(lastNotice('cathealth/litterbox3'), '');
+      assert.deepEqual(await states(), ['cancelled']);
+    });
+
+    it('keeps the send through any other edit', async () => {
+      const notice = lastNotice();
+      await patch({ name: 'Upstairs' });
+      await (await box()).announceFirmware();
+
+      assert.deepEqual(await states(), ['waiting']);
+      assert.equal(lastNotice(), notice);
+    });
+
+    it('makes the code useless when it is switched off without a broker', async () => {
+      await loseBroker();
+      await patch({ enabled: false });
+
+      assert.equal((await download(code)).statusCode, 404);
+    });
+
+    it('is released before a delete: notice cleared, files gone', async () => {
+      await integrationManager.releaseDevice(deviceId);
+      // Its history has its own rules, whoever deletes the device.
+      await ctx.db.deleteFrom('event').execute();
+      await ctx.db.deleteFrom('device').where('id', '=', deviceId).execute();
+
+      assert.equal(lastNotice(), '');
+      assert.deepEqual(await readdir(folder), []);
+      assert.equal((await download(code)).statusCode, 404);
     });
   });
 });

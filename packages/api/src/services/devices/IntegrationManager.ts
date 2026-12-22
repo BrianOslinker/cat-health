@@ -33,6 +33,10 @@ import {
   ProviderPermanentError,
   PublishingWithdrawRefused,
 } from './providerFailure.ts';
+import {
+  cancelFirmwareSend,
+  removeDeviceFirmware,
+} from '../firmware/deviceFirmware.ts';
 import { AccountEntry } from './AccountEntry.ts';
 import {
   applyAccountOverride,
@@ -479,6 +483,38 @@ export class IntegrationManager
   }
 
   /**
+   * Leaves no update waiting for the hardware a device stood for. Without a
+   * broker its notice stays there, but the code in it opens nothing any more.
+   */
+  private async withdrawFirmware(deviceId: number): Promise<void> {
+    this.firmwareReports.delete(deviceId);
+    await cancelFirmwareSend(this.deps.db, deviceId);
+    const device = await this.deps.db
+      .selectFrom('device')
+      .select('provider_account_id')
+      .where('id', '=', deviceId)
+      .executeTakeFirst();
+    if (!device) return;
+    const controller = this.getAccountManager(
+      device.provider_account_id,
+    )?.runningController?.(deviceId);
+    if (controller && isFirmwareUpdatable(controller)) {
+      await controller.announceFirmware();
+    }
+  }
+
+  /**
+   * Lets go of what a device holds outside its own row. Whatever deletes a
+   * device, on its own or with its account, calls this first.
+   */
+  async releaseDevice(deviceId: number): Promise<void> {
+    await this.withdrawFirmware(deviceId);
+    this.presence.forget(deviceId);
+    await this.invalidateDeviceController(deviceId);
+    await removeDeviceFirmware(this.deps.db, deviceId, this.deps.logger);
+  }
+
+  /**
    * A device row carrying its account's switch, which is the only form in which
    * reachability can be judged. Anything that asks `isDeviceReachable` loads a
    * device through here, so no caller can accidentally judge on half the answer.
@@ -508,6 +544,9 @@ export class IntegrationManager
     deviceId: number,
     { pointsElsewhere = false }: { pointsElsewhere?: boolean } = {},
   ): Promise<void> {
+    const row = await this.loadReachableDevice(deviceId);
+    // While the old controller still knows the old hardware's address.
+    if (pointsElsewhere || !row?.enabled) await this.withdrawFirmware(deviceId);
     // Unconditional: the config may have changed while the device stayed on.
     await this.invalidateDeviceController(deviceId);
     // After the old controller, which stores its last contact as it goes.

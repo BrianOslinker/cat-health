@@ -536,3 +536,20 @@ export async function openFirmwareDownload(
   }
   return null;
 }
+
+/** Removes a device's files and their rows. */
+export async function removeDeviceFirmware(
+  db: Kysely<Database>,
+  deviceId: number,
+  logger: FirmwareLogger,
+): Promise<void> {
+  const removed = await db
+    .deleteFrom('device_firmware_file')
+    .where('device_id', '=', deviceId)
+    .returning('id')
+    .execute();
+  await removeFiles(
+    removed.map(({ id }) => `${id}.bin`),
+    logger,
+  );
+}
