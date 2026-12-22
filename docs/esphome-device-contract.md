@@ -110,9 +110,35 @@ the natively scored visit. Retained redelivery after a reconnect is
 recognised and ignored. The visit is stored as `raw_data` v3 (the frame
 untouched behind the server's context block) with the device's verdict on
 `data.device_verdict`; the server's own analyzer still decides the
-canonical fields. Box verdicts become `litterbox_maintenance` events
-(`scoop`, `deep_clean`, `top_up` → `litter_addition`); a record whose
-`continued` flag is set carries the waste of the visit it continues.
+canonical fields, by the rules saved in the app for that box and each cat
+(the _Litter box rules_ page), not by the `config` in the trailer. Box
+verdicts become `litterbox_maintenance` events (`scoop`, `deep_clean`,
+`top_up`, `lifted`; a top-up is stored as `litter_addition`); a record
+whose `continued` flag is set carries the waste of the visit it continues.
+
+Three optional fields of the trailer's `box` describe what moved the scale
+besides waste. A missing one counts as zero or false.
+
+| Field         | Meaning                                                            |
+| ------------- | ------------------------------------------------------------------ |
+| `lid_delta`   | Grams the lid going back on (or coming off) moved the level by     |
+| `low_end`     | The visit ended well below where it began, with nothing to say why |
+| `recovered_g` | Grams the box came back up to where it stood before such a low end |
+
+The stored waste of a visit is what the server's analyzer found (the last
+reading where the scale never settled), less `recovered_g` and less
+`lid_delta`, and never below zero. A lid that had already moved before the
+cat got in is not subtracted.
+
+A record that is not maintenance is stored unscored (no pet,
+`no_elimination`, no segments), and is not judged by a later re-score, when
+any of these holds: `long_enough` is false, `continued` is true, `visit` is
+null, fewer samples are `stored` than were taken (`samples`), or `low_end`
+is true. One exception: when the record arrives after the native session
+was already scored and carries a `visit` verdict, that event keeps its
+judgement and takes the device's verdict (and the record's samples, if
+they are complete).
+
 `activity` and `unfiltered_weight` stay required: presence and the
 snapshot timing depend on the live edge, and they are the fallback when the
 broker is down.
