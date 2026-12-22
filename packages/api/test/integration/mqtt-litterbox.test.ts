@@ -433,6 +433,51 @@ describe('battery litter box over MQTT', () => {
     }
   });
 
+  describe('when its account is edited', () => {
+    beforeEach(async () => {
+      await startBroker();
+      await startApp();
+    });
+
+    it('keeps its last contact, and goes offline when that is due', async (t) => {
+      const now = secondsAt(Date.now()) * 1000;
+      const lastSeenMs = now - 30 * MINUTE;
+      await say(`${NODE}/stats`, checkIn({ at: secondsAt(lastSeenMs) }));
+      t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now });
+
+      const subscribed = broker.subscriptions.length;
+      await integrationManager.initializeAccount(accountId);
+      await waitFor(
+        () => broker.subscriptions.length > subscribed,
+        'the reload',
+      );
+      await say(`${NODE}/stats`, checkIn({ at: null }), true);
+
+      assert.deepEqual(await presence(), { status: 'online', lastSeenMs });
+      t.mock.timers.tick(2 * HOUR);
+      assert.deepEqual(await presence(), { status: 'offline', lastSeenMs });
+    });
+
+    it('still says when it was last seen once the account is off', async () => {
+      const at = secondsAt(Date.now() - 30 * MINUTE);
+      await say(`${NODE}/stats`, checkIn({ at }));
+
+      await ctx.db
+        .updateTable('provider_account')
+        .set({ enabled: 0 })
+        .where('id', '=', accountId)
+        .execute();
+      await integrationManager.initializeAccount(accountId);
+
+      const row = await ctx.db
+        .selectFrom('device')
+        .select('last_seen')
+        .where('id', '=', deviceId)
+        .executeTakeFirstOrThrow();
+      assert.equal(row.last_seen, at * 1000);
+    });
+  });
+
   it('does not take an undated check-in held for it as new', async () => {
     const lastSeen = Date.now() - 5 * HOUR;
     await startBroker({

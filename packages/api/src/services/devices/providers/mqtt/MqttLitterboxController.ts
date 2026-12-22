@@ -92,7 +92,10 @@ export class MqttLitterboxController implements DeviceController {
     this.deps.eventBus.unsubscribe('mqtt.message', this.onMqttMessage);
     clearTimeout(this.overdue);
     this.visits.dispose();
-    this.deps.presence.reportOffline(this.deviceId);
+    // Presence may have been told to forget the device by now.
+    this.deps.presence.reportOffline(this.deviceId, {
+      lastActivityMs: this.contact?.atMs ?? this.storedContactMs,
+    });
   }
 
   getStatus(): DeviceStatus {
