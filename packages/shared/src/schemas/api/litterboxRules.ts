@@ -1,0 +1,123 @@
+import { Type, type Static } from '@fastify/type-provider-typebox';
+import { LitterboxUseEliminationTypeSchema } from './eventData.ts';
+
+const WOBBLE_THRESHOLD_G = { minimum: 0.5, maximum: 100 } as const;
+const MERGE_GAP_S = { minimum: 0, maximum: 10 } as const;
+const STILL_S = { minimum: 1, maximum: 60 } as const;
+const MAX_MOVEMENT_G = { minimum: 0.5, maximum: 100 } as const;
+
+export const CatWeightMethodSchema = Type.Union([
+  Type.Literal('steadiest'),
+  Type.Literal('average'),
+]);
+export type CatWeightMethod = Static<typeof CatWeightMethodSchema>;
+
+export const LitterboxBoxRulesSchema = Type.Object({
+  wobble_threshold_g: Type.Number(WOBBLE_THRESHOLD_G),
+  merge_gap_s: Type.Number(MERGE_GAP_S),
+  min_still_s: Type.Number(STILL_S),
+  min_still_with_waste_s: Type.Number(STILL_S),
+  /** Null means no movement limit. */
+  max_movement_g: Type.Union([Type.Number(MAX_MOVEMENT_G), Type.Null()]),
+  cat_weight_method: CatWeightMethodSchema,
+});
+export type LitterboxBoxRules = Static<typeof LitterboxBoxRulesSchema>;
+
+export const DEFAULT_LITTERBOX_BOX_RULES: LitterboxBoxRules = {
+  wobble_threshold_g: 4,
+  merge_gap_s: 1.5,
+  min_still_s: 8,
+  min_still_with_waste_s: 8,
+  max_movement_g: null,
+  cat_weight_method: 'steadiest',
+};
+
+export const LitterboxPetRulesSchema = Type.Object({
+  rule: Type.Union([Type.Literal('wobble'), Type.Literal('duration')]),
+  longest_pee_s: Type.Number(STILL_S),
+  /** Null inherits the box's value. */
+  min_still_s: Type.Union([Type.Number(STILL_S), Type.Null()]),
+  /** Null inherits the box's value. */
+  min_still_with_waste_s: Type.Union([Type.Number(STILL_S), Type.Null()]),
+});
+export type LitterboxPetRules = Static<typeof LitterboxPetRulesSchema>;
+
+export const DEFAULT_LITTERBOX_PET_RULES: LitterboxPetRules = {
+  rule: 'wobble',
+  longest_pee_s: 10,
+  min_still_s: null,
+  min_still_with_waste_s: null,
+};
+
+export const LitterboxPetRulesEntrySchema = Type.Object({
+  pet_id: Type.Number(),
+  ...LitterboxPetRulesSchema.properties,
+});
+export type LitterboxPetRulesEntry = Static<
+  typeof LitterboxPetRulesEntrySchema
+>;
+
+export const LitterboxRulesDTOSchema = Type.Object({
+  box: LitterboxBoxRulesSchema,
+  pets: Type.Array(LitterboxPetRulesEntrySchema),
+});
+export type LitterboxRulesDTO = Static<typeof LitterboxRulesDTOSchema>;
+
+export type LitterboxRulesProblem = {
+  field: 'min_still_with_waste_s' | 'longest_pee_s';
+  pet_id: number | null;
+};
+
+/**
+ * The first comparison a rule set breaks, or null when it is consistent. The box
+ * is checked first, then each pet in array order. A pet's null minimums stand
+ * for the box's values.
+ */
+export function litterboxRulesProblem(
+  rules: LitterboxRulesDTO,
+): LitterboxRulesProblem | null {
+  const { box } = rules;
+  if (box.min_still_with_waste_s > box.min_still_s) {
+    return { field: 'min_still_with_waste_s', pet_id: null };
+  }
+
+  for (const pet of rules.pets) {
+    const minStill = pet.min_still_s ?? box.min_still_s;
+    const minStillWithWaste =
+      pet.min_still_with_waste_s ?? box.min_still_with_waste_s;
+    if (minStillWithWaste > minStill) {
+      return { field: 'min_still_with_waste_s', pet_id: pet.pet_id };
+    }
+    if (pet.rule === 'duration' && pet.longest_pee_s < minStillWithWaste) {
+      return { field: 'longest_pee_s', pet_id: pet.pet_id };
+    }
+  }
+
+  return null;
+}
+
+export const LitterboxRulesPreviewDTOSchema = Type.Object({
+  visits: Type.Number(),
+  changes: Type.Array(
+    Type.Object({
+      event_id: Type.Number(),
+      timestamp: Type.String(),
+      from: Type.Object({
+        pet_id: Type.Union([Type.Number(), Type.Null()]),
+        elimination_type: LitterboxUseEliminationTypeSchema,
+      }),
+      to: Type.Object({
+        pet_id: Type.Union([Type.Number(), Type.Null()]),
+        elimination_type: LitterboxUseEliminationTypeSchema,
+      }),
+    }),
+  ),
+  weight_changes: Type.Number(),
+  reviewed: Type.Object({
+    total: Type.Number(),
+    matching: Type.Number(),
+  }),
+});
+export type LitterboxRulesPreviewDTO = Static<
+  typeof LitterboxRulesPreviewDTOSchema
+>;
