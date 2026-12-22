@@ -472,13 +472,15 @@ const RESULT_STATES: ReadonlyMap<string, DeviceFirmwareSendState> = new Map([
  * Takes in what a check-in says of the waiting send, and returns whether that
  * ended it. `atMs` is when the box checked in, or null while its clock is not
  * set: the send's id is random, so naming it proves the box has read the
- * notice. The running build proves nothing, as one on trial may still go back.
+ * notice. So only a replayed check-in is refused for a time before the send; a
+ * live one that names it just has a clock behind ours. The running build proves
+ * nothing, as one on trial may still go back.
  */
 export async function recordFirmwareResult(
   db: Kysely<Database>,
   deviceId: number,
   { ota_send, ota_result, ota_reason }: BoxCheckIn,
-  atMs: number | null,
+  { atMs, replayed }: { atMs: number | null; replayed: boolean },
 ): Promise<boolean> {
   const state = ota_result === null ? undefined : RESULT_STATES.get(ota_result);
   if (ota_send === null || !state) return false;
@@ -492,7 +494,7 @@ export async function recordFirmwareResult(
   if (!send) return false;
   // The box's clock counts whole seconds.
   const sentInSecond = Math.floor(send.sent_at / 1000) * 1000;
-  if (atMs !== null && atMs < sentInSecond) return false;
+  if (replayed && atMs !== null && atMs < sentInSecond) return false;
 
   const ended = state !== 'waiting';
   const now = Date.now();

@@ -15,7 +15,9 @@ export interface BoxContact {
 }
 
 /**
- * The contact after a check-in; `previous` itself when it adds nothing.
+ * The contact after a check-in; `previous` itself when it adds nothing. It
+ * never moves back: a live check-in dated earlier, by a box that has just
+ * corrected its clock, changes only the interval.
  * `retained` is any check-in that may be old: replayed by the broker, or held
  * by it while the app was off. One of those without a usable time says nothing
  * about when the box was last there.
@@ -30,9 +32,9 @@ export function contactFrom(
   if (sentAtMs === null && retained) return previous;
 
   const atMs = sentAtMs ?? receivedAtMs;
-  if (previous && atMs < previous.atMs) return previous;
+  if (retained && previous && atMs < previous.atMs) return previous;
   return {
-    atMs,
+    atMs: Math.max(atMs, previous?.atMs ?? atMs),
     heartbeatS: checkIn.heartbeat_s,
     awake: retained ? (previous?.awake ?? false) : true,
   };

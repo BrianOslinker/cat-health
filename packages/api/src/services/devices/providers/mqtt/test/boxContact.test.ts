@@ -63,10 +63,20 @@ describe('box contact', () => {
     assert.equal(contact?.atMs, NOON);
   });
 
-  it('keeps the contact it has when an older check-in arrives', () => {
+  it('keeps the contact it has when an older check-in is replayed', () => {
     const latest = { atMs: NOON + 1000, heartbeatS: 43_200, awake: false };
 
-    assert.deepEqual(contactFrom(checkIn(), NOON, false, latest), latest);
+    assert.deepEqual(contactFrom(checkIn(), NOON, true, latest), latest);
+  });
+
+  it('moves no contact back for a live check-in, but takes its interval', () => {
+    const latest = { atMs: NOON + 1000, heartbeatS: 43_200, awake: false };
+
+    assert.deepEqual(contactFrom(checkIn(), NOON, false, latest), {
+      atMs: NOON + 1000,
+      heartbeatS: 3600,
+      awake: true,
+    });
   });
 
   it('dates a live check-in without a time by its arrival', () => {

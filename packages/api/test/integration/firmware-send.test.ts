@@ -295,6 +295,18 @@ describe('sending firmware to a battery box', () => {
       assert.equal(await unseen(), false);
     });
 
+    it('goes by it too once the device is loaded again', async () => {
+      await says({ at: later() + 30 });
+      const { send: id } = heldNotice();
+      await says({ at: later(), ota_send: id });
+      await sleeps();
+      const before = await box();
+      await integrationManager.reconcileDeviceController(deviceId);
+      assert.notEqual(await box(), before);
+
+      assert.equal(await unseen(), false);
+    });
+
     it('does not show for a check-in within a minute of the send', async () => {
       await says({ at: nowSeconds() + 30 });
       await sleeps();
@@ -585,17 +597,59 @@ describe('sending firmware to a battery box', () => {
       });
     }
 
-    it('is not changed by a check-in from before the send', async () => {
-      await (await box()).disconnect();
-      await integrationManager.initializeAccount(accountId);
-      await waitFor(() => broker.subscriptions.length > 1, 'the subscription');
-      await says({
-        at: nowSeconds() - 60,
-        ota_send: id,
-        ota_result: 'installed',
-      });
+    it('is not changed by a retained check-in from before the send', async () => {
+      await reconnect();
+      await hear(
+        `${NODE}/stats`,
+        checkIn({
+          at: nowSeconds() - 60,
+          ota_send: id,
+          ota_result: 'installed',
+        }),
+        true,
+      );
+      await (await box()).announceFirmware();
 
       assert.deepEqual(await outcome(), WAITING);
+    });
+
+    describe('in a check-in sent after the box clock stepped back', () => {
+      beforeEach(() => says({ at: nowSeconds() + 30 }));
+
+      it('stores and shows why the box waits', async () => {
+        await says({
+          ota_send: id,
+          ota_result: 'not_yet',
+          ota_reason: 'battery',
+        });
+
+        assert.deepEqual(await outcome(), { ...WAITING, reason: 'battery' });
+      });
+
+      it('ends the send', async () => {
+        await says({ ota_send: id, ota_result: 'installed' });
+
+        assert.equal((await outcome()).state, 'installed');
+        assert.equal(lastNotice(), '');
+      });
+
+      it('counts though the box clock is now behind the send', async () => {
+        await says({
+          at: nowSeconds() - 5,
+          ota_send: id,
+          ota_result: 'installed',
+        });
+
+        const [{ state, sentAt, finishedAt }] = await sends();
+        assert.equal(state, 'installed');
+        assert.equal(finishedAt, sentAt);
+      });
+
+      it('changes nothing when it is of another send', async () => {
+        await says({ ota_send: 'ffffffff', ota_result: 'installed' });
+
+        assert.deepEqual(await outcome(), WAITING);
+      });
     });
 
     it('counts in the second the send was made', async () => {
@@ -722,6 +776,24 @@ describe('sending firmware to a battery box', () => {
 
       await endsOnce(false);
     });
+  });
+
+  it('keeps a newer check-in when the broker held an older one', async () => {
+    const previous = broker;
+    await connectTo(
+      await startMockBroker({ answer: () => 0 }),
+      () => integrationManager.initializeAccount(accountId),
+      { keep_messages: true },
+    );
+    await previous.close();
+    const at = nowSeconds();
+    await hear(`${NODE}/stats`, checkIn({ at, fw: BUILD }), true);
+    // Held, since the broker has not returned the catch-up token.
+    await hear(`${NODE}/stats`, checkIn({ at: at - 60 }));
+
+    assert.equal((await box()).lastCheckIn()?.fw, BUILD);
+    assert.equal((await box()).lastContact()?.atMs, at * 1000);
+    assert.equal((await box()).lastContact()?.awake, false);
   });
 
   describe('the download', () => {

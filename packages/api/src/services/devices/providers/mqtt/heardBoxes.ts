@@ -19,7 +19,7 @@ export interface HeardCheckIn {
 
 /** What a node last said about itself. */
 export interface HeardBox {
-  /** The newest one that could be read. */
+  /** The one to go by, as `supersedes` picks it. */
   checkIn?: HeardCheckIn;
   /** Whether its latest `stats`, readable or not, was a litter box check-in. */
   isLitterbox?: boolean;
@@ -45,16 +45,21 @@ export function readCheckIn(
   return { checkIn, receivedAtMs, replayed: retain || held === true };
 }
 
-/** Whether a check-in is to be taken over the one already known. */
+/**
+ * Whether a check-in is to be taken over the one already known. A live one
+ * always is: the box corrects its clock moments after it connects, so its later
+ * message may name an earlier time. For the same reason a replayed one, which
+ * was sent before, never replaces a live one, whatever time it names.
+ */
 export function supersedes(
   next: HeardCheckIn,
   current: HeardCheckIn | undefined,
 ): boolean {
-  if (!current) return true;
+  if (!current || !next.replayed) return true;
+  if (!current.replayed) return false;
   const nextAt = checkInTimeMs(next.checkIn, next.receivedAtMs);
   const currentAt = checkInTimeMs(current.checkIn, current.receivedAtMs);
-  if (nextAt !== null && currentAt !== null) return nextAt >= currentAt;
-  return nextAt !== null || !next.replayed;
+  return nextAt !== null && (currentAt === null || nextAt >= currentAt);
 }
 
 /** `online` is the only word for awake; a box says `asleep`, its will `offline`. */

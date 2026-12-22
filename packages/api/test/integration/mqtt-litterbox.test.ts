@@ -371,6 +371,28 @@ describe('battery litter box over MQTT', () => {
       assert.equal((await presence()).status, 'offline');
     });
 
+    it('keeps its last contact when the box clock steps back', async (t) => {
+      const start = secondsAt(Date.now()) * 1000;
+      await startApp();
+      t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: start });
+      const ahead = start + MINUTE;
+      await say(`${NODE}/stats`, checkIn({ at: secondsAt(ahead) }));
+      await say(`${NODE}/stats`, checkIn({ heartbeat_s: 7200 }));
+
+      assert.deepEqual((await controller()).lastContact(), {
+        atMs: ahead,
+        heartbeatS: 7200,
+        awake: true,
+      });
+      t.mock.timers.tick(4 * HOUR + 16 * MINUTE - 1000);
+      assert.equal((await presence()).status, 'online');
+      t.mock.timers.tick(1000);
+      assert.deepEqual(await presence(), {
+        status: 'offline',
+        lastSeenMs: ahead,
+      });
+    });
+
     it('is offline after a restart when the retained check-in is old', async () => {
       const at = secondsAt(Date.now() - 5 * HOUR);
       await setDevice({ status: 'online', last_seen: at * 1000 });
@@ -549,17 +571,29 @@ describe('battery litter box over MQTT', () => {
       await startApp();
     });
 
-    it('passes each one on, and keeps the newest', async () => {
-      await say(`${NODE}/stats`, checkIn({ pending: 1 }));
-      await say(
-        `${NODE}/stats`,
-        checkIn({ at: secondsAt(Date.now() - HOUR), pending: 2 }),
-      );
+    it('passes each live one on, and keeps the last to arrive', async () => {
+      const now = secondsAt(Date.now());
+      await say(`${NODE}/stats`, checkIn({ at: now + 30, pending: 1 }));
+      await say(`${NODE}/stats`, checkIn({ at: now, pending: 2 }));
 
       assert.deepEqual(
         checkIns.map((event) => [event.deviceId, event.checkIn.pending]),
-        [[deviceId, 1]],
+        [
+          [deviceId, 1],
+          [deviceId, 2],
+        ],
       );
+      assert.equal((await controller()).lastCheckIn()?.pending, 2);
+    });
+
+    it('keeps a live one over any the broker replays', async () => {
+      const now = secondsAt(Date.now());
+      await say(`${NODE}/stats`, checkIn({ at: now, pending: 1 }));
+      for (const at of [now - 60, now + 30]) {
+        await say(`${NODE}/stats`, checkIn({ at, pending: 2 }), true);
+      }
+
+      assert.equal(checkIns.length, 1);
       assert.equal((await controller()).lastCheckIn()?.pending, 1);
     });
 
