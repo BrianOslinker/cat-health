@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -170,6 +170,8 @@ describe('sending firmware to a battery box', () => {
       await app.inject({ method: 'GET', url: url() })
     ).json<GetDeviceFirmwareResponseDTO>().sends;
   const states = async () => (await sends()).map(({ state }) => state);
+  const download = (code: string) =>
+    app.inject({ method: 'GET', url: `/api/firmware/${code}` });
   const refusal = async (fileId: number) => {
     const res = await postSend(fileId);
     assert.equal(res.statusCode, 400, res.body);
@@ -510,5 +512,92 @@ describe('sending firmware to a battery box', () => {
         assert.equal((await outcome()).state, 'installed');
       });
     }
+  });
+
+  describe('the download', () => {
+    let code: string;
+    const image = firmwareImage({ build: BUILD, size: 200_000 });
+
+    beforeEach(async () => {
+      await send(await upload(image));
+      code = heldNotice().code;
+    });
+
+    it('is the file whole, with its length, over a real connection', async () => {
+      const base = await app.listen({ port: 0, host: '127.0.0.1' });
+      const res = await fetch(`${base}/api/firmware/${code}`, {
+        headers: { 'accept-encoding': 'gzip, br', connection: 'close' },
+      });
+
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('content-length'), String(image.length));
+      assert.equal(res.headers.get('content-type'), 'application/octet-stream');
+      assert.equal(res.headers.get('cache-control'), 'no-store');
+      assert.equal(res.headers.get('transfer-encoding'), null);
+      assert.equal(res.headers.get('content-encoding'), null);
+      assert.deepEqual(Buffer.from(await res.arrayBuffer()), image);
+    });
+
+    it('can be repeated and does not finish the send', async () => {
+      await download(code);
+
+      assert.equal((await download(code)).statusCode, 200);
+      assert.deepEqual(await states(), ['waiting']);
+    });
+
+    it('answers the same 404 for every other code', async () => {
+      const missing = await download('f'.repeat(32));
+      assert.equal(missing.statusCode, 404);
+      assert.equal(missing.headers['cache-control'], 'no-store');
+      const same = (res: typeof missing, what: string) =>
+        assert.deepEqual(
+          [res.statusCode, res.body, res.headers['cache-control']],
+          [404, missing.body, 'no-store'],
+          what,
+        );
+
+      same(await download('x'), 'malformed');
+      same(await download(code.toUpperCase()), 'upper case');
+      same(await download('a'.repeat(500)), 'too long');
+      same(await download(`${code}/x`), 'a longer path');
+      await writeFile(join(folder, (await readdir(folder))[0]), 'short');
+      same(await download(code), 'a damaged file');
+      await cancel();
+      same(await download(code), 'cancelled');
+    });
+
+    it('ends with the update', async () => {
+      await says({ ota_send: heldNotice().send, ota_result: 'installed' });
+
+      assert.equal((await download(code)).statusCode, 404);
+    });
+
+    it('keeps the code out of the log and of the device routes', async () => {
+      const target = `/api/firmware/${code}`;
+      await download(code);
+      await app.inject({ method: 'HEAD', url: target });
+      await app.inject({ method: 'POST', url: target });
+      await app.inject({ method: 'GET', url: `${target}/x?y=${code}` });
+      await app.inject({
+        method: 'GET',
+        url: target,
+        headers: { host: 'elsewhere.example.com' },
+      });
+      await writeFile(join(folder, (await readdir(folder))[0]), 'short');
+      await download(code);
+      const answers = await Promise.all(
+        ['/api/devices', `/api/devices/${deviceId}`, url()].map((path) =>
+          app.inject({ method: 'GET', url: path }),
+        ),
+      );
+
+      const log = logged.join('');
+      assert.match(log, /incoming request/);
+      assert.ok(!log.includes(code), log);
+      for (const { statusCode, body } of answers) {
+        assert.equal(statusCode, 200);
+        assert.ok(!body.includes(code));
+      }
+    });
   });
 });

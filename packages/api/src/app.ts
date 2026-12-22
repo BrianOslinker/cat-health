@@ -17,6 +17,7 @@ import petRoutes from './routes/pets.ts';
 import dietaryNeedsRoutes from './routes/dietaryNeeds.ts';
 import eventRoutes from './routes/events.ts';
 import deviceRoutes from './routes/devices.ts';
+import firmwareRoutes from './routes/firmware.ts';
 import foodRoutes from './routes/foods.ts';
 import settingsRoutes from './routes/settings.ts';
 import uploadRoutes from './routes/uploads.ts';
@@ -69,6 +70,17 @@ const CROSS_SITE_WRITE_REFUSED: Static<typeof Http403ForbiddenSchema> = {
   message: 'Writes from a page on another site are refused',
 };
 
+/** Fastify's own fields, without the code that opens a firmware download. */
+function loggedRequest(request: FastifyRequest) {
+  return {
+    method: request.method,
+    url: request.url.replace(/(\/api\/firmware\/).+/i, '$1[code]'),
+    host: request.host,
+    remoteAddress: request.ip,
+    remotePort: request.socket?.remotePort,
+  };
+}
+
 export async function buildApp({
   db,
   integrationManager,
@@ -79,7 +91,10 @@ export async function buildApp({
   logger = true,
 }: BuildAppOptions) {
   const fastify = Fastify({
-    logger,
+    logger: logger !== false && {
+      ...(logger === true ? {} : logger),
+      serializers: { req: loggedRequest },
+    },
     trustProxy: true,
     schemaController: { compilersFactory: schemaCompilers },
   }).withTypeProvider<TypeBoxTypeProvider>();
@@ -171,6 +186,7 @@ export async function buildApp({
   await fastify.register(dietaryNeedsRoutes, { prefix: '/api/pets' });
   await fastify.register(eventRoutes, { prefix: '/api/events' });
   await fastify.register(deviceRoutes, { prefix: '/api/devices' });
+  await fastify.register(firmwareRoutes, { prefix: '/api/firmware' });
   await fastify.register(foodRoutes, { prefix: '/api/foods' });
   await fastify.register(settingsRoutes, { prefix: '/api/settings' });
   await fastify.register(uploadRoutes, { prefix: '/api/uploads' });

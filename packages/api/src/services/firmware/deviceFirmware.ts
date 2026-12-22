@@ -1,6 +1,12 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import {
+  createHash,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto';
 import {
   mkdir,
+  open,
   readdir,
   readFile,
   rename,
@@ -8,6 +14,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Readable } from 'node:stream';
 
 import { sql, type Kysely, type Transaction } from 'kysely';
 import {
@@ -493,4 +500,39 @@ export async function recordFirmwareResult(
     .where('state', '=', 'waiting')
     .execute();
   return ended;
+}
+
+/**
+ * The file a waiting send's code stands for, opened, or null. Every waiting
+ * code is compared in full, so the time taken says nothing about them.
+ */
+export async function openFirmwareDownload(
+  db: Kysely<Database>,
+  code: string,
+  logger: FirmwareLogger,
+): Promise<{ size: number; content: Readable } | null> {
+  const waiting = await db
+    .selectFrom('device_firmware_send as send')
+    .innerJoin('device_firmware_file as file', 'file.id', 'send.file_id')
+    .select(['send.code', 'file.id', 'file.size'])
+    .where('send.state', '=', 'waiting')
+    .execute();
+  const digest = (text: string) => createHash('sha256').update(text).digest();
+  const asked = digest(code);
+  const [file] = waiting.filter((send) =>
+    timingSafeEqual(digest(send.code), asked),
+  );
+  if (!file) return null;
+
+  try {
+    const handle = await open(firmwareFilePath(file.id));
+    const { size } = await handle.stat();
+    if (size === file.size) return { size, content: handle.createReadStream() };
+    await handle.close();
+    logger.warn(`Firmware file ${file.id} no longer has its size`);
+  } catch (error) {
+    const cause = describeCause(error, errorCode(error) ?? 'unknown');
+    logger.warn(`Firmware file ${file.id} could not be opened: ${cause}`);
+  }
+  return null;
 }
