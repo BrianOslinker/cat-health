@@ -112,7 +112,8 @@ class PretendBox {
     await this.publish(`${NODE}/${topic}`, payload);
   }
 
-  private checkIn(): Promise<void> {
+  /** Every check-in is followed by `online`, the last before `asleep` too. */
+  private async checkIn(): Promise<void> {
     const checkIn: BoxCheckIn = {
       kind: 'litterbox',
       at: nowSeconds(),
@@ -129,7 +130,8 @@ class PretendBox {
       battery_pct: 78.4,
       rssi: -61,
     };
-    return this.say('stats', JSON.stringify(checkIn));
+    await this.say('stats', JSON.stringify(checkIn));
+    await this.say('status', 'online');
   }
 
   /** Its first check-in still tells of the update before. */
@@ -331,8 +333,13 @@ describe('a battery box from start to finish', () => {
     return notice;
   };
 
-  /** What the box does with a notice: fetch the file and check every byte. */
-  const collect = async ({ code, size, md5, fw }: Notice) => {
+  /**
+   * What the box does with a notice: the corrected check-in, which starting a
+   * download always sends, then fetch the file and check every byte.
+   */
+  const collect = async (box: PretendBox, notice: Notice) => {
+    const { send, code, size, md5, fw } = notice;
+    await box.reports({ send, result: null, reason: null });
     const res = await app.inject({
       method: 'GET',
       url: `/api/firmware/${code}`,
@@ -440,8 +447,7 @@ describe('a battery box from start to finish', () => {
 
     tick(HOUR);
     await box.connects();
-    await box.reports({ send: notice.send, result: null, reason: null });
-    await collect(notice);
+    await collect(box, notice);
     tick(5 * SECOND);
     await box.startsOnTrial(notice);
     await resultsStored(id);
@@ -469,14 +475,15 @@ describe('a battery box from start to finish', () => {
     await box.sendsVisits({ answered: false });
     await visitCount(id, 3);
 
-    await box.wakes([visitRecord()]);
+    const fresh = visitRecord();
+    await box.wakes([fresh]);
 
     // The new visit is the last in the queue, so the repeats are done by then.
     await waitFor(
       async () =>
-        (await visits(id)).filter(
-          ({ data }) => data.type === 'litterbox_use' && !data.time_uncertain,
-        ).length > 1,
+        (await visits(id)).some(({ raw_data }) =>
+          raw_data?.subarray(-fresh.length).equals(fresh),
+        ),
       'the new visit',
     );
     assert.equal((await visits(id)).length, 4);
@@ -486,7 +493,7 @@ describe('a battery box from start to finish', () => {
     const { box, id } = await addedBox();
     const notice = await sendUpdate(id, firmwareImage({ build: NEW_BUILD }));
     await box.connects();
-    await collect(notice);
+    await collect(box, notice);
     await box.startsOnTrial(notice);
     await box.goesBack(notice, 'wifi');
     await waitFor(() => heldNotice() === null, 'the notice to be cleared');
@@ -505,7 +512,7 @@ describe('a battery box from start to finish', () => {
     await box.connects();
     await resultsStored(id);
     assert.deepEqual(await lastSend(id), { state: 'waiting', reason: null });
-    await collect(second);
+    await collect(box, second);
     await box.startsOnTrial(second);
     await box.reports({ send: second.send, result: 'installed', reason: null });
     await box.sleeps();
@@ -524,7 +531,7 @@ describe('a battery box from start to finish', () => {
     const { box, id } = await addedBox();
     const notice = await sendUpdate(id, firmwareImage({ build: NEW_BUILD }));
     await box.connects();
-    await collect(notice);
+    await collect(box, notice);
     await stopApp();
 
     // Nobody hears the box now; the broker keeps the last of each topic.
