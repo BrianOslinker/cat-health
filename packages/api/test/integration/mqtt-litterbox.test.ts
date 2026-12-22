@@ -301,6 +301,15 @@ describe('battery litter box over MQTT', () => {
       assert.equal((await controller()).lastContact()?.awake, true);
     });
 
+    it('knows a box never heard before is awake, whichever message comes first', async () => {
+      await startApp();
+
+      await say(`${NODE}/status`, 'online', true);
+      await say(`${NODE}/stats`, checkIn(), true);
+
+      assert.equal((await controller()).lastContact()?.awake, true);
+    });
+
     it('goes offline when two check-ins and the grace are missed, and comes back', async (t) => {
       const start = secondsAt(Date.now()) * 1000;
       await startApp();

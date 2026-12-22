@@ -54,7 +54,7 @@ export class MqttLitterboxController implements DeviceController {
     this.handleMessage(event);
   private heard: HeardCheckIn | undefined;
   private contact: BoxContact | null = null;
-  /** What the status topic said before there was a contact to put it on. */
+  /** What the box last said, by a live check-in or its status, contact or none. */
   private saidAwake = false;
   private overdue: NodeJS.Timeout | undefined;
   /** Set by an unreadable check-in and cleared by the next good one. */
@@ -147,6 +147,7 @@ export class MqttLitterboxController implements DeviceController {
     this.heard = heard;
     const { checkIn, receivedAtMs, replayed } = heard;
     const previous = this.contact ?? this.storedContact(checkIn.heartbeat_s);
+    if (!replayed) this.saidAwake = true;
     this.setContact(contactFrom(checkIn, receivedAtMs, replayed, previous));
 
     const event: BoxCheckInEvent = { deviceId: this.deviceId, checkIn };
@@ -190,7 +191,7 @@ export class MqttLitterboxController implements DeviceController {
 
   private setContact(contact: BoxContact | null): void {
     if (!contact || contact === this.contact) return;
-    this.contact = contact;
+    this.contact = { ...contact, awake: this.saidAwake };
     if (Date.now() < offlineAtMs(contact)) {
       this.deps.presence.reportOnline(this.deviceId, contact.atMs);
     }
