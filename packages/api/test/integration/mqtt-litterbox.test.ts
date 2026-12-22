@@ -642,6 +642,33 @@ describe('battery litter box over MQTT', () => {
       );
     });
 
+    const offered = async () => {
+      const found = await app.inject({
+        method: 'GET',
+        url: `/api/devices/accounts/${accountId}/discover`,
+      });
+      return found
+        .json<GetDiscoveredDevicesResponseDTO>()
+        .map(({ externalId }) => externalId);
+    };
+
+    for (const latest of ['not json', '{"checks":12}']) {
+      it(`stops offering a node whose latest message is ${latest}`, async () => {
+        await say('cathealth/litterbox3/stats', checkIn(), true);
+        await say('cathealth/litterbox3/stats', latest);
+        assert.deepEqual(await offered(), []);
+
+        await say('cathealth/litterbox3/stats', checkIn());
+        assert.deepEqual(await offered(), ['litterbox3']);
+      });
+    }
+
+    it('offers no node it would refuse to add', async () => {
+      await say('cathealth/litter box/stats', checkIn(), true);
+
+      assert.deepEqual(await offered(), []);
+    });
+
     it('goes by the check-in a node already sent once it is added', async () => {
       await say('cathealth/litterbox3/stats', checkIn(), true);
 

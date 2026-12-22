@@ -1,4 +1,9 @@
-import { BoxCheckInSchema, parseWithSchema, type BoxCheckIn } from 'shared';
+import {
+  BoxCheckInSchema,
+  isValidMqttNode,
+  parseWithSchema,
+  type BoxCheckIn,
+} from 'shared';
 import type { MqttMessageEvent } from '../../EventBus.ts';
 import { checkInTimeMs } from './boxContact.ts';
 
@@ -14,7 +19,10 @@ export interface HeardCheckIn {
 
 /** What a node last said about itself. */
 export interface HeardBox {
+  /** The newest one that could be read. */
   checkIn?: HeardCheckIn;
+  /** Whether its latest `stats`, readable or not, was a litter box check-in. */
+  isLitterbox?: boolean;
   /** From its status topic, whose will says `offline` for a dropped box. */
   awake?: boolean;
 }
@@ -83,19 +91,21 @@ export class HeardBoxes {
       return;
     }
     const checkIn = readCheckIn(event, receivedAtMs);
-    if (checkIn && supersedes(checkIn, box?.checkIn)) {
-      this.boxes.set(node, { ...box, checkIn });
-    }
+    this.boxes.set(node, {
+      ...box,
+      isLitterbox: checkIn !== undefined,
+      ...(checkIn && supersedes(checkIn, box?.checkIn) ? { checkIn } : {}),
+    });
   }
 
   get(node: string): HeardBox | undefined {
     return this.boxes.get(node);
   }
 
-  /** The nodes that have checked in as litter boxes. */
+  /** The nodes that check in as litter boxes and can be added as one. */
   litterboxes(): string[] {
     return [...this.boxes]
-      .filter(([, box]) => box.checkIn !== undefined)
+      .filter(([node, box]) => box.isLitterbox && isValidMqttNode(node))
       .map(([node]) => node);
   }
 }
