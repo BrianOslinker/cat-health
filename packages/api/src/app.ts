@@ -15,6 +15,7 @@ import type { Database } from './database/index.ts';
 import { getMediaPath } from './mediaPaths.ts';
 import petRoutes from './routes/pets.ts';
 import dietaryNeedsRoutes from './routes/dietaryNeeds.ts';
+import { weightStatusRoutes } from './routes/weightStatus.ts';
 import eventRoutes from './routes/events.ts';
 import deviceRoutes from './routes/devices.ts';
 import firmwareRoutes from './routes/firmware.ts';
@@ -184,6 +185,7 @@ export async function buildApp({
 
   await fastify.register(petRoutes, { prefix: '/api/pets' });
   await fastify.register(dietaryNeedsRoutes, { prefix: '/api/pets' });
+  await fastify.register(weightStatusRoutes, { prefix: '/api/pets' });
   await fastify.register(eventRoutes, { prefix: '/api/events' });
   await fastify.register(deviceRoutes, { prefix: '/api/devices' });
   await fastify.register(firmwareRoutes, { prefix: '/api/firmware' });
