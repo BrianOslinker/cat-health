@@ -3,6 +3,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 
 import { decodeLitterboxRawData } from 'shared';
 
+import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import { LitterboxVisitTracker } from '../../src/services/litterbox/LitterboxVisitTracker.ts';
 import {
@@ -19,6 +20,7 @@ import {
   visitWeights,
 } from '../helpers/litterboxVisitFrames.ts';
 import {
+  createTestApp,
   createTestDb,
   destroyTestDb,
   type TestDbContext,
@@ -506,5 +508,134 @@ describe('LitterboxVisitTracker', () => {
       .execute();
     assert.equal(children.length, 1);
     assert.equal(children[0].pet_id, petId);
+  });
+  /** A record with a device verdict that is still no visit to judge. */
+  const refusedFrame = (grams: number[], id = VISIT_ID) =>
+    frameFor(grams, {
+      id,
+      ended: id + Math.round(grams.length / 10),
+      box: { ...trailerFor(grams).box, low_end: true },
+    });
+
+  it('attaches a late refused record with a verdict to the natively scored visit', async () => {
+    runNativeSession(VISIT_ID * 1000 + 500);
+    await sleep(FRAME_WAIT_MS * 3);
+    const [scored] = await deviceEvents();
+
+    const { bytes, frame } = refusedFrame(weights);
+    assert.equal(
+      await tracker.ingestFrame(frame, bytes),
+      'attached_to_existing',
+    );
+    assert.equal(await tracker.ingestFrame(frame, bytes), 'duplicate');
+
+    const events = await deviceEvents();
+    assert.equal(events.length, 1);
+    assert.equal(events[0].raw_data?.[0], 3);
+    assert.ok(events[0].data.type === 'litterbox_use');
+    const { device_verdict, ...judged } = events[0].data;
+    assert.equal(device_verdict?.visit_id, VISIT_ID);
+    assert.deepEqual(judged, scored.data);
+  });
+
+  it('ignores a refused record with a verdict that it has kept unscored', async () => {
+    const { bytes, frame } = refusedFrame(weights);
+    assert.equal(await tracker.ingestFrame(frame, bytes), 'recorded_activity');
+    assert.equal(await tracker.ingestFrame(frame, bytes), 'duplicate');
+
+    const [event, ...rest] = await deviceEvents();
+    assert.equal(rest.length, 0);
+    assert.equal(
+      event.data.type === 'litterbox_use' && event.data.device_verdict,
+      undefined,
+    );
+  });
+
+  it('stores no waste for an unscored record that ends with the cat inside', async () => {
+    const { bytes, frame } = refusedFrame([...weights.slice(0, 150), CAT_G]);
+    await tracker.ingestFrame(frame, bytes);
+
+    const [event] = await deviceEvents();
+    assert.equal(
+      event.data.type === 'litterbox_use' && event.data.elimination_weight,
+      0,
+    );
+  });
+
+  const continuation = (id: number, grams: number[]) =>
+    frameFor(grams, {
+      id,
+      ended: id + 15,
+      duration: 15,
+      continued: true,
+      visit: null,
+    });
+
+  const storedWaste = async () =>
+    (await deviceEvents()).map(
+      (event) =>
+        event.data.type === 'litterbox_use' && event.data.elimination_weight,
+    );
+
+  it('does not patch an earlier visit when the continued one was kept unscored', async () => {
+    const visit = frameFor(weights);
+    await tracker.ingestFrame(visit.frame, visit.bytes);
+    const firstHalf = refusedFrame(
+      [...weights.slice(0, 150), CAT_G],
+      VISIT_ID + 600,
+    );
+    await tracker.ingestFrame(firstHalf.frame, firstHalf.bytes);
+
+    const leaving = continuation(VISIT_ID + 730, [CAT_G, 400, 55, 55, 55]);
+    assert.equal(
+      await tracker.ingestFrame(leaving.frame, leaving.bytes),
+      'recorded_activity',
+    );
+    assert.deepEqual(await storedWaste(), [30, 0, 55]);
+  });
+
+  it('patches the visit through a chain of continued records', async () => {
+    const sitting = frameFor([...weights.slice(0, 150), CAT_G, CAT_G, CAT_G]);
+    await tracker.ingestFrame(sitting.frame, sitting.bytes);
+    const stillSitting = continuation(VISIT_ID + 130, [CAT_G, CAT_G, CAT_G]);
+    await tracker.ingestFrame(stillSitting.frame, stillSitting.bytes);
+
+    const leaving = continuation(VISIT_ID + 260, [CAT_G, 400, 31, 31, 31]);
+    assert.equal(
+      await tracker.ingestFrame(leaving.frame, leaving.bytes),
+      'patched_continued',
+    );
+    assert.equal((await storedWaste())[0], 31);
+  });
+
+  it('serves a visit judged under limits that were later tightened', async () => {
+    const { bytes, frame } = frameFor(weights);
+    await tracker.ingestFrame(frame, bytes);
+    const [visit] = await deviceEvents();
+    assert.ok(visit.data.type === 'litterbox_use' && visit.data.analysis);
+    const { analysis } = visit.data;
+    await ctx.db
+      .updateTable('event')
+      .set({
+        data: {
+          ...visit.data,
+          analysis: {
+            ...analysis,
+            box: { ...analysis.box, wobble_threshold_g: 500, min_still_s: 90 },
+          },
+        },
+      })
+      .where('id', '=', visit.id)
+      .execute();
+
+    const app = await createTestApp(ctx, {
+      integrationManager: createTestIntegrationManager(ctx.db),
+    });
+    try {
+      const res = await app.inject({ url: `/api/events/${visit.id}` });
+      assert.equal(res.statusCode, 200, res.body);
+    } finally {
+      await app.close();
+    }
   });
 });

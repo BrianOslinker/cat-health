@@ -247,7 +247,6 @@ export class LitterboxVisitTracker {
     }
 
     const existing = await this.findEventNear(startTime, trailer.id);
-    const lastWeightG = frame.weights[frame.weights.length - 1];
     const rawData = async () =>
       Buffer.from(
         encodeLitterboxRawData({
@@ -295,7 +294,15 @@ export class LitterboxVisitTracker {
       weights: frame.weights,
       deviceVisit: frame,
     };
-    if (!shouldJudge(decoded)) return keepUnscored();
+    // A record that is no visit to judge is kept unscored, unless a native
+    // session was scored before it arrived: that verdict stands, and takes the
+    // samples and what the device made of them.
+    const lateForScoredSession =
+      frame.trailer.visit !== null &&
+      existing?.data.type === 'litterbox_use' &&
+      !existing.data.device_verdict &&
+      existing.raw_data?.[0] === 2;
+    if (!shouldJudge(decoded) && !lateForScoredSession) return keepUnscored();
 
     const deviceVerdict = deviceVerdictOf(frame);
     if (existing) {
@@ -319,10 +326,7 @@ export class LitterboxVisitTracker {
       return 'attached_to_existing';
     }
 
-    // A cat still on the scale when the device closed its event leaves the
-    // waste unknown until the record that continues this one arrives.
-    const catInsideG = smallestCatWeightG(trailer.config.cat_weights);
-    const catInside = catInsideG !== null && lastWeightG > 0.5 * catInsideG;
+    const catInside = catStillInside(frame);
     const sampleRateHz = deriveLitterboxSampleRateHz(frame);
 
     await this.recordVisit({
@@ -365,9 +369,9 @@ export class LitterboxVisitTracker {
       data: {
         type: 'litterbox_use',
         elimination_type: 'no_elimination',
-        elimination_weight: Math.round(
-          Math.max(0, frame.weights[frame.weights.length - 1]),
-        ),
+        elimination_weight: catStillInside(frame)
+          ? 0
+          : Math.round(Math.max(0, frame.weights[frame.weights.length - 1])),
         duration: frame.trailer.duration,
         sample_rate_hz: deriveLitterboxSampleRateHz(frame),
         segments: null,
@@ -390,7 +394,7 @@ export class LitterboxVisitTracker {
   ): Promise<boolean> {
     const previous = await this.deps.db
       .selectFrom('event')
-      .select(['id', 'data'])
+      .select(['id', 'data', 'timestamp'])
       .where('device_id', '=', this.deviceId)
       .where('type', '=', 'litterbox_use')
       .where(sql<boolean>`json_extract(data, '$.device_verdict') is not null`)
@@ -404,6 +408,10 @@ export class LitterboxVisitTracker {
       .executeTakeFirst();
     if (!previous || previous.data.type !== 'litterbox_use') {
       log('continues a visit that was never recorded');
+      return false;
+    }
+    if (await this.hasUnscoredFirstHalf(previous.timestamp, startTime)) {
+      log('continues a record that was kept unscored');
       return false;
     }
     const lastWeightG = frame.weights[frame.weights.length - 1];
@@ -421,6 +429,31 @@ export class LitterboxVisitTracker {
       .execute();
     log(`waste ${eliminationWeight} g patched onto event ${previous.id}`);
     return true;
+  }
+
+  /**
+   * Whether a record kept unscored between two moments could be the first half
+   * of a long sit. Other continued records are later parts of one.
+   */
+  private async hasUnscoredFirstHalf(
+    after: Date,
+    before: Date,
+  ): Promise<boolean> {
+    const between = await this.deps.db
+      .selectFrom('event')
+      .select(['data', 'raw_data'])
+      .where('device_id', '=', this.deviceId)
+      .where('type', '=', 'litterbox_use')
+      .where('parent_event_id', 'is', null)
+      .where('timestamp', '>', after)
+      .where('timestamp', '<', before)
+      .execute();
+    return between.some(({ data, raw_data }) => {
+      if (data.type !== 'litterbox_use' || data.device_verdict) return false;
+      if (raw_data?.[0] !== 3) return false;
+      const trailer = decodeLitterboxRawData(raw_data)?.deviceVisit?.trailer;
+      return trailer !== undefined && !trailer.continued;
+    });
   }
 
   /**
@@ -664,6 +697,15 @@ function holdsOtherRecord(rawData: Buffer | null, recordId: number): boolean {
   if (recordId === 0 || rawData?.[0] !== 3) return false;
   const storedId = decodeLitterboxRawData(rawData)?.deviceVisit?.trailer.id;
   return storedId !== undefined && storedId !== 0 && storedId !== recordId;
+}
+
+/**
+ * A cat still on the scale when the device closed its record leaves the waste
+ * unknown until the record that continues this one arrives.
+ */
+function catStillInside(frame: DecodedLitterboxVisitFrame): boolean {
+  const catG = smallestCatWeightG(frame.trailer.config.cat_weights);
+  return catG !== null && frame.weights[frame.weights.length - 1] > 0.5 * catG;
 }
 
 /** Smallest configured cat, in grams; null when the device knows no cats. */

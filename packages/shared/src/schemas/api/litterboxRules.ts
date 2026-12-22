@@ -12,14 +12,29 @@ export const CatWeightMethodSchema = Type.Union([
 ]);
 export type CatWeightMethod = Static<typeof CatWeightMethodSchema>;
 
-export const LitterboxBoxRulesSchema = Type.Object({
-  wobble_threshold_g: Type.Number(WOBBLE_THRESHOLD_G),
-  merge_gap_s: Type.Number(MERGE_GAP_S),
-  min_still_s: Type.Number(STILL_S),
-  min_still_with_waste_s: Type.Number(STILL_S),
-  /** Null means no movement limit. */
-  max_movement_g: Type.Union([Type.Number(MAX_MOVEMENT_G), Type.Null()]),
-  cat_weight_method: CatWeightMethodSchema,
+type Limits = { minimum: number; maximum: number };
+
+const boxRulesSchema = (limits: {
+  wobbleThresholdG?: Limits;
+  mergeGapS?: Limits;
+  stillS?: Limits;
+  maxMovementG?: Limits;
+}) =>
+  Type.Object({
+    wobble_threshold_g: Type.Number(limits.wobbleThresholdG),
+    merge_gap_s: Type.Number(limits.mergeGapS),
+    min_still_s: Type.Number(limits.stillS),
+    min_still_with_waste_s: Type.Number(limits.stillS),
+    /** Null means no movement limit. */
+    max_movement_g: Type.Union([Type.Number(limits.maxMovementG), Type.Null()]),
+    cat_weight_method: CatWeightMethodSchema,
+  });
+
+export const LitterboxBoxRulesSchema = boxRulesSchema({
+  wobbleThresholdG: WOBBLE_THRESHOLD_G,
+  mergeGapS: MERGE_GAP_S,
+  stillS: STILL_S,
+  maxMovementG: MAX_MOVEMENT_G,
 });
 export type LitterboxBoxRules = Static<typeof LitterboxBoxRulesSchema>;
 
@@ -32,14 +47,17 @@ export const DEFAULT_LITTERBOX_BOX_RULES: LitterboxBoxRules = {
   cat_weight_method: 'steadiest',
 };
 
-export const LitterboxPetRulesSchema = Type.Object({
-  rule: Type.Union([Type.Literal('wobble'), Type.Literal('duration')]),
-  longest_pee_s: Type.Number(STILL_S),
-  /** Null inherits the box's value. */
-  min_still_s: Type.Union([Type.Number(STILL_S), Type.Null()]),
-  /** Null inherits the box's value. */
-  min_still_with_waste_s: Type.Union([Type.Number(STILL_S), Type.Null()]),
-});
+const petRulesSchema = (stillS?: Limits) =>
+  Type.Object({
+    rule: Type.Union([Type.Literal('wobble'), Type.Literal('duration')]),
+    longest_pee_s: Type.Number(stillS),
+    /** Null inherits the box's value. */
+    min_still_s: Type.Union([Type.Number(stillS), Type.Null()]),
+    /** Null inherits the box's value. */
+    min_still_with_waste_s: Type.Union([Type.Number(stillS), Type.Null()]),
+  });
+
+export const LitterboxPetRulesSchema = petRulesSchema(STILL_S);
 export type LitterboxPetRules = Static<typeof LitterboxPetRulesSchema>;
 
 export const DEFAULT_LITTERBOX_PET_RULES: LitterboxPetRules = {
@@ -49,12 +67,15 @@ export const DEFAULT_LITTERBOX_PET_RULES: LitterboxPetRules = {
   min_still_with_waste_s: null,
 };
 
-/** The rules that produced a verdict, stored with it. */
+/**
+ * The rules that produced a verdict, stored with it. No limits on the numbers:
+ * they are what was in effect then, whatever may be saved now.
+ */
 export const LitterboxAnalysisRecordSchema = Type.Object({
   rules_version: Type.Number(),
-  box: LitterboxBoxRulesSchema,
+  box: boxRulesSchema({}),
   /** Null when no cat was matched or chosen. */
-  pet: Type.Union([LitterboxPetRulesSchema, Type.Null()]),
+  pet: Type.Union([petRulesSchema(), Type.Null()]),
 });
 export type LitterboxAnalysisRecord = Static<
   typeof LitterboxAnalysisRecordSchema
