@@ -1,9 +1,7 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
-import type { LitterboxUseEliminationType } from 'shared';
+import { DOT_COLORS, type LitterboxDotType } from './litterboxDotColors';
 import './LitterboxDotGrid.css';
-
-export type LitterboxDotType = Exclude<LitterboxUseEliminationType, 'both'>;
 
 export type LitterboxDotGridColumnFooterVariant = 'dow' | 'date' | 'month';
 
@@ -31,13 +29,6 @@ interface LitterboxDotGridProps extends React.ComponentProps<'div'> {
   maxHeight?: number | string;
   onColumnClick?: (column: LitterboxDotGridColumn) => void;
 }
-
-const DOT_COLORS: Record<LitterboxDotType, string> = {
-  urination: 'var(--color-litterbox-urination)',
-  defecation: 'var(--color-litterbox-defecation)',
-  no_elimination: 'var(--color-text-muted)',
-  unknown: 'var(--color-border)',
-};
 
 const LitterboxDotGrid = React.forwardRef<
   HTMLDivElement,

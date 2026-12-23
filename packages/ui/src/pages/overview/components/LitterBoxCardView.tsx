@@ -1,15 +1,8 @@
 import * as React from 'react';
 import { Link } from 'react-router';
-import {
-  ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  Toilet,
-  TriangleAlert,
-} from 'lucide-react';
+import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { Card, CardAction, CardHeader, CardTitle } from '@/components/ui/Card';
 import type { LitterTrust, LitterVerdict } from '../useLitterWording';
-import LitterDayGrid, { type LitterDayGridProps } from './LitterDayGrid';
 import LitterLastVisits, {
   type LitterLastVisitsProps,
 } from './LitterLastVisits';
@@ -22,10 +15,8 @@ export type LitterBoxCardState =
   | {
       status: 'data';
       verdict: LitterVerdict;
-      today: string | null;
       trust: LitterTrust | null;
       lastVisits: Pick<LitterLastVisitsProps, 'pee' | 'poop'>;
-      grid: Omit<LitterDayGridProps, 'className'>;
     };
 
 export interface LitterBoxCardViewProps {
@@ -50,7 +41,6 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
 }) => (
   <Card className="litter-box-card" isLoading={state.status === 'loading'}>
     <CardHeader>
-      <Toilet aria-hidden="true" />
       <CardTitle role="heading" aria-level={2}>
         {labels.title}
       </CardTitle>
@@ -73,24 +63,17 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
     )}
     {state.status === 'data' && (
       <div className="litter-box-card-body">
-        <div>
-          <LitterVerdictBlock
-            heading={state.verdict.title}
-            level={3}
-            text={state.verdict.text}
-            today={state.today}
-            isOutside={state.verdict.isOutside}
-          />
-          {state.trust && <TrustLine {...state.trust} />}
-        </div>
-        <div>
-          <LitterLastVisits {...state.lastVisits} />
-          <LitterDayGrid {...state.grid} />
-        </div>
+        <LitterVerdictBlock
+          heading={state.verdict.title}
+          level={3}
+          text={state.verdict.text}
+          isOutside={state.verdict.isOutside}
+        />
+        <LitterLastVisits {...state.lastVisits} />
+        {state.trust && <TrustLine {...state.trust} />}
       </div>
     )}
     <Link className="litter-box-card-vet" to={`${DETAILS_PATH}#vet`}>
-      <CircleAlert size={18} aria-hidden="true" />
       <span>
         {labels.vetLine} <strong>{labels.vetAction}</strong>
       </span>
@@ -100,17 +83,10 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
 );
 
 function TrustLine({ lines, isWorking }: LitterTrust) {
+  if (isWorking) return <p className="litter-box-card-working">{lines}</p>;
   return (
-    <div
-      className={
-        isWorking ? 'litter-box-card-trust' : 'litter-box-card-trust warning'
-      }
-    >
-      {isWorking ? (
-        <CircleCheck size={18} aria-hidden="true" />
-      ) : (
-        <TriangleAlert size={18} aria-hidden="true" />
-      )}
+    <div className="litter-box-card-trust">
+      <TriangleAlert size={18} aria-hidden="true" />
       <div>
         {lines.map((line) => (
           <p key={line}>{line}</p>

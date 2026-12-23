@@ -79,14 +79,6 @@ export const LitterSummaryResponseSchema = Type.Object({
   pees: Type.Array(LitterPeeSchema),
   /** Pees in `days` that left next to nothing and are not counted, oldest first. */
   small_pees: Type.Array(Type.String({ format: 'date-time' })),
-  /** The good days among `days`, added up. */
-  totals: Type.Object({
-    days: Type.Integer(),
-    pees: Type.Integer(),
-    poops: Type.Integer(),
-    no_poop_days: Type.Integer(),
-    typical_ml: orNull(Type.Integer()),
-  }),
   /** Pees and poops in `days` no cat was matched to, newest first. */
   unassigned: Type.Array(
     Type.Object({

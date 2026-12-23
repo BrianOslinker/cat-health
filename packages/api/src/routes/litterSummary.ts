@@ -53,7 +53,7 @@ export const litterSummaryRoutes: FastifyPluginAsyncTypebox = async (
 };
 
 function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
-  const { comparison, totals } = summary;
+  const { comparison } = summary;
   return {
     verdict: comparison.verdict,
     good_days: comparison.goodDays,
@@ -84,13 +84,6 @@ function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
     })),
     pees: summary.pees,
     small_pees: summary.smallPees,
-    totals: {
-      days: totals.days,
-      pees: totals.pees,
-      poops: totals.poops,
-      no_poop_days: totals.noPoopDays,
-      typical_ml: totals.typicalMl,
-    },
     unassigned: summary.unassigned.map((visit) => ({
       event_id: visit.id,
       timestamp: visit.timestamp.toISOString(),

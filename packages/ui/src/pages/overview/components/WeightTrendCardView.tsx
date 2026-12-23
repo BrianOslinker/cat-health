@@ -18,7 +18,8 @@ export type WeightTrendCardState =
       /** Right edge of the plotted time range, in epoch ms. */
       rangeEnd: number;
       untrackedIntervals: UntrackedIntervalDTO[];
-      trend: WeightTrend;
+      /** The arrow beside the weight; null leaves it out. */
+      trend: WeightTrend | null;
       /** Preformatted header weight (e.g. "4.20 kg"), or null when untracked. */
       headerWeightLabel: string | null;
       /** Preformatted relative/short timestamp for the header weight. */
@@ -327,7 +328,7 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
       <CardHeader>
         <Scale style={{ marginRight: 'auto' }} />
         <div className="weight-trend-info">
-          <ArrowRight className={cn('trend-icon', trend)} />
+          {trend && <ArrowRight className={cn('trend-icon', trend)} />}
           <div
             className={cn('weight-value', {
               'weight-value--untracked': headerWeightLabel == null,

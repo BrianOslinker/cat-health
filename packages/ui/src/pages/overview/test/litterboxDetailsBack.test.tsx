@@ -22,11 +22,13 @@ const NO_VISITS: LitterboxTrendsResponseDTO = {
   lastPoop: null,
 };
 
+let visits = NO_VISITS;
+
 /* Installed for the life of the process, so no request reaches the network. */
 apiClient.defaults.adapter = async (config) => {
   if (config.url?.endsWith('/litter-summary')) throw new Error('not here');
   return {
-    data: config.url?.endsWith('/weight-status') ? [] : NO_VISITS,
+    data: config.url?.endsWith('/weight-status') ? [] : visits,
     status: 200,
     statusText: 'OK',
     headers: {},
@@ -38,6 +40,7 @@ const queryClients: QueryClient[] = [];
 
 afterEach(() => {
   cleanup();
+  visits = NO_VISITS;
   for (const client of queryClients.splice(0)) {
     client.clear();
   }
@@ -91,6 +94,41 @@ async function renderColdStart() {
     </QueryClientProvider>,
   );
 }
+
+describe('LitterboxDetails timeline', () => {
+  it('opens at today and says what its marks mean', async () => {
+    visits = {
+      ...NO_VISITS,
+      days: [
+        {
+          date: '2026-05-04',
+          tracked: true,
+          events: [
+            {
+              type: 'urination',
+              timestamp: '2026-05-04T08:00:00.000Z',
+              straining: true,
+            },
+          ],
+        },
+      ],
+    };
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get: () => 900,
+    });
+    try {
+      await renderColdStart();
+      assert.ok(await screen.findByText('ringed: little or nothing left'));
+      const timeline = document.querySelector(
+        '.litterbox-details-dot-timeline',
+      );
+      assert.equal(timeline?.scrollLeft, 900);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth');
+    }
+  });
+});
 
 describe('LitterboxDetails back navigation', () => {
   it('returns to the overview index on a cold start', async () => {

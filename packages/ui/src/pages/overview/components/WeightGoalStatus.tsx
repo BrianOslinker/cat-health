@@ -14,7 +14,7 @@ export interface WeightGoalStatusProps {
   /** The bar from the goal to her weight; null when there is no reading to place. */
   bar: { position: number; goalLabel: string } | null;
   /** A slow loss, said under the goal; a fast one takes its place. */
-  note?: { title: string; loss: string; action: string } | null;
+  note?: { title: string; text: string } | null;
 }
 
 /** What the weight card says under the weight: the warning, or how far she is from her goal. */
@@ -64,8 +64,7 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
       {note && (
         <Callout tone="info" className="weight-goal-alert weight-goal-note">
           <strong>{note.title}</strong>
-          <span>{note.loss}</span>
-          <span>{note.action}</span>
+          <span>{note.text}</span>
         </Callout>
       )}
     </div>

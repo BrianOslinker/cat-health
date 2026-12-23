@@ -7,8 +7,8 @@ import './LitterLastVisits.css';
 interface LastVisit {
   label: string;
   elapsed: string;
-  /** When it was, where there is room to say. */
-  at?: string;
+  /** A quieter line under it. */
+  detail?: string;
 }
 
 interface LitterLastVisitsProps extends React.ComponentProps<'dl'> {
@@ -33,7 +33,7 @@ const LitterLastVisits = React.forwardRef<
         </dt>
         <dd>
           {visit.elapsed}
-          {visit.at && <small>{visit.at}</small>}
+          {visit.detail && <small>{visit.detail}</small>}
         </dd>
       </div>
     ))}

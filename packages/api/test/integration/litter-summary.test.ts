@@ -226,11 +226,10 @@ describe('pet litter summary', () => {
       elimination_weight: 90,
       timestamp: noon(1),
     });
-    const { pees, totals } = await summary();
+    const { days, pees } = await summary();
     assert.equal(pees[0].ml, null);
-    assert.equal(totals.pees, 1);
-    assert.equal(totals.poops, 1);
-    assert.equal(totals.typical_ml, null);
+    assert.equal(days[12].pees, 1);
+    assert.equal(days[12].poops, 1);
   });
 
   it('turns the weight of a pee into millilitres', async () => {
@@ -240,7 +239,7 @@ describe('pet litter summary', () => {
       elimination_weight: 63,
       timestamp: noon(1),
     });
-    assert.equal((await summary()).totals.typical_ml, 60);
+    assert.equal((await summary()).pees[0].ml, 60);
   });
 
   it('tells apart a pee that left next to nothing', async () => {
@@ -293,15 +292,15 @@ describe('pet litter summary', () => {
     );
   });
 
-  it('leaves today out of the totals', async () => {
+  it('leaves today out of the full days', async () => {
     await addBox('Only', 40);
     await insertLitterboxEvent(ctx.db, {
       pet_id: petId,
       timestamp: new Date(),
     });
-    const { days, totals } = await summary();
+    const { days, good_days } = await summary();
     assert.equal(days[13].pees, 1);
-    assert.equal(totals.pees, 0);
+    assert.equal(good_days, 39);
   });
 
   it('says today is incomplete while a box is offline', async () => {
@@ -322,10 +321,10 @@ describe('pet litter summary', () => {
       device_id,
       timestamp: noon(1),
     });
-    const { unassigned, totals } = await summary();
+    const { days, unassigned } = await summary();
     assert.equal(unassigned[0].event_id, visit.id);
     assert.equal(unassigned[0].device_name, 'Only');
-    assert.equal(totals.pees, 0);
+    assert.equal(days[12].pees, 0);
   });
 
   it('does not list a visit that left nothing', async () => {

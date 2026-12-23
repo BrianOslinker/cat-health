@@ -1,20 +1,15 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation } from 'react-router';
-import { ChevronRight, Scale } from 'lucide-react';
+import { useLocation } from 'react-router';
 import { fromZonedTime } from 'date-fns-tz';
 import type { GetPetResponseDTO, LitterSummaryResponseDTO } from 'shared';
 
 import EventDetailsModal from '@/components/events/EventDetailsModal';
 import { Button } from '@/components/ui/Button';
 import { Card, CardTitle } from '@/components/ui/Card';
-import { ReadoutGrid } from '@/components/ui/ReadoutGrid';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useEvent } from '@/hooks/queries/eventQueries';
-import {
-  useLitterSummary,
-  useWeightStatuses,
-} from '@/hooks/queries/petQueries';
+import { useLitterSummary } from '@/hooks/queries/petQueries';
 import { useLitterDayColumns } from '../useLitterDayColumns';
 import { useLitterWording } from '../useLitterWording';
 import FountainNote from './FountainNote';
@@ -70,9 +65,8 @@ const LitterSummarySections: React.FC<{ pet: GetPetResponseDTO }> = ({
           action={t('litter_box.vet_action')}
           detail={t('litter_box.vet_detail')}
         />
-        <WeightLink petId={pet.id} />
+        {summary && <DaysCard summary={summary} wording={wording} />}
       </div>
-      {summary && <DaysCard summary={summary} wording={wording} />}
       {summary && <AmountCard summary={summary} wording={wording} />}
       <FountainNote />
     </div>
@@ -114,12 +108,12 @@ function Standing({ summary, wording }: SectionProps) {
         pee={{
           label: t('litter_box.last_pee'),
           elapsed: wording.elapsed(summary.last_pee),
-          at: wording.at(summary.last_pee),
+          detail: wording.at(summary.last_pee),
         }}
         poop={{
           label: t('litter_box.last_poop'),
           elapsed: wording.elapsed(summary.last_poop),
-          at: wording.at(summary.last_poop),
+          detail: wording.at(summary.last_poop),
         }}
       />
       <LitterBoxList
@@ -176,50 +170,14 @@ function UnassignedRow({ summary, wording }: SectionProps) {
   );
 }
 
-function WeightLink({ petId }: { petId: number }) {
-  const { t } = useTranslation();
-  const { formatNumber } = useFormatters();
-  const { data: statuses } = useWeightStatuses();
-  const latest = statuses?.find((status) => status.pet_id === petId)?.latest;
-
-  return (
-    <Link className="litter-summary-weight" to="/">
-      <Scale size={20} aria-hidden="true" />
-      <span>
-        <strong>
-          {latest
-            ? t('litter_box.weight_link', {
-                weight: t('weight_goal.kilograms', {
-                  weight: formatNumber(latest.weight_g / 1000, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  }),
-                }),
-              })
-            : t('litter_box.weight_link_empty')}
-        </strong>
-        <small>{t('litter_box.weight_link_detail')}</small>
-      </span>
-      <ChevronRight size={18} aria-hidden="true" />
-    </Link>
-  );
-}
-
 function DaysCard({ summary, wording }: SectionProps) {
   const { t } = useTranslation();
-  const { formatNumber } = useFormatters();
   const toGrid = useLitterDayColumns(PAGE_DAYS);
-  const { totals, days, boxes_changed_on } = summary;
-  const today = days.at(-1)?.date;
-  const fullDays = days.filter(
-    (day) =>
-      day.tracked &&
-      day.date !== today &&
-      (boxes_changed_on === null || day.date > boxes_changed_on),
-  );
-  const first = fullDays.at(0);
-  const last = fullDays.at(-1);
-  const hasBreak = days.some((day) => day.date === boxes_changed_on);
+  const { days, boxes_changed_on } = summary;
+  /* A change today has nothing after it to compare. */
+  const hasBreak = days
+    .slice(0, -1)
+    .some((day) => day.date === boxes_changed_on);
 
   return (
     <Card>
@@ -227,39 +185,13 @@ function DaysCard({ summary, wording }: SectionProps) {
         {t('litter_box.days_title')}
       </CardTitle>
       <LitterDayGrid {...toGrid(summary)} />
-      {totals.days > 0 && (
-        <ReadoutGrid
-          readouts={[
-            {
-              key: 'pees',
-              label: t('litter_box.total_pees'),
-              value: formatNumber(totals.pees),
-            },
-            {
-              key: 'poops',
-              label: t('litter_box.total_poops'),
-              value: formatNumber(totals.poops),
-            },
-            {
-              key: 'no-poop',
-              label: t('litter_box.total_no_poop_days'),
-              value: formatNumber(totals.no_poop_days),
-            },
-          ]}
-        />
+      {hasBreak && boxes_changed_on !== null && (
+        <p className="litter-summary-note">
+          {t('litter_box.days_break', {
+            date: wording.formatDay(boxes_changed_on),
+          })}
+        </p>
       )}
-      <p className="litter-summary-note">
-        {totals.days > 0 && first && last
-          ? t('litter_box.totals_range', {
-              count: totals.days,
-              from: wording.formatDay(first.date),
-              to: wording.formatDay(last.date),
-            })
-          : boxes_changed_on === today
-            ? t('litter_box.totals_start')
-            : t('litter_box.totals_none')}{' '}
-        {hasBreak && totals.days > 0 && t('litter_box.totals_break')}
-      </p>
     </Card>
   );
 }
@@ -267,7 +199,7 @@ function DaysCard({ summary, wording }: SectionProps) {
 function AmountCard({ summary, wording }: SectionProps) {
   const { t } = useTranslation();
   const { formatNumber, timezone } = useFormatters();
-  const { days, totals, boxes_changed_on } = summary;
+  const { days, boxes_changed_on } = summary;
   const first = days[0].date;
   const start = fromZonedTime(`${first}T00:00:00`, timezone).getTime();
   const span = days.length * DAY_MS;
@@ -341,20 +273,6 @@ function AmountCard({ summary, wording }: SectionProps) {
             }}
           />
         </div>
-      )}
-      {totals.typical_ml !== null && (
-        <ReadoutGrid
-          columns={1}
-          readouts={[
-            {
-              key: 'typical',
-              label: t('litter_box.typical_size'),
-              value: t('litter_box.about_ml', {
-                ml: formatNumber(totals.typical_ml),
-              }),
-            },
-          ]}
-        />
       )}
       <p className="litter-summary-note">{t('litter_box.amount_note')}</p>
     </Card>

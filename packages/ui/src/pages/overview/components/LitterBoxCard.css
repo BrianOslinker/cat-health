@@ -17,27 +17,10 @@
   }
 
   .litter-box-card-body {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: var(--space-md);
-
-    > div {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-md);
-      min-width: 0;
-    }
-  }
-
-  /* Two columns of the overview grid, once it has that many to give. */
-  @media (min-width: 768px) {
-    grid-column: span 2;
-  }
-
-  @media (min-width: 1024px) {
-    .litter-box-card-body {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-xl);
-    }
+    min-width: 0;
   }
 
   .litter-box-card-note {
@@ -47,37 +30,36 @@
     color: var(--color-text-light);
   }
 
+  .litter-box-card-working {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-light);
+  }
+
   .litter-box-card-trust {
     display: flex;
     gap: var(--space-xs);
+    padding: var(--space-sm);
+    border-radius: var(--radius-lg);
+    background: color-mix(
+      in srgb,
+      var(--color-warning) 12%,
+      var(--color-surface)
+    );
     font-size: var(--text-sm);
     font-weight: var(--font-semibold);
 
     svg {
       flex: none;
-      color: var(--color-text-light);
+      color: color-mix(
+        in srgb,
+        var(--color-warning) var(--glyph-ink),
+        var(--color-text)
+      );
     }
 
     p {
       margin: 0;
-    }
-
-    &.warning {
-      padding: var(--space-sm);
-      border-radius: var(--radius-lg);
-      background: color-mix(
-        in srgb,
-        var(--color-warning) 12%,
-        var(--color-surface)
-      );
-
-      svg {
-        color: color-mix(
-          in srgb,
-          var(--color-warning) var(--glyph-ink),
-          var(--color-text)
-        );
-      }
     }
   }
 
@@ -95,6 +77,10 @@
 
     span {
       flex: 1;
+    }
+
+    strong {
+      display: block;
     }
 
     svg {

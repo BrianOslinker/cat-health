@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatRelative } from 'date-fns';
+import { addDays, differenceInDays, formatRelative } from 'date-fns';
 import type { WeightStatusDTO } from 'shared';
 import {
   usePetWeightTrends,
@@ -108,7 +108,8 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       // buckets that drive `todayTracked`, so a stale day renders as one hatch
       // block instead of fragmented hour-by-hour blips.
       untrackedIntervals: weightData.untrackedDayIntervals,
-      trend,
+      /* Two weeks can look flat, or up, beside a loss worth a word. */
+      trend: status?.slow_loss || status?.alert ? null : trend,
       headerWeightLabel,
       timeLabel,
     };
@@ -122,13 +123,16 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
   }: WeightStatusDTO): WeightGoalStatusProps['note'] =>
     slow_loss && {
       title: t('weight_goal.slow_title'),
-      loss: t('weight_goal.slow_loss', {
+      text: t('weight_goal.slow_loss_brief', {
         grams: formatNumber(toShownGrams(slow_loss.loss_g)),
         percent: formatNumber(slow_loss.loss_percent),
-        from: formatDay(slow_loss.before_from),
-        to: formatDay(slow_loss.before_to),
+        date: formatDayMonth(
+          middleOf(
+            parseCalendarDate(slow_loss.before_from, timezone),
+            parseCalendarDate(slow_loss.before_to, timezone),
+          ),
+        ),
       }),
-      action: t('weight_goal.slow_mention_vet'),
     };
 
   /** `hasReading` is whether the card shows a weight for the bar to stand for. */
@@ -199,7 +203,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       ? `${goal.alert.title}. ${goal.alert.loss} ${goal.alert.action}`
       : goal?.label,
     goal?.bar?.goalLabel,
-    goal?.note && `${goal.note.title}. ${goal.note.loss} ${goal.note.action}`,
+    goal?.note && `${goal.note.title}. ${goal.note.text}`,
   ]
     .filter(Boolean)
     .join(', ');
@@ -228,5 +232,9 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
     </>
   );
 };
+
+function middleOf(from: Date, to: Date): Date {
+  return addDays(from, Math.floor(differenceInDays(to, from) / 2));
+}
 
 export default WeightTrendCard;

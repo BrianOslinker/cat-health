@@ -24,13 +24,42 @@ export interface LitterTrust {
 }
 
 const COMPARED = {
-  usual: { title: 'litter_box.usual_title', text: 'litter_box.compared_usual' },
-  fewer: { title: 'litter_box.fewer_title', text: 'litter_box.compared_fewer' },
-  more: { title: 'litter_box.more_title', text: 'litter_box.compared_more' },
+  usual: {
+    title: 'litter_box.usual_title',
+    full: 'litter_box.compared_usual',
+    brief: 'litter_box.compared_usual_brief',
+  },
+  fewer: {
+    title: 'litter_box.fewer_title',
+    full: 'litter_box.compared_fewer',
+    brief: 'litter_box.compared_fewer_brief',
+  },
+  more: {
+    title: 'litter_box.more_title',
+    full: 'litter_box.compared_more',
+    brief: 'litter_box.compared_more_brief',
+  },
 } as const satisfies Record<
   string,
-  { title: TranslationKey; text: TranslationKey }
+  { title: TranslationKey; full: TranslationKey; brief: TranslationKey }
 >;
+
+const ADVICE = {
+  fewer: {
+    full: 'litter_box.fewer_advice',
+    brief: 'litter_box.fewer_advice_brief',
+  },
+  more: {
+    full: 'litter_box.more_advice',
+    brief: 'litter_box.more_advice_brief',
+  },
+} as const satisfies Record<
+  string,
+  { full: TranslationKey; brief: TranslationKey }
+>;
+
+/** The card is brief; the page has room for the full days and the longer advice. */
+type Length = 'full' | 'brief';
 
 /** Past this a weekday alone could mean two dates. */
 const WEEKDAY_NAMES_DAYS = 6;
@@ -89,16 +118,22 @@ export function useLitterWording(petName: string) {
   };
 
   /** The rates alone; what to do about them is the verdict's to say. */
-  const comparison = (summary: LitterSummaryResponseDTO): LitterVerdict => {
+  const comparison = (
+    summary: LitterSummaryResponseDTO,
+    length: Length = 'full',
+  ): LitterVerdict => {
     const { verdict, recent_pees, usual_pees_per_day } = summary;
     if (verdict === 'learning') {
       return {
         title: t('litter_box.learning_title'),
-        text: t('litter_box.learning_text', {
-          pet: petName,
-          done: summary.good_days,
-          needed: summary.compare_after_days,
-        }),
+        text:
+          length === 'brief'
+            ? t('litter_box.learning_brief', { pet: petName })
+            : t('litter_box.learning_text', {
+                pet: petName,
+                done: summary.good_days,
+                needed: summary.compare_after_days,
+              }),
         isOutside: false,
       };
     }
@@ -115,9 +150,10 @@ export function useLitterWording(petName: string) {
     }
     return {
       title: t(COMPARED[verdict].title),
-      text: t(COMPARED[verdict].text, {
+      text: t(COMPARED[verdict][length], {
         recent: formatPerDay(recent_pees.per_day),
         days: recent_pees.days,
+        weeks: Math.round(recent_pees.days / 7),
         before: formatPerDay(usual_pees_per_day),
       }),
       isOutside: verdict !== 'usual',
@@ -147,8 +183,11 @@ export function useLitterWording(petName: string) {
     isOutside: true,
   });
 
-  const verdict = (summary: LitterSummaryResponseDTO): LitterVerdict => {
-    const main = mainVerdict(summary);
+  const verdict = (
+    summary: LitterSummaryResponseDTO,
+    length: Length = 'full',
+  ): LitterVerdict => {
+    const main = mainVerdict(summary, length);
     return { ...main, text: [main.text, ...smallPees(summary)].join(' ') };
   };
 
@@ -156,7 +195,10 @@ export function useLitterWording(petName: string) {
    * A long time without a pee outranks everything, a dark box included. Then
    * a count that is off, then a missed part of today.
    */
-  const mainVerdict = (summary: LitterSummaryResponseDTO): LitterVerdict => {
+  const mainVerdict = (
+    summary: LitterSummaryResponseDTO,
+    length: Length,
+  ): LitterVerdict => {
     if (summary.boxes.length === 0) {
       return {
         title: t('litter_box.no_boxes_title'),
@@ -167,11 +209,9 @@ export function useLitterWording(petName: string) {
     if (summary.long_pee_gap) {
       return longGap(summary.long_pee_gap, summary.today_incomplete);
     }
-    const compared = comparison(summary);
+    const compared = comparison(summary, length);
     if (summary.verdict === 'fewer' || summary.verdict === 'more') {
-      const advice = t(`litter_box.${summary.verdict}_advice`, {
-        pet: petName,
-      });
+      const advice = t(ADVICE[summary.verdict][length], { pet: petName });
       return { ...compared, text: `${compared.text} ${advice}` };
     }
     if (!summary.today_incomplete) return compared;
@@ -183,7 +223,7 @@ export function useLitterWording(petName: string) {
         haveBoxesChanged
           ? t('litter_box.incomplete_boxes_changed')
           : t('litter_box.incomplete_text'),
-        compared.text,
+        ...(length === 'full' ? [compared.text] : []),
       ].join(' '),
       isOutside: false,
     };
@@ -194,6 +234,15 @@ export function useLitterWording(petName: string) {
     boxes.length === 0
       ? null
       : t('litter_box.today_so_far', { count: days.at(-1)?.pees ?? 0 });
+
+  /** The same beside the last pee; a cat with none on record needs no second line. */
+  const todayBrief = ({
+    days,
+    last_pee,
+  }: LitterSummaryResponseDTO): string | undefined =>
+    last_pee === null
+      ? undefined
+      : t('litter_box.recorded_today', { count: days.at(-1)?.pees ?? 0 });
 
   const trust = (summary: LitterSummaryResponseDTO): LitterTrust | null => {
     const { boxes } = summary;
@@ -250,6 +299,7 @@ export function useLitterWording(petName: string) {
 
   return {
     today,
+    todayBrief,
     at,
     verdict,
     comparison,

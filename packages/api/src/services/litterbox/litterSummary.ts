@@ -207,7 +207,6 @@ export async function loadLitterSummary(
       .flatMap(({ events }) => events)
       .filter((event) => hasUrination(event.type) && event.straining)
       .map((event) => event.timestamp),
-    totals: totalsOf(goodDays.filter((day) => day.date >= firstShown)),
     unassigned: unassigned.filter((visit) => leftSomething(visit.data)),
   };
 }
@@ -293,28 +292,6 @@ function peesOf({ events }: Pick<LitterboxTrendDay, 'events'>) {
           : null,
       counted: countsAsPee(event),
     }));
-}
-
-function totalsOf(
-  days: readonly (ReturnType<typeof countDay> &
-    Pick<LitterboxTrendDay, 'events'>)[],
-) {
-  const amounts = days
-    .flatMap(peesOf)
-    .flatMap((pee) => (pee.ml === null || !pee.counted ? [] : [pee.ml]))
-    .sort((a, b) => a - b);
-  const middle = Math.floor(amounts.length / 2);
-  const typical =
-    amounts.length % 2 === 1
-      ? amounts[middle]
-      : (amounts[middle - 1] + amounts[middle]) / 2;
-  return {
-    days: days.length,
-    pees: sum(days.map((day) => day.pees)),
-    poops: sum(days.map((day) => day.poops)),
-    noPoopDays: days.filter((day) => day.poops === 0).length,
-    typicalMl: amounts.length === 0 ? null : Math.round(typical),
-  };
 }
 
 function shiftDate(date: string, days: number): string {

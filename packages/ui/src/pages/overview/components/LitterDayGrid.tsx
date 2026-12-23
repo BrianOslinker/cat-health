@@ -6,6 +6,8 @@ export interface LitterDayColumn {
   key: string;
   pees: number;
   poops: number;
+  /** Visits that left next to nothing, and are not among `pees`. */
+  smallPees: number;
   tracked: boolean;
   isToday: boolean;
   /** Another box joined on this day. */
@@ -20,7 +22,12 @@ interface LitterDayGridProps extends React.ComponentProps<'div'> {
   /** The whole grid in words. */
   spoken: string;
   /** Only the marks that appear; an absent one is null. */
-  legend: { none: string; untracked: string; boxesChanged: string };
+  legend: {
+    none: string;
+    small: string;
+    untracked: string;
+    boxesChanged: string;
+  };
 }
 
 /** Marks a cell has room for; past that, one mark and the count. */
@@ -34,7 +41,7 @@ const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
   ) => {
     const pastColumns = columns.filter((column) => !column.isToday);
     const hasNone = pastColumns.some(
-      (column) => column.pees === 0 || column.poops === 0,
+      (column) => column.pees + column.smallPees === 0 || column.poops === 0,
     );
     return (
       <div className={cn('litter-day-grid', className)} ref={ref} {...props}>
@@ -56,6 +63,7 @@ const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
               <Marks
                 kind="pee"
                 count={column.pees}
+                smallCount={column.smallPees}
                 showNone={!column.isToday}
               />
               <Marks
@@ -77,6 +85,11 @@ const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
           {hasNone && (
             <span>
               <i className="litter-day-grid-none" /> {legend.none}
+            </span>
+          )}
+          {columns.some((column) => column.smallPees > 0) && (
+            <span>
+              <i className="litter-day-grid-mark small" /> {legend.small}
             </span>
           )}
           {columns.some((column) => !column.tracked) && (
@@ -101,20 +114,27 @@ LitterDayGrid.displayName = 'LitterDayGrid';
 interface MarksProps {
   kind: 'pee' | 'poop';
   count: number;
+  smallCount?: number;
   /** Whether nothing gets a dash; a day still running has nothing yet. */
   showNone: boolean;
 }
 
-function Marks({ kind, count, showNone }: MarksProps) {
-  const isMany = count > MAX_MARKS[kind];
+function Marks({ kind, count, smallCount = 0, showNone }: MarksProps) {
+  const isMany = count > 0 && count + smallCount > MAX_MARKS[kind];
   const shown = isMany ? 1 : count;
+  const smallShown = Math.min(smallCount, isMany ? 1 : MAX_MARKS[kind]);
   return (
     <span className={cn('litter-day-grid-marks', kind, { many: isMany })}>
-      {count === 0 && showNone && <i className="litter-day-grid-none" />}
+      {count + smallCount === 0 && showNone && (
+        <i className="litter-day-grid-none" />
+      )}
       {Array.from({ length: shown }, (_, index) => (
         <i key={index} className={cn('litter-day-grid-mark', kind)} />
       ))}
       {isMany && <span>{count}</span>}
+      {Array.from({ length: smallShown }, (_, index) => (
+        <i key={`small-${index}`} className="litter-day-grid-mark small" />
+      ))}
     </span>
   );
 }

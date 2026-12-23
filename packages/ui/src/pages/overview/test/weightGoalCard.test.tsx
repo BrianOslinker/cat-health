@@ -176,6 +176,7 @@ describe('the weight card', () => {
       await screen.findByText(/^Down 390 g \(7%\) since (4 Jun|Jun 4)\.$/),
     );
     assert.ok(screen.getByText('Call your vet.'));
+    assert.equal(document.querySelector('.trend-icon'), null);
     assert.equal(screen.queryByText('680 g above goal'), null);
   });
 
@@ -185,11 +186,21 @@ describe('the weight card', () => {
     assert.ok(await screen.findByText('Weight has drifted down'));
     assert.ok(
       screen.getByText(
-        /^300 g \(5%\) lower over the last 4 weeks than from (4 May|May 4) to (31 May|May 31)\.$/,
+        /^300 g \(5%\) lower than around (17 May|May 17)\. Worth mentioning to your vet\.$/,
       ),
     );
-    assert.ok(screen.getByText('Worth mentioning to your vet.'));
     assert.ok(screen.getByText('680 g above goal'));
+  });
+
+  it('drops the two-week arrow beside a slow loss', async () => {
+    await renderCard();
+    await screen.findByText('680 g above goal');
+    assert.ok(document.querySelector('.trend-icon'));
+    cleanup();
+    statuses = [statusOf({ slow_loss: SLOW_LOSS })];
+    await renderCard();
+    await screen.findByText('Weight has drifted down');
+    assert.equal(document.querySelector('.trend-icon'), null);
   });
 
   it('speaks a slow loss with the card', async () => {
@@ -248,6 +259,11 @@ describe('the goal sheet', () => {
     statuses = [statusOf({ slow_loss: SLOW_LOSS })];
     await renderCard();
     const { user } = await openSheet();
+    assert.ok(
+      screen.getByText(
+        /300 g \(5%\) lower over the last 4 weeks than from (4 May|May 4) to (31 May|May 31)\./,
+      ),
+    );
     await user.click(screen.getByRole('button', { name: 'Dismiss note' }));
     await waitFor(() => assert.equal(requests.length, 1));
     assert.equal(requests[0].url, '/pets/1/slow-weight-loss/dismiss');

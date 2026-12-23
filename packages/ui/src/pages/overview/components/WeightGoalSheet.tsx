@@ -21,6 +21,7 @@ import {
 } from '@/hooks/queries/petQueries';
 import { parseTargetWeight } from '@/pages/health/dietaryNeedsModel';
 
+import { parseCalendarDate } from '@/lib/utils';
 import { toShownGrams } from '../weightGoalModel';
 import './WeightGoalSheet.css';
 
@@ -37,7 +38,7 @@ const WeightGoalSheet: React.FC<WeightGoalSheetProps> = ({
   status,
 }) => {
   const { t } = useTranslation();
-  const { formatNumber } = useFormatters();
+  const { formatDayMonth, formatNumber, timezone } = useFormatters();
   const save = useSavePetDietaryNeeds(status.pet_id);
   const dismiss = useDismissWeightAlert(status.pet_id);
   const dismissNote = useDismissSlowWeightLoss(status.pet_id);
@@ -48,6 +49,9 @@ const WeightGoalSheet: React.FC<WeightGoalSheetProps> = ({
     useDraftForm(saved, { baselineKey: saved });
   const goalKg = parseTargetWeight(draft);
   const isInvalid = goalKg === 'invalid';
+
+  const formatDay = (date: string) =>
+    formatDayMonth(parseCalendarDate(date, timezone));
 
   const close = () => {
     save.reset();
@@ -134,6 +138,14 @@ const WeightGoalSheet: React.FC<WeightGoalSheetProps> = ({
             </Button>
           }
         >
+          <strong>
+            {t('weight_goal.slow_loss', {
+              grams: formatNumber(toShownGrams(status.slow_loss.loss_g)),
+              percent: formatNumber(status.slow_loss.loss_percent),
+              from: formatDay(status.slow_loss.before_from),
+              to: formatDay(status.slow_loss.before_to),
+            })}
+          </strong>{' '}
           {t('weight_goal.slow_cause')}
         </Callout>
       )}

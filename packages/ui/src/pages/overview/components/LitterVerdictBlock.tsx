@@ -9,7 +9,7 @@ interface LitterVerdictBlockProps extends React.ComponentProps<'div'> {
   level: 2 | 3;
   text: string;
   /** Today's count, kept apart from the comparison; null without a box. */
-  today: string | null;
+  today?: string | null;
   isOutside: boolean;
 }
 
