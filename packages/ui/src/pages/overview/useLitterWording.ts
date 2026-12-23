@@ -62,6 +62,7 @@ export function useLitterWording(petName: string) {
     return t('litter_box.ago_days', { count: differenceInDays(now, at) });
   };
 
+  /** The counts alone; what to do about them is the verdict's to say. */
   const comparison = (summary: LitterSummaryResponseDTO): LitterVerdict => {
     const { verdict, recent_pees, usual_pees } = summary;
     if (verdict === 'learning') {
@@ -95,13 +96,7 @@ export function useLitterWording(petName: string) {
         isEarly && !isOutside
           ? t('litter_box.early_title')
           : t(COMPARED_TITLES[verdict]),
-      text: [
-        t('litter_box.recent', { count: recent_pees }),
-        range,
-        ...(verdict === 'usual'
-          ? []
-          : [t(`litter_box.${verdict}_advice`, { pet: petName })]),
-      ].join(' '),
+      text: [t('litter_box.recent', { count: recent_pees }), range].join(' '),
       isOutside,
     };
   };
@@ -150,7 +145,13 @@ export function useLitterWording(petName: string) {
       return longGap(summary.long_pee_gap, summary.today_incomplete);
     }
     const compared = comparison(summary);
-    if (compared.isOutside || !summary.today_incomplete) return compared;
+    if (summary.verdict === 'fewer' || summary.verdict === 'more') {
+      const advice = t(`litter_box.${summary.verdict}_advice`, {
+        pet: petName,
+      });
+      return { ...compared, text: `${compared.text} ${advice}` };
+    }
+    if (!summary.today_incomplete) return compared;
     const today = summary.days.at(-1);
     return {
       title: t('litter_box.incomplete_title'),

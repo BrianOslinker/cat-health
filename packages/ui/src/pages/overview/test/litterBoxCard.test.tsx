@@ -250,6 +250,18 @@ describe('LitterBoxCard', () => {
 });
 
 describe('LitterSummarySections', () => {
+  it('gives one piece of advice when it has been long', async () => {
+    summary = summaryOf({
+      verdict: 'fewer',
+      recent_pees: 0,
+      long_pee_gap: { hours: 200 },
+    });
+    await renderPage();
+    assert.ok(await screen.findByText(/call a vet today/));
+    assert.ok(screen.getByText(/^0 pees in the last 7 full days/));
+    assert.equal(screen.queryByText(/If you're unsure/), null);
+  });
+
   it('says how many pees the total covers', async () => {
     await renderPage();
     assert.ok(await screen.findByText(/covers 25 of 26 pees/));
