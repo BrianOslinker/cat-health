@@ -12,6 +12,12 @@ import {
   type SignalValue,
 } from 'shared';
 import { isOffline } from '@/lib/deviceSignalRanking';
+import {
+  groupLitterboxEntities,
+  litterboxWord,
+  type LitterboxGroupId,
+} from '@/lib/litterboxEntityGroups';
+import type { TranslationKey } from '@/lib/translationKey';
 import { DeviceActions } from '@/components/devices/controls/DeviceActions';
 import { BatteryHistoryCard } from './BatteryHistoryCard';
 import { LastCheckIn } from './LastCheckIn';
@@ -117,6 +123,46 @@ const ESPHomeDevicePage: DevicePageComponent = ({
   );
 };
 
+const GROUP_TITLES: Record<LitterboxGroupId, TranslationKey> = {
+  box: 'devices.litterbox_page.in_the_box',
+  cats: 'devices.litterbox_page.cats',
+  last_visit: 'devices.litterbox_page.last_visit',
+  scale: 'devices.litterbox_page.scale',
+};
+
+/** A connected box: its readings by what they are about, in plain words. */
+const ESPHomeLitterboxPage: DevicePageComponent = ({
+  device,
+  entities,
+  sensors,
+}) => {
+  const { t } = useTranslation();
+  const { groups, rest } = React.useMemo(
+    () => groupLitterboxEntities(entities ?? []),
+    [entities],
+  );
+  const wordFor = React.useCallback(
+    (entity: EntityDTO, value: unknown) => {
+      const key = litterboxWord(entity, value);
+      return key && t(key);
+    },
+    [t],
+  );
+  return (
+    <ESPHomeView
+      deviceId={device.id}
+      sections={groups.map((group) => ({
+        title: t(GROUP_TITLES[group.id]),
+        entities: group.entities,
+      }))}
+      entities={rest}
+      sensors={sensors}
+      controls={device.controls}
+      wordFor={wordFor}
+    />
+  );
+};
+
 const SureFeederDevicePage: DevicePageComponent = ({ device }) => {
   const state = parseWithSchema(SurePetDeviceStateSchema, device.state);
   return (
@@ -147,6 +193,12 @@ const devicePageRegistry: DevicePageRegistration[] = [
     provider: 'esphome',
     type: 'water_fountain',
     component: ESPHomeDevicePage,
+  },
+  {
+    id: 'esphome-litterbox-type',
+    provider: 'esphome',
+    type: 'litterbox',
+    component: ESPHomeLitterboxPage,
   },
   {
     id: 'esphome-provider-fallback',

@@ -24,6 +24,15 @@ interface ESPHomeViewProps {
   entities: EntityDTO[];
   sensors?: Record<string, unknown>;
   controls?: DeviceControlsDTO;
+  /** Readings under a heading of their own, ahead of the rest. */
+  sections?: readonly EntitySection[];
+  /** Words for a text reading's raw value, or null to show it as it is. */
+  wordFor?: (entity: EntityDTO, value: unknown) => string | null;
+}
+
+export interface EntitySection {
+  title: string;
+  entities: EntityDTO[];
 }
 
 const actionsIn = (
@@ -71,6 +80,8 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
   entities,
   sensors,
   controls,
+  sections = [],
+  wordFor,
 }) => {
   const { t } = useTranslation();
   const { formatDateTime, dateFnsLocale, formatNumber } = useFormatters();
@@ -134,7 +145,7 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
               value={
                 value === undefined || value === null
                   ? t('devices.esphome.no_reading')
-                  : String(value)
+                  : (wordFor?.(entity, value) ?? String(value))
               }
               valueVariant="body"
             />
@@ -161,7 +172,7 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
         }
       }
     },
-    [dateFnsLocale, formatDateTime, formatNumber, sensors, t],
+    [dateFnsLocale, formatDateTime, formatNumber, sensors, t, wordFor],
   );
 
   const renderEntityTile = React.useCallback(
@@ -201,7 +212,7 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
     liveSettingsIn(controls, group).length > 0 ||
     proceduresIn(controls, group).length > 0;
 
-  if (entities.length === 0 && !controls) {
+  if (entities.length + sections.length === 0 && !controls) {
     return (
       <div className="esphome-view">
         <p className="esphome-view-empty">
@@ -224,6 +235,16 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
 
   return (
     <div className="esphome-view">
+      {sections.map((section) => (
+        <section
+          key={section.title}
+          className="esphome-view-section"
+          aria-label={section.title}
+        >
+          <SectionHeader>{section.title}</SectionHeader>
+          {renderGrid(section.entities)}
+        </section>
+      ))}
       {showPrimary ? (
         <section
           className="esphome-view-section"

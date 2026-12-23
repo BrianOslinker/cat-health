@@ -93,10 +93,10 @@ function device(
 
 /* Readings format through the regional preferences, which read settings from
    the query cache. */
-async function renderView(
-  signals: DeviceSignal[],
-  controls?: DeviceControlsDTO,
-) {
+const renderView = (signals: DeviceSignal[], controls?: DeviceControlsDTO) =>
+  renderDevice(device(signals, controls));
+
+async function renderDevice(shown: GetDeviceResponseDTO) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -105,7 +105,7 @@ async function renderView(
   await renderWithProviders(
     <QueryClientProvider client={client}>
       <RegionalPreferencesProvider>
-        <ProviderDeviceView device={device(signals, controls)} />
+        <ProviderDeviceView device={shown} />
       </RegionalPreferencesProvider>
     </QueryClientProvider>,
   );
@@ -185,5 +185,31 @@ describe('a device no provider draws a view for', () => {
       screen.getByRole('group', { name: 'Water' }).textContent,
       'Water—',
     );
+  });
+});
+
+describe('a connected litter box', () => {
+  it('groups its readings, in plain words', async () => {
+    await renderDevice({
+      ...device([]),
+      provider: 'esphome',
+      type: 'litterbox',
+      state: {
+        entities: [
+          {
+            id: '1',
+            name: 'Elimination Type',
+            type: 'text_sensor',
+            value: 'no_elimination',
+          },
+          { id: '2', name: 'WiFi Signal', type: 'sensor', value: -60 },
+        ],
+      },
+    });
+
+    const lastVisit = screen.getByRole('region', { name: 'Last visit' });
+    assert.ok(within(lastVisit).getByText('No elimination'));
+    assert.equal(within(lastVisit).queryByText('WiFi Signal'), null);
+    assert.ok(screen.getByText('WiFi Signal'));
   });
 });

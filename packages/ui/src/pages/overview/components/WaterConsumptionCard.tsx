@@ -24,10 +24,13 @@ const WaterConsumptionCard: React.FC<WaterConsumptionCardProps> = ({
   } = usePetWaterTrends(petId, DAYS);
   const isLoading = isQueryLoading || isPending;
 
+  /* A cat with none ever recorded has nothing to show. */
+  if (!isPending && waterData?.length === 0) return null;
+
   let state: WaterConsumptionCardState;
   if (isLoading) {
     state = { status: 'loading' };
-  } else if (error || !waterData || waterData.length === 0) {
+  } else if (error || !waterData) {
     state = { status: 'empty' };
   } else {
     const todayData = waterData[waterData.length - 1];

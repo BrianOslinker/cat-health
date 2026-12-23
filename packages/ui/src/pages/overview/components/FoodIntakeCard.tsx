@@ -24,10 +24,13 @@ const FoodIntakeCard: React.FC<FoodIntakeCardProps> = ({
   } = usePetFoodTrends(petId, DAYS);
   const isLoading = isQueryLoading || isPending;
 
+  /* A cat with none ever recorded has nothing to show. */
+  if (!isPending && foodData?.length === 0) return null;
+
   let state: FoodIntakeCardState;
   if (isLoading) {
     state = { status: 'loading' };
-  } else if (error || !foodData || foodData.length === 0) {
+  } else if (error || !foodData) {
     state = { status: 'empty' };
   } else {
     const todayData = foodData[foodData.length - 1];

@@ -943,6 +943,20 @@
       "disabled": "Disabled",
       "account_disabled": "Account disabled"
     },
+    "litterbox_page": {
+      "in_the_box": "In the box",
+      "cats": "Cats",
+      "last_visit": "Last visit",
+      "scale": "Scale health",
+      "no_cat": "No cat inside",
+      "cat_entering": "A cat is getting in",
+      "cat_inside": "A cat is inside",
+      "cat_going": "A cat is peeing or pooping",
+      "box_in_place": "In place",
+      "box_lifted": "Lifted",
+      "box_off": "Off the scale",
+      "box_no_litter": "Back, no litter yet"
+    },
     "esphome": {
       "empty_entities": "No entities yet.",
       "section_primary": "Primary",

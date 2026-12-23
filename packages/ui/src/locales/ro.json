@@ -874,6 +874,20 @@
     "save_error": "Setările de recunoaștere nu au putut fi salvate."
   },
   "devices": {
+    "litterbox_page": {
+      "in_the_box": "În litieră",
+      "cats": "Pisici",
+      "last_visit": "Ultima vizită",
+      "scale": "Starea cântarului",
+      "no_cat": "Nicio pisică înăuntru",
+      "cat_entering": "O pisică intră",
+      "cat_inside": "O pisică e înăuntru",
+      "cat_going": "O pisică își face nevoile",
+      "box_in_place": "La locul ei",
+      "box_lifted": "Ridicată",
+      "box_off": "Luată de pe cântar",
+      "box_no_litter": "Pusă la loc, încă fără nisip"
+    },
     "loading": "Se încarcă dispozitivele...",
     "error_loading": "Eroare la încărcarea dispozitivelor",
     "no_devices_found": "Nu s-au găsit dispozitive. Adaugă primul dispozitiv pentru a începe.",
