@@ -1,6 +1,7 @@
 import type { Kysely } from 'kysely';
 import type { BoxCheckIn, GetBatteryHistoryResponseDTO } from 'shared';
 import type { Database } from '../../database/index.ts';
+import { offlineAtMs } from '../devices/providers/mqtt/boxContact.ts';
 import { daysLeft, gapFor, thinned } from './batteryTrend.ts';
 
 const DAY_MS = 86_400_000;
@@ -25,6 +26,7 @@ export async function saveBatteryReading(
       at: atMs,
       volts,
       percent: percent == null ? null : Math.min(Math.max(percent, 0), 100),
+      heartbeat_s: Math.round(checkIn.heartbeat_s),
       checks: checkIn.checks ?? null,
       visit_wakes: checkIn.visit_wakes ?? null,
       false_wakes: checkIn.false_wakes ?? null,
@@ -42,7 +44,7 @@ export async function getBatteryHistory(
 ): Promise<GetBatteryHistoryResponseDTO> {
   const readings = await db
     .selectFrom('battery_reading')
-    .select(['at', 'volts', 'percent'])
+    .select(['at', 'volts', 'percent', 'heartbeat_s'])
     .where('device_id', '=', deviceId)
     .where('at', '>=', nowMs - Math.max(days, PACE_DAYS) * DAY_MS)
     .orderBy('at')
@@ -51,6 +53,17 @@ export async function getBatteryHistory(
   const spanMs = days * DAY_MS;
   const shown = readings.filter(({ at }) => at >= nowMs - spanMs);
   const from = shown[0]?.at ?? nowMs - spanMs;
+  const last = readings.at(-1);
+  // Judged as the box itself is: two check-ins missed, and then some.
+  const silent =
+    last !== undefined &&
+    nowMs >=
+      offlineAtMs({
+        atMs: last.at,
+        heartbeatS: last.heartbeat_s,
+        awake: false,
+      });
+  const longestBeat = Math.max(0, ...shown.map((row) => row.heartbeat_s));
   return {
     from: new Date(from).toISOString(),
     to: new Date(nowMs).toISOString(),
@@ -59,9 +72,13 @@ export async function getBatteryHistory(
       volts,
       percent,
     })),
-    gapMs: gapFor(spanMs),
-    daysLeft: daysLeft(
-      readings.filter(({ at }) => at >= nowMs - PACE_DAYS * DAY_MS),
-    ),
+    gapMs: gapFor(spanMs, longestBeat),
+    silentSince: silent ? new Date(last.at).toISOString() : null,
+    daysLeft: silent
+      ? null
+      : daysLeft(
+          readings.filter(({ at }) => at >= nowMs - PACE_DAYS * DAY_MS),
+          nowMs,
+        ),
   };
 }

@@ -1,6 +1,10 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { BATTERY_HISTORY_DAYS, type BatteryHistoryDays } from 'shared';
+import {
+  BATTERY_HISTORY_DAYS,
+  type BatteryHistoryDays,
+  type GetBatteryHistoryResponseDTO,
+} from 'shared';
 import { TimeLineChart } from '@/components/charts/TimeLineChart';
 import type { TimePoint } from '@/components/charts/timePath';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -10,6 +14,7 @@ import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useBatteryHistory } from '@/hooks/queries/batteryQueries';
 import './BatteryHistoryCard.css';
 
+const TIMES_BELOW_MS = 2 * 86_400_000;
 const PERCENT_TICKS = [0, 50, 100];
 /** From where a lithium cell is empty to where it is full. */
 const VOLT_TICKS = [3, 3.6, 4.2];
@@ -19,7 +24,8 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
   deviceId,
 }) => {
   const { t } = useTranslation();
-  const { formatDayMonth, formatNumber } = useFormatters();
+  const { formatDateTime, formatDayMonth, formatNumber, formatTime } =
+    useFormatters();
   const [days, setDays] = React.useState<BatteryHistoryDays>(30);
   const { data, isError } = useBatteryHistory(deviceId, days);
 
@@ -34,6 +40,19 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
         maximumFractionDigits: digits,
       }),
     });
+
+  const outlook = ({ silentSince, daysLeft }: GetBatteryHistoryResponseDTO) => {
+    if (silentSince !== null) {
+      return t('battery_history.silent', {
+        time: formatDateTime(new Date(silentSince)),
+      });
+    }
+    if (daysLeft === null) return t('battery_history.days_left_unknown');
+    const count = Math.round(daysLeft);
+    return count === 0
+      ? t('battery_history.charge_now')
+      : t('battery_history.days_left', { count });
+  };
 
   const content = () => {
     if (!data) {
@@ -53,8 +72,14 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
 
     const from = Date.parse(data.from);
     const to = Date.parse(data.to);
-    const start = formatDayMonth(new Date(from));
-    const end = formatDayMonth(new Date(to));
+    // In a short span both ends can fall on one day, so the time tells more.
+    const edge = (at: number) => {
+      const date = new Date(at);
+      const day = formatDayMonth(date);
+      return to - from < TIMES_BELOW_MS ? `${day}, ${formatTime(date)}` : day;
+    };
+    const start = edge(from);
+    const end = edge(to);
     const levels = data.points.flatMap((point): TimePoint[] =>
       point.percent === null
         ? []
@@ -100,13 +125,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
 
     return (
       <>
-        <p className="battery-history-card-note">
-          {data.daysLeft === null
-            ? t('battery_history.days_left_unknown')
-            : t('battery_history.days_left', {
-                count: Math.round(data.daysLeft),
-              })}
-        </p>
+        <p className="battery-history-card-note">{outlook(data)}</p>
         {chart(
           t('battery_history.level'),
           levels,

@@ -25,7 +25,9 @@ export const GetBatteryHistoryResponseSchema = Type.Object({
   points: Type.Array(BatteryPointSchema),
   /** Points further apart than this have readings missing between them. */
   gapMs: Type.Number(),
-  /** Until empty at the pace since the last charge; null while unknown. */
+  /** The last reading, once later ones are overdue; null while they arrive. */
+  silentSince: Type.Union([Timestamp, Type.Null()]),
+  /** Until it needs charging; null while there is no telling. */
   daysLeft: Type.Union([Type.Number(), Type.Null()]),
 });
 export type GetBatteryHistoryResponseDTO = Static<

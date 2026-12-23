@@ -12,6 +12,7 @@ export async function up<DB>(db: Kysely<DB>): Promise<void> {
       at integer NOT NULL,
       volts real NOT NULL,
       percent real,
+      heartbeat_s integer NOT NULL,
       checks integer,
       visit_wakes integer,
       false_wakes integer,

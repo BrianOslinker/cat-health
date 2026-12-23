@@ -21,6 +21,7 @@ import {
   type MockBroker,
   type MockBrokerOptions,
 } from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
+import { getBatteryHistory } from '../../src/services/battery/batteryHistory.ts';
 import { batterySignal } from '../../src/services/devices/signalBuilders.ts';
 import { saveLitterboxRules } from '../../src/services/litterbox/litterboxRules.ts';
 import { firmwareImage } from '../helpers/firmwareImage.ts';
@@ -819,6 +820,7 @@ describe('battery litter box over MQTT', () => {
           at: at * 1000,
           volts: 3.912,
           percent: 78.4,
+          heartbeat_s: 3600,
           checks: 720,
           visit_wakes: null,
           false_wakes: 3,
@@ -842,6 +844,32 @@ describe('battery litter box over MQTT', () => {
       );
     });
 
+    it('promises no days once the box has gone silent', async () => {
+      const now = Date.now();
+      const row = (day: number) => ({
+        device_id: deviceId,
+        at: now - (30 - day) * 24 * HOUR,
+        volts: 4,
+        percent: 90 - 2 * day,
+        heartbeat_s: 3600,
+        checks: null,
+        visit_wakes: null,
+        false_wakes: null,
+        awake_s: null,
+      });
+      await ctx.db
+        .insertInto('battery_reading')
+        .values(Array.from({ length: 21 }, (_, day) => row(day)))
+        .execute();
+      const history = await getBatteryHistory(ctx.db, deviceId, 30, now);
+
+      assert.equal(history.daysLeft, null);
+      assert.equal(
+        history.silentSince,
+        new Date(now - 10 * 24 * HOUR).toISOString(),
+      );
+    });
+
     it('is served for the span asked for, and only for a device there is', async () => {
       const app = await createTestApp(ctx, { integrationManager });
       const now = Date.now();
@@ -854,6 +882,7 @@ describe('battery litter box over MQTT', () => {
             at: now - (20 - day) * 24 * HOUR - MINUTE,
             volts: 4 - day / 100,
             percent: 100 - 2 * day,
+            heartbeat_s: 24 * 3600,
             checks: null,
             visit_wakes: null,
             false_wakes: null,
@@ -876,7 +905,9 @@ describe('battery litter box over MQTT', () => {
       assert.equal(week.points.length, 7);
       assert.equal(week.from, week.points[0].at);
       assert.equal(week.points.at(-1)?.percent, 60);
-      assert.equal(Math.round(week.daysLeft ?? 0), 30);
+      // 50 % above the reserve, at 2 % a day.
+      assert.equal(Math.round(week.daysLeft ?? 0), 25);
+      assert.equal(week.silentSince, null);
       assert.equal(missing.statusCode, 404);
     });
   });

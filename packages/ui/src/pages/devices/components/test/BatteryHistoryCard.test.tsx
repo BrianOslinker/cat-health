@@ -22,6 +22,7 @@ const history = (
     { at: '2026-12-21T10:00:00.000Z', volts: 3.85, percent: 61 },
   ],
   gapMs: 10_800_000,
+  silentSince: null,
   daysLeft: 35.9,
   ...overrides,
 });
@@ -61,7 +62,7 @@ describe('BatteryHistoryCard', () => {
   it('draws the level and the voltage, and says how long is left', async () => {
     show(history());
 
-    await screen.findByText('About 36 days left at this pace');
+    await screen.findByText('Needs charging in about 36 days at this pace');
     const charts = screen.getAllByRole('img').map((chart) => chart.ariaLabel);
     assert.equal(charts.length, 2);
     assert.match(charts[0] ?? '', /95% to 61%$/);
@@ -71,7 +72,28 @@ describe('BatteryHistoryCard', () => {
   it('promises no number of days before there is a pace', async () => {
     show(history({ daysLeft: null }));
 
-    await screen.findByText('Days left will show after a few days of use');
+    await screen.findByText(
+      'Days left will show after a few days and a 5% drop',
+    );
+  });
+
+  it('says when a silent box was last read, and when to charge now', async () => {
+    show(history({ daysLeft: null, silentSince: '2026-12-10T10:00:00.000Z' }));
+    await screen.findByText(/^No reading since .*Dec/);
+    cleanup();
+
+    show(history({ daysLeft: 0.2 }));
+    await screen.findByText('Charge it now');
+  });
+
+  it('gives times while the whole history fits in two days', async () => {
+    show(history({ from: '2026-12-21T06:00:00.000Z' }));
+
+    await screen.findByText('Needs charging in about 36 days at this pace');
+    assert.match(
+      screen.getAllByRole('img')[0].ariaLabel ?? '',
+      /from Dec 21, \d.* to Dec 21, \d/,
+    );
   });
 
   it('says so when nothing has been recorded', async () => {
@@ -83,7 +105,7 @@ describe('BatteryHistoryCard', () => {
 
   it('asks for the span that is picked', async () => {
     show(history());
-    await screen.findByText('About 36 days left at this pace');
+    await screen.findByText('Needs charging in about 36 days at this pace');
 
     fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
 

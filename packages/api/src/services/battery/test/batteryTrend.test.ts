@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { daysLeft, thinned, type BatteryReading } from '../batteryTrend.ts';
+import {
+  daysLeft,
+  gapFor,
+  thinned,
+  type BatteryReading,
+} from '../batteryTrend.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -17,35 +22,89 @@ const hourly = (hours: number, percentAt: (hour: number) => number) =>
     }),
   );
 
+/** The estimate at the last reading. */
+const left = (readings: BatteryReading[]) =>
+  daysLeft(readings, readings.at(-1)?.at ?? 0);
+
+const near = (actual: number | null, expected: number, within: number) =>
+  assert.ok(
+    actual !== null && Math.abs(actual - expected) <= within,
+    `${actual} is not within ${within} of ${expected}`,
+  );
+
+/** Drains at `slow` % a day for `days`, then at `fast` for `fastDays`. */
+const speedingUp = (
+  slow: number,
+  days: number,
+  fast: number,
+  fastDays: number,
+) =>
+  hourly((days + fastDays) * 24, (hour) => {
+    const day = hour / 24;
+    return 90 - slow * Math.min(day, days) - fast * Math.max(day - days, 0);
+  });
+
 describe('daysLeft', () => {
-  it('follows a steady drain down to empty', () => {
-    // 2 % a day for 10 days leaves 70 %, which lasts 35 days.
-    const left = daysLeft(hourly(240, (hour) => 90 - hour / 12));
-    assert.equal(Math.round(left ?? 0), 35);
+  it('follows a steady drain down to the reserve, not to empty', () => {
+    // 2 % a day for 10 days leaves 70 %: 30 days down to 10 %.
+    near(left(hourly(240, (hour) => 90 - hour / 12)), 30, 0.5);
   });
 
-  it('is not thrown by the gauge wobbling', () => {
-    const left = daysLeft(
-      hourly(240, (hour) => 90 - hour / 12 + (hour % 2 ? 0.5 : -0.5)),
-    );
-    assert.ok(left !== null && Math.abs(left - 35) < 3, String(left));
+  it('counts from now, not from the last reading', () => {
+    const readings = hourly(240, (hour) => 90 - hour / 12);
+    near(daysLeft(readings, 13 * DAY), 27, 0.5);
+    assert.equal(daysLeft(readings, 100 * DAY), 0);
   });
 
-  it('counts only from the last charge', () => {
-    // 10 % a day before the charge, 2 % a day after it.
-    const left = daysLeft(
-      hourly(360, (hour) =>
-        hour < 120 ? 80 - hour / 2.4 : 100 - (hour - 120) / 12,
-      ),
+  it('notices when the drain speeds up', () => {
+    // What is left above the reserve, at the faster pace.
+    near(left(speedingUp(0.5, 40, 5, 3)), 9, 1);
+    near(left(speedingUp(0.5, 40, 5, 7)), 5, 1);
+    near(left(speedingUp(1, 20, 10, 3)), 3, 1);
+  });
+
+  it('is not thrown by wobble, or by single wrong readings', () => {
+    const steady = (hour: number) => 90 - hour / 12;
+    near(
+      left(hourly(240, (hour) => steady(hour) + (hour % 2 ? 0.5 : -0.5))),
+      30,
+      2,
     );
-    assert.equal(Math.round(left ?? 0), 40);
+    for (const [wrongAt, wrong] of [
+      [240, 30],
+      [216, 20],
+      [48, 99],
+    ]) {
+      near(
+        left(hourly(240, (hour) => (hour === wrongAt ? wrong : steady(hour)))),
+        30,
+        1,
+      );
+    }
+  });
+
+  it('counts only from the last charge, once the battery has settled', () => {
+    // 10 % a day before the charge; after it 5 % at once, then 1 % a day.
+    const readings = hourly(24 * 15, (hour) => {
+      if (hour < 120) return 80 - hour / 2.4;
+      const since = hour - 120;
+      return 100 - Math.min(since, 6) * (5 / 6) - since / 24;
+    });
+    near(left(readings), 75, 3);
   });
 
   it('says nothing too soon, on a flat line, or while charging', () => {
-    assert.equal(daysLeft([]), null);
-    assert.equal(daysLeft(hourly(48, (hour) => 90 - hour / 4)), null);
-    assert.equal(daysLeft(hourly(240, () => 81)), null);
-    assert.equal(daysLeft(hourly(240, (hour) => 40 + hour / 6)), null);
+    assert.equal(left([]), null);
+    assert.equal(left(hourly(48, (hour) => 90 - hour / 4)), null);
+    assert.equal(left(hourly(240, () => 81)), null);
+    assert.equal(left(hourly(240, (hour) => 40 + hour / 6)), null);
+  });
+});
+
+describe('gapFor', () => {
+  it('joins up a box that checks in twice a day', () => {
+    assert.ok(gapFor(7 * DAY, 12 * 3600) > 24 * HOUR);
+    assert.ok(gapFor(7 * DAY, 3600) < 4 * HOUR);
   });
 });
 

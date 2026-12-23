@@ -14,6 +14,7 @@ import {
 import { isOffline } from '@/lib/deviceSignalRanking';
 import { DeviceActions } from '@/components/devices/controls/DeviceActions';
 import { BatteryHistoryCard } from './BatteryHistoryCard';
+import { LastCheckIn } from './LastCheckIn';
 import { DeviceSignalsView } from './DeviceSignalsView';
 import { ESPHomeView } from './ESPHomeView';
 import { SureFeederView } from './SureFeederView';
@@ -95,6 +96,7 @@ const SignalsDevicePage: DevicePageComponent = ({ device }) => {
 /** A box that sleeps: its last check-in, and its battery over time. */
 const BatteryLitterboxPage: DevicePageComponent = (context) => (
   <>
+    <LastCheckIn at={context.device.last_seen} />
     <SignalsDevicePage {...context} />
     <BatteryHistoryCard deviceId={context.device.id} />
   </>

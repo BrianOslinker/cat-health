@@ -3,11 +3,22 @@ const DAY_MS = 24 * HOUR_MS;
 
 /** More than this adds nothing on a screen. */
 const MAX_POINTS = 400;
+/** Wide enough for a middle value among a box's usual readings. */
+const STEP_MS = 6 * HOUR_MS;
 /** A rise bigger than the gauge's own wobble: somebody charged the battery. */
 const CHARGED_PERCENT = 3;
+/** The level sinks quickly just after a charge, which says nothing of the pace. */
+const SETTLE_MS = DAY_MS;
 /** The least that has to be seen before a pace means anything. */
 const MIN_PACE_DAYS = 3;
 const MIN_PACE_PERCENT = 5;
+/** Looked at on their own, so a drain that speeds up is not averaged away. */
+const RECENT_DAYS = [3, 7];
+/**
+ * Where the box is taken to stop. Its firmware has no cutoff of its own and
+ * where it dies has not been measured, so this is a guess on the safe side.
+ */
+const RESERVE_PERCENT = 10;
 
 export interface BatteryReading {
   at: number;
@@ -19,8 +30,8 @@ export interface BatteryReading {
 const stepOf = (spanMs: number) => spanMs / MAX_POINTS;
 
 /** Points further apart than this are not joined up. */
-export const gapFor = (spanMs: number) =>
-  Math.max(3 * HOUR_MS, 3 * stepOf(spanMs));
+export const gapFor = (spanMs: number, heartbeatS: number) =>
+  Math.max(3 * HOUR_MS, 2.5 * heartbeatS * 1000, 3 * stepOf(spanMs));
 
 function average(values: readonly number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -49,26 +60,75 @@ export function thinned(
   });
 }
 
-/**
- * Days until the battery is empty at its pace since it was last charged. Null
- * until there are enough days and a big enough drop to tell a pace from the
- * gauge's wobble. `readings` run oldest first.
- */
-export function daysLeft(readings: readonly BatteryReading[]): number | null {
-  const known = readings.flatMap(({ at, percent }) =>
-    percent === null ? [] : { at, percent },
-  );
-  const now = known.at(-1);
-  if (!now) return null;
+interface Level {
+  at: number;
+  percent: number;
+}
 
-  // Back to the top of this discharge: before it the level was lower.
-  let top = now;
-  for (const reading of known.toReversed()) {
-    if (reading.percent < top.percent - CHARGED_PERCENT) break;
-    if (reading.percent > top.percent) top = reading;
+function middle<T>(values: readonly T[], of: (value: T) => number): T {
+  return values.toSorted((a, b) => of(a) - of(b))[(values.length - 1) >> 1];
+}
+
+/**
+ * The level every few hours, without single wrong readings: the middle reading
+ * of each step, then the middle one of each three steps.
+ */
+function smoothed(readings: readonly BatteryReading[]): Level[] {
+  const steps = new Map<number, Level[]>();
+  for (const { at, percent } of readings) {
+    if (percent === null) continue;
+    const step = Math.floor(at / STEP_MS);
+    const levels = steps.get(step);
+    if (levels) levels.push({ at, percent });
+    else steps.set(step, [{ at, percent }]);
   }
-  const days = (now.at - top.at) / DAY_MS;
-  const used = top.percent - now.percent;
-  if (days < MIN_PACE_DAYS || used < MIN_PACE_PERCENT) return null;
-  return now.percent / (used / days);
+  const levels = [...steps.values()].map((step) => ({
+    at: average(step.map(({ at }) => at)),
+    percent: middle(step, ({ percent }) => percent).percent,
+  }));
+  return levels.slice(1, -1).map(({ at }, i) => ({
+    at,
+    percent: middle(levels.slice(i, i + 3), ({ percent }) => percent).percent,
+  }));
+}
+
+/** The levels since the last charge, or all of them if there was none. */
+function sinceCharge(levels: readonly Level[]): Level[] {
+  let top = levels.length - 1;
+  for (let i = top; i >= 0; i -= 1) {
+    if (levels[i].percent < levels[top].percent - CHARGED_PERCENT) break;
+    if (levels[i].percent > levels[top].percent) top = i;
+  }
+  return levels.filter(({ at }) => at >= levels[top].at + SETTLE_MS);
+}
+
+/**
+ * Days from `nowMs` until the battery needs charging, at its pace since it was
+ * last charged or its pace of late, whichever is faster. Null until there are
+ * enough days and a big enough drop to tell a pace from the gauge's wobble.
+ * `readings` run oldest first.
+ */
+export function daysLeft(
+  readings: readonly BatteryReading[],
+  nowMs: number,
+): number | null {
+  const run = sinceCharge(smoothed(readings));
+  const last = run.at(-1);
+  if (!last) return null;
+
+  const starts = [
+    run[0],
+    ...RECENT_DAYS.map((days) =>
+      run.findLast(({ at }) => at <= last.at - days * DAY_MS),
+    ),
+  ];
+  const paces = starts.flatMap((start) => {
+    if (!start) return [];
+    const days = (last.at - start.at) / DAY_MS;
+    const used = start.percent - last.percent;
+    return days >= MIN_PACE_DAYS && used >= MIN_PACE_PERCENT ? used / days : [];
+  });
+  if (paces.length === 0) return null;
+  const left = (last.percent - RESERVE_PERCENT) / Math.max(...paces);
+  return Math.max(left - (nowMs - last.at) / DAY_MS, 0);
 }
