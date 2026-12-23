@@ -407,7 +407,7 @@ describe('EventDetailsModal', () => {
 
   it('keeps quiet about straining while there is none', async () => {
     await renderModal(GUESSED_VISIT);
-    assert.equal(screen.queryByText('Straining'), null);
+    assert.equal(screen.queryByText('Very small amount'), null);
   });
 
   it('leaves the deposit out when the box did not weigh it', async () => {
@@ -417,7 +417,7 @@ describe('EventDetailsModal', () => {
 
   it('names straining once it was observed', async () => {
     await renderModal(STRAINING_VISIT);
-    assert.ok(screen.getByText('Straining'));
+    assert.ok(screen.getByText('Very small amount'));
   });
 
   it('says so when the time of a visit is not to be trusted', async () => {
@@ -843,7 +843,7 @@ describe('EventDetailsModal', () => {
 
     const form = await openEditForm(user);
     await user.click(
-      within(form).getByRole('switch', { name: 'Straining observed' }),
+      within(form).getByRole('switch', { name: 'Very small amount' }),
     );
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
@@ -1023,7 +1023,7 @@ describe('EventDetailsModal', () => {
 
     const form = await openEditForm(user);
     await user.click(
-      within(form).getByRole('switch', { name: 'Straining observed' }),
+      within(form).getByRole('switch', { name: 'Very small amount' }),
     );
 
     /* The scrim: a pointer landing outside the drawer. fireEvent rather than
@@ -1062,7 +1062,7 @@ describe('EventDetailsModal', () => {
 
     const form = await openEditForm(user);
     await user.click(
-      within(form).getByRole('switch', { name: 'Straining observed' }),
+      within(form).getByRole('switch', { name: 'Very small amount' }),
     );
     await user.click(within(form).getByRole('button', { name: 'Cancel' }));
 

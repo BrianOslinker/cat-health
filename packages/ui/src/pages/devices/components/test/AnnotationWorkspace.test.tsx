@@ -174,7 +174,7 @@ describe('AnnotationWorkspace', () => {
     assert.equal(selectOffering('Luna').value, 'pet:1');
     assert.equal(selectOffering('Urination').value, 'urination');
     assert.equal(
-      screen.getByLabelText('Straining').hasAttribute('checked'),
+      screen.getByLabelText('Very small amount').hasAttribute('checked'),
       false,
     );
     assert.equal(saveButton().hasAttribute('disabled'), true);
@@ -203,7 +203,7 @@ describe('AnnotationWorkspace', () => {
 
     await user.selectOptions(selectOffering('Jazz'), 'pet:2');
     await user.selectOptions(selectOffering('Defecation'), 'defecation');
-    await user.click(screen.getByLabelText('Straining'));
+    await user.click(screen.getByLabelText('Very small amount'));
     await user.click(saveButton());
 
     await waitFor(() => assert.equal(writes.length, 1));
