@@ -26,7 +26,9 @@ interface ESPHomeViewProps {
   controls?: DeviceControlsDTO;
   /** Readings under a heading of their own, ahead of the rest. */
   sections?: readonly EntitySection[];
-  /** Words for a text reading's raw value, or null to show it as it is. */
+  /** A plain name for a reading, or null to use its own. */
+  labelFor?: (entity: EntityDTO) => string | null;
+  /** Words for a reading's raw value, or null to show it as it is. */
   wordFor?: (entity: EntityDTO, value: unknown) => string | null;
 }
 
@@ -81,6 +83,7 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
   sensors,
   controls,
   sections = [],
+  labelFor,
   wordFor,
 }) => {
   const { t } = useTranslation();
@@ -93,6 +96,7 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
   const renderEntityBody = React.useCallback(
     (entity: EntityDTO): React.ReactNode => {
       const value = mergeEntityValue(entity, sensors);
+      const label = labelFor?.(entity) ?? entity.name;
 
       switch (entity.type) {
         case 'sensor': {
@@ -105,7 +109,7 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
                 : null;
             return (
               <EntitySensor
-                label={entity.name}
+                label={label}
                 value={
                   relative ??
                   (ts != null ? absolute : null) ??
@@ -119,9 +123,18 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
               />
             );
           }
+          if (value === undefined || value === null) {
+            return (
+              <EntitySensor
+                label={label}
+                value={t('devices.esphome.no_reading')}
+                valueVariant="body"
+              />
+            );
+          }
           return (
             <EntitySensor
-              label={entity.name}
+              label={label}
               value={value as number}
               unit={entity.unit}
               accuracyDecimals={entity.accuracyDecimals}
@@ -132,16 +145,18 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
         case 'binary_sensor':
           return (
             <EntityBinarySensor
-              label={entity.name}
+              label={label}
               isOn={Boolean(value)}
-              onLabel={entity.onLabel}
-              offLabel={entity.offLabel}
+              onLabel={entity.onLabel ?? wordFor?.(entity, true) ?? undefined}
+              offLabel={
+                entity.offLabel ?? wordFor?.(entity, false) ?? undefined
+              }
             />
           );
         case 'text_sensor':
           return (
             <EntitySensor
-              label={entity.name}
+              label={label}
               value={
                 value === undefined || value === null
                   ? t('devices.esphome.no_reading')
@@ -161,7 +176,7 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
 
           return (
             <DetailMetricRow
-              label={entity.name}
+              label={label}
               summary={formatted.summary}
               badge={entity.type}
               meta={meta}
@@ -172,7 +187,15 @@ export const ESPHomeView: React.FC<ESPHomeViewProps> = ({
         }
       }
     },
-    [dateFnsLocale, formatDateTime, formatNumber, sensors, t, wordFor],
+    [
+      dateFnsLocale,
+      formatDateTime,
+      formatNumber,
+      labelFor,
+      sensors,
+      t,
+      wordFor,
+    ],
   );
 
   const renderEntityTile = React.useCallback(

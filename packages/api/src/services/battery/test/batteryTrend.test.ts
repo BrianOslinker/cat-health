@@ -161,6 +161,13 @@ describe('chargesIn', () => {
     near(charges[0] / HOUR, 200, 2);
   });
 
+  it('gives the time of the fullest reading, though the level drops at once', () => {
+    const levels = [80, 80, 80, 97, 93, 87, 86, 86, 86, 85, 85, 85];
+    const readings = hourly(levels.length - 1, (hour) => levels[hour]);
+
+    assert.deepEqual(chargesIn(readings), [3 * HOUR]);
+  });
+
   it('marks one that took hours, or paused, once', () => {
     const charges = chargesIn(
       hourly(300, (hour) => {

@@ -6,9 +6,11 @@ import {
   scoreDeviceSignal,
   type DeviceListItemDTO,
   type DeviceSignal,
+  type SignalDisplay,
 } from 'shared';
 import { getDeviceIcon } from '@/components/icons/deviceIcons';
 import { AttentionIcon } from '@/components/ui/AttentionIcon';
+import { DepositPips } from '@/components/ui/DepositPips';
 import { BatteryLevel } from '@/components/ui/BatteryLevel';
 import { Meter } from '@/components/ui/Meter';
 import { SignalStrength } from '@/components/ui/SignalStrength';
@@ -19,6 +21,7 @@ import { getSignalIcon } from '@/components/devices/signalIcons';
 import { useDeviceSlots } from '@/hooks/useDeviceSlots';
 import { useHeldPrevious } from '@/hooks/useHeldPrevious';
 import type { RankedSignal } from '@/lib/deviceSignalRanking';
+import { signalLabelKey } from '@/lib/attentionLabel';
 import { signalStrengthText } from '@/lib/signalQuality';
 import { deviceMakeAndModel } from '@/pages/settings/provider-wizard/flows/providerBrandRegistry.ts';
 import { LevelGauge, SignalGauge } from './SignalGauge';
@@ -61,28 +64,48 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
   preview,
 }) => {
   const { t } = useTranslation();
-  const { gauge, meta, drawer, attention, stale } = useDeviceSlots(
+  const { gauge, meta, drawer, sleep, attention, stale } = useDeviceSlots(
     device.signals,
     device.type,
   );
+  const id = React.useId();
 
-  const model = deviceMakeAndModel(device, t);
-  /* A box that says it sleeps has been heard from, whatever it has weighed. */
-  const sleeping = meta.some(
-    (entry) => entry.signal.key === DEVICE_SIGNAL_KEYS.SLEEP,
-  );
+  /* A litter box says how it is doing here, so that two of them read alike. */
+  const subtitle = () => {
+    if (sleep) return <SleepSummary value={sleep.value} />;
+    if (device.type === 'litterbox' && device.status === 'online') {
+      return t('devices.status.online');
+    }
+    return deviceMakeAndModel(device, t);
+  };
+
+  /* The card in words: the meters and glyphs would only repeat them. */
+  const spokenIds = [
+    `${id}-name`,
+    `${id}-status`,
+    ...(sleep ? [`${id}-subtitle`] : []),
+    ...(attention ? [`${id}-attention`] : []),
+    `${id}-primary`,
+    ...meta.flatMap(({ signal }) => [
+      `${id}-${signal.key}-label`,
+      `${id}-${signal.key}-value`,
+    ]),
+  ].join(' ');
 
   return (
     <Link
       to={`/devices/${device.id}`}
       className={cn('device-card', className)}
-      aria-label={device.name}
+      aria-labelledby={spokenIds}
     >
       <div className="device-card-head">
         <span className="device-card-tile">
           {getDeviceIcon(device.type)}
           {preview ? <DeviceCardTilePreview preview={preview} /> : null}
           <span
+            id={`${id}-status`}
+            role="img"
+            aria-label={t(`devices.status.${device.status ?? 'unknown'}`)}
             className={cn(
               'device-card-status',
               STATUS_CLASS[device.status ?? ''] ?? 'unknown',
@@ -92,8 +115,15 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
         </span>
 
         <span className="device-card-identity">
-          <span className="device-card-name">{device.name}</span>
-          <span className="device-card-model">{model}</span>
+          <span id={`${id}-name`} className="device-card-name">
+            {device.name}
+          </span>
+          <span
+            id={`${id}-subtitle`}
+            className={cn('device-card-model', sleep && 'sentence')}
+          >
+            {subtitle()}
+          </span>
         </span>
 
         {/* Wide cards have room to carry the drawer up here; narrow ones don't. */}
@@ -103,6 +133,7 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
 
         {attention ? (
           <AttentionIcon
+            id={`${id}-attention`}
             tone={attention}
             label={t(`devices.attention.${attention}`)}
           />
@@ -116,10 +147,10 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
               {/* A split gauge labels its own halves, so the row above it would
                   only repeat them. */}
               {gauge.signal.display.kind === 'split' ? null : (
-                <div className="device-card-primary-row">
+                <div id={`${id}-primary`} className="device-card-primary-row">
                   <span className="device-card-primary-label">
-                    {t(gauge.signal.label_key)}
-                  </span>
+                    {t(signalLabelKey(gauge))}
+                  </span>{' '}
                   <span
                     className={cn(
                       'device-card-primary-value',
@@ -135,7 +166,14 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
                   </span>
                 </div>
               )}
-              <div className="device-card-gauge">
+              <div
+                id={
+                  gauge.signal.display.kind === 'split'
+                    ? `${id}-primary`
+                    : undefined
+                }
+                className="device-card-gauge"
+              >
                 <SignalGauge
                   signalKey={gauge.signal.key}
                   display={gauge.signal.display}
@@ -145,12 +183,12 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
                 />
               </div>
             </>
-          ) : sleeping ? null : (
+          ) : sleep ? null : (
             /* A device can be reachable and still have told us nothing yet —
                a cloud account mid-first-sync, or one restored from a backup.
                Saying so beats an empty card, which reads as a broken one. */
             <>
-              <div className="device-card-primary-row">
+              <div id={`${id}-primary`} className="device-card-primary-row">
                 <span className="device-card-primary-label">
                   {t('devices.signals.no_readings')}
                 </span>
@@ -171,7 +209,11 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
 
         <div className="device-card-meta">
           {meta.map((entry) => (
-            <MetaSignalLine key={entry.signal.key} entry={entry} />
+            <MetaSignalLine
+              key={entry.signal.key}
+              id={`${id}-${entry.signal.key}`}
+              entry={entry}
+            />
           ))}
         </div>
       </div>
@@ -187,49 +229,62 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
  * A demoted signal. A level that lost the gauge keeps a short bar so its
  * severity still reads at a glance, which is what the colour is for.
  */
-const MetaSignalLine: React.FC<{ entry: RankedSignal }> = ({ entry }) => {
+const MetaSignalLine: React.FC<{ id: string; entry: RankedSignal }> = ({
+  id,
+  entry,
+}) => {
   const { t } = useTranslation();
   const { signal, tone } = entry;
-  const label = t(signal.label_key);
+  const label = t(signalLabelKey(entry));
+  /* Colour is for what is known: a reading there is none of is not fine. */
+  const shownTone = signal.value.kind === 'none' ? 'stale' : tone;
 
   return (
-    <div className={cn('device-card-meta-line', 'tone', tone)}>
+    <div className={cn('device-card-meta-line', 'tone', shownTone)}>
       <span className="device-card-meta-icon" aria-hidden="true">
         {getSignalIcon(signal.icon)}
       </span>
-      {signal.key === DEVICE_SIGNAL_KEYS.SLEEP ? (
-        <span className="device-card-meta-sentence">
-          <SleepSummary value={signal.value} />
-        </span>
-      ) : (
-        <>
-          <span className="device-card-meta-label">{label}</span>
-          <MetaReading signal={signal} tone={tone} label={label} />
-        </>
-      )}
+      <span id={`${id}-label`} className="device-card-meta-label">
+        {label}
+      </span>
+      <MetaGauge display={signal.display} tone={tone} label={label} />
+      <span id={`${id}-value`} className="device-card-meta-value">
+        <SignalValue value={signal.value} short />
+      </span>
     </div>
   );
 };
 
-/** The short bar and the value of a meta line. */
-const MetaReading: React.FC<{
-  signal: DeviceSignal;
+/** A meta line's short bar, or the deposits in a box one by one. */
+const MetaGauge: React.FC<{
+  display: SignalDisplay;
   tone: RankedSignal['tone'];
   label: string;
-}> = ({ signal, tone, label }) => (
-  <>
+}> = ({ display, tone, label }) => {
+  const { t } = useTranslation();
+  if (display.kind === 'pips') {
+    return (
+      <DepositPips
+        pips={display.pips}
+        of={display.of}
+        label={label}
+        valueText={t('devices.signals.units.deposits', {
+          count: display.pips.length,
+        })}
+        className="device-card-meta-pips"
+      />
+    );
+  }
+  return (
     <LevelGauge
-      display={signal.display}
+      display={display}
       tone={tone}
       size="sm"
       label={label}
       className="device-card-meta-bar"
     />
-    <span className="device-card-meta-value">
-      <SignalValue value={signal.value} short />
-    </span>
-  </>
-);
+  );
+};
 
 /**
  * Signal strength, battery and recognition, drawn wherever the drawer sits.

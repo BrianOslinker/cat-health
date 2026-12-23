@@ -129,7 +129,7 @@ async function renderCard(
 
 /** The card names itself, so this is also how a reader picks it out of a grid. */
 function card() {
-  return screen.getByRole('link', { name: 'Kitchen fountain' });
+  return screen.getByRole('link', { name: /^Kitchen fountain/ });
 }
 
 /* The camera frame is a decorative background, so its cell's class is the
@@ -186,7 +186,7 @@ describe('DeviceCard', () => {
     });
 
     const text = card().textContent ?? '';
-    assert.match(text, /Water\s*12%/);
+    assert.match(text, /Water low\s*12%/);
     /* The loser is not dropped — it keeps a meta line with its own reading. */
     assert.match(text, /Filter life\s*80%/);
     assert.ok(within(card()).getByRole('meter', { name: 'Water' }));
@@ -410,5 +410,35 @@ describe('DeviceCard of a box that sleeps', () => {
 
     assert.ok(within(card()).getByText('Offline'));
     assert.equal(within(card()).queryByText(/Asleep/), null);
+  });
+});
+
+describe('DeviceCard of a litter box', () => {
+  const litter = (value: number) =>
+    percent(DEVICE_SIGNAL_KEYS.LITTER_REMAINING, value);
+  const waste = signal(DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP, {
+    value: { kind: 'number', value: 112, unit: 'g' },
+    display: { kind: 'pips', of: 8, pips: ['defecation', 'urination'] },
+  });
+
+  it('tells a screen reader its state and its readings', async () => {
+    await renderCard({
+      name: 'Hall box',
+      type: 'litterbox',
+      signals: [litter(23), waste],
+    });
+
+    assert.ok(
+      screen.getByRole('link', {
+        name: 'Hall box Online Needs attention soon Litter low 23% Waste 112 g',
+      }),
+    );
+  });
+
+  it('counts the deposits on the waste line', async () => {
+    await renderCard({ type: 'litterbox', signals: [litter(66), waste] });
+
+    const pips = within(card()).getByRole('meter', { name: 'Waste' });
+    assert.equal(pips.getAttribute('aria-valuenow'), '2');
   });
 });

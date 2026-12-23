@@ -366,33 +366,14 @@ describe('deviceSlotSignature', () => {
 });
 
 describe('rankDeviceSignals of a box that sleeps', () => {
-  it('keeps sleep on a meta line, never the gauge, and calls for no attention', () => {
+  it('keeps sleep apart from the readings, and calls for no attention', () => {
     const slots = rankDeviceSignals([signal(DEVICE_SIGNAL_KEYS.SLEEP)]);
 
     assert.equal(slots.gauge, null);
-    assert.deepEqual(
-      slots.meta.map((entry) => entry.signal.key),
-      [DEVICE_SIGNAL_KEYS.SLEEP],
-    );
+    assert.deepEqual(slots.meta, []);
+    assert.equal(slots.sleep?.key, DEVICE_SIGNAL_KEYS.SLEEP);
     assert.equal(slots.attention, null);
     assert.equal(slots.stale, false);
-  });
-
-  it('shows as many readings as a box that stays awake', () => {
-    const readings = [
-      signal(DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP),
-      signal(DEVICE_SIGNAL_KEYS.LITTER_REMAINING),
-      signal(DEVICE_SIGNAL_KEYS.DEEP_CLEAN),
-      signal(DEVICE_SIGNAL_KEYS.VISITS_SINCE_CLEAN),
-    ];
-    const keys = (signals: DeviceSignal[]) =>
-      rankDeviceSignals(signals).meta.map((entry) => entry.signal.key);
-
-    assert.equal(keys(readings).length, 2);
-    assert.deepEqual(keys([signal(DEVICE_SIGNAL_KEYS.SLEEP), ...readings]), [
-      DEVICE_SIGNAL_KEYS.SLEEP,
-      ...keys(readings),
-    ]);
   });
 
   it('keeps the build and the voltage off the card', () => {
@@ -423,49 +404,49 @@ describe('rankDeviceSignals of a litter box', () => {
     return [gauge, ...meta].map((entry) => entry?.signal.key);
   };
 
-  it('keeps every reading in its place, whatever is in the box', () => {
-    const places = [WASTE, LITTER, DEEP_CLEAN, VISITS];
+  it('leads calm boxes with the litter, whatever waste is in them', () => {
+    const places = [LITTER, WASTE, DEEP_CLEAN];
 
-    assert.deepEqual(
-      shown(
-        waste(0),
-        percent(LITTER, 23),
-        days(DEEP_CLEAN, 29),
-        signal(VISITS),
-      ),
-      places,
-    );
-    assert.deepEqual(
-      shown(
-        waste(112),
-        percent(LITTER, 66),
-        signal(DEEP_CLEAN),
-        signal(VISITS),
-      ),
-      places,
-    );
+    for (const grams of [0, 112]) {
+      assert.deepEqual(
+        shown(
+          waste(grams),
+          percent(LITTER, 66),
+          days(DEEP_CLEAN, 29),
+          signal(VISITS),
+        ),
+        places,
+      );
+    }
   });
 
-  it('puts a fault first, and gives up only the last place for it', () => {
+  it('puts what is due ahead of the litter, most urgent first', () => {
+    assert.deepEqual(
+      shown(waste(51), percent(LITTER, 66), days(DEEP_CLEAN, -2)),
+      [DEEP_CLEAN, LITTER, WASTE],
+    );
     assert.deepEqual(
       shown(
         waste(51),
-        percent(LITTER, 66),
-        signal(DEEP_CLEAN),
-        signal(VISITS),
+        percent(LITTER, 23),
         signal(DEVICE_SIGNAL_KEYS.SCALE_FAULT, {
           severity: { kind: 'flag', value: 1 },
         }),
       ),
-      [DEVICE_SIGNAL_KEYS.SCALE_FAULT, WASTE, LITTER, DEEP_CLEAN],
+      [DEVICE_SIGNAL_KEYS.SCALE_FAULT, LITTER, WASTE],
     );
   });
 
-  it('still asks for attention for a reading that is due', () => {
-    const { attention } = rankDeviceSignals(
+  it('leads with the waste where a full load of litter is not known', () => {
+    assert.deepEqual(shown(waste(51), signal(VISITS)), [WASTE, VISITS]);
+  });
+
+  it('names what calls for attention', () => {
+    const { attention, reason } = rankDeviceSignals(
       [waste(0), percent(LITTER, 23)],
       'litterbox',
     );
     assert.equal(attention, 'soon');
+    assert.equal(reason?.signal.key, LITTER);
   });
 });

@@ -10,9 +10,10 @@ import {
  * The device card's priority queue.
  *
  * A card has one gauge and two meta lines regardless of how many counters a
- * device exposes, and one more line while the device sleeps. The highest-scoring signal takes the gauge and the next two
+ * device exposes. The highest-scoring signal takes the gauge and the next two
  * take the meta lines, so a slot always holds the most useful thing that device
- * currently has to say. A litter box's readings have fixed places instead. A signal shown in the gauge never repeats in meta.
+ * currently has to say. A litter box's calm readings have fixed places instead.
+ * A signal shown in the gauge never repeats in meta.
  *
  * An unclaimed meta line stays empty. A calm diagnostic could fill it, but it
  * already has a glyph in the drawer a few pixels away, and a card stating the
@@ -24,12 +25,12 @@ const TONE_RANK: Record<SignalTone, number> = { calm: 0, soon: 1, now: 2 };
 const META_SLOTS = 2;
 
 /**
- * A litter box's readings keep these places, so that two boxes side by side
- * read the same way whatever is in them. Colour says which one is due.
+ * A litter box's calm readings keep these places, so that two boxes side by
+ * side read the same way whatever is in them. One that is due goes ahead.
  */
 const LITTERBOX_ORDER: readonly string[] = [
-  DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP,
   DEVICE_SIGNAL_KEYS.LITTER_REMAINING,
+  DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP,
   DEVICE_SIGNAL_KEYS.DEEP_CLEAN,
   DEVICE_SIGNAL_KEYS.VISITS_SINCE_CLEAN,
 ];
@@ -54,9 +55,13 @@ export interface RankedSignal {
 export interface DeviceSlots {
   gauge: RankedSignal | null;
   meta: RankedSignal[];
+  /** A state of the device rather than a reading, so it takes no slot. */
+  sleep: DeviceSignal | null;
   drawer: DeviceSignal[];
   /** Worst tone on the device, and what the attention triangle reads. */
   attention: Exclude<SignalTone, 'calm'> | null;
+  /** The signal most in need of attention, and so the reason for it. */
+  reason: RankedSignal | null;
   /**
    * The device is unreachable, so its readings are last-known rather than
    * current. The gauge renders an empty track and no value.
@@ -91,11 +96,11 @@ function compareRanked(a: RankedSignal, b: RankedSignal): number {
   return b.urgency - a.urgency;
 }
 
-/** An alarm without a place of its own, then the places, then the rest. */
+/** What is due, most urgent first, then the places, then the rest. */
 function litterboxGroup({ signal, tone }: RankedSignal): number {
+  if (tone !== 'calm') return -1;
   const place = LITTERBOX_ORDER.indexOf(signal.key);
-  if (place >= 0) return place;
-  return tone === 'calm' ? LITTERBOX_ORDER.length : -1;
+  return place >= 0 ? place : LITTERBOX_ORDER.length;
 }
 
 const compareInLitterbox = (a: RankedSignal, b: RankedSignal): number =>
@@ -124,8 +129,6 @@ export function rankDeviceSignals(
   signals: readonly DeviceSignal[] = [],
   deviceType?: DeviceType,
 ): DeviceSlots {
-  const isLitterbox = deviceType === 'litterbox';
-  const metaSlots = isLitterbox ? LITTERBOX_ORDER.length - 1 : META_SLOTS;
   const drawer = signals.filter(
     (signal) => DRAWER.has(signal.category) && !PAGE_ONLY.has(signal.key),
   );
@@ -137,20 +140,15 @@ export function rankDeviceSignals(
       return { signal, tone, urgency, measured };
     })
     .filter((entry) => competesForSlot(entry.signal, entry.tone))
-    .sort(isLitterbox ? compareInLitterbox : compareRanked);
+    .sort(deviceType === 'litterbox' ? compareInLitterbox : compareRanked);
 
-  const attention = ranked.some((entry) => entry.tone === 'now')
-    ? 'now'
-    : ranked.some((entry) => entry.tone === 'soon')
-      ? 'soon'
-      : null;
+  const worst = ranked[0];
+  const attention = !worst || worst.tone === 'calm' ? null : worst.tone;
 
   /*
    * Offline is pinned to the first meta line rather than taking the gauge. The
    * gauge still names the device's own top metric, which reads as "we cannot
    * tell you this any more" — more informative than a gauge labelled "Offline".
-   * Sleep is pinned above it, on a line of its own: it is a state of the
-   * device, not a reading, so it takes no reading's place.
    */
   const offline = ranked.find((entry) => isOfflineSignal(entry.signal));
   const sleep = ranked.find(
@@ -159,16 +157,18 @@ export function rankDeviceSignals(
   const rest = ranked.filter((entry) => entry !== offline && entry !== sleep);
 
   const gauge = rest[0] ?? null;
-  const meta = [
-    ...(sleep ? [sleep] : []),
-    ...[...(offline ? [offline] : []), ...rest.slice(1)].slice(0, metaSlots),
-  ];
+  const meta = [...(offline ? [offline] : []), ...rest.slice(1)].slice(
+    0,
+    META_SLOTS,
+  );
 
   return {
     gauge,
     meta,
     drawer,
+    sleep: sleep?.signal ?? null,
     attention,
+    reason: attention ? (worst ?? null) : null,
     stale: offline !== undefined,
   };
 }
@@ -213,6 +213,8 @@ export function projectDeviceSlots(
     ...slots,
     gauge: slots.gauge ? refresh(slots.gauge) : null,
     meta: slots.meta.map(refresh),
+    sleep: slots.sleep ? (current.get(slots.sleep.key) ?? slots.sleep) : null,
+    reason: slots.reason ? refresh(slots.reason) : null,
     drawer: slots.drawer.map((signal) => current.get(signal.key) ?? signal),
   };
 }

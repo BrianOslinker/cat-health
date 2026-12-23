@@ -13,7 +13,11 @@ import {
 } from '@/components/ui/PageMainAction';
 import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import { StatusPill } from '@/components/ui/StatusPill';
-import { rankDeviceSignals } from '@/lib/deviceSignalRanking';
+import { signalLabelKey } from '@/lib/attentionLabel';
+import {
+  rankDeviceSignals,
+  type RankedSignal,
+} from '@/lib/deviceSignalRanking';
 import {
   partitionRoster,
   type RosterEmptyReason,
@@ -29,6 +33,12 @@ const ATTENTION_ORDER: Record<SignalTone, number> = {
   soon: 1,
   calm: 2,
 };
+
+interface RosterEntry {
+  device: DeviceListItemDTO;
+  attention: SignalTone;
+  reason: RankedSignal | null;
+}
 
 /**
  * The monitoring dashboard for devices that need day-to-day attention.
@@ -49,16 +59,18 @@ const Devices: React.FC = () => {
     [intlLanguageTag],
   );
 
-  const { sorted, needingAttention, rosterCount, emptyReason } =
+  const { sorted, needingAttention, onlyOne, rosterCount, emptyReason } =
     React.useMemo(() => {
       const { roster, emptyReason } = partitionRoster(devices ?? []);
 
-      const withAttention = roster.map(
-        (device): { device: DeviceListItemDTO; attention: SignalTone } => ({
+      const withAttention = roster.map((device): RosterEntry => {
+        const slots = rankDeviceSignals(device.signals, device.type);
+        return {
           device,
-          attention: rankDeviceSignals(device.signals).attention ?? 'calm',
-        }),
-      );
+          attention: slots.attention ?? 'calm',
+          reason: slots.reason,
+        };
+      });
 
       withAttention.sort((a, b) => {
         const byAttention =
@@ -68,11 +80,14 @@ const Devices: React.FC = () => {
           : collator.compare(a.device.name, b.device.name);
       });
 
+      const needing = withAttention.filter(
+        (entry) => entry.attention !== 'calm',
+      );
+
       return {
         sorted: withAttention.map((entry) => entry.device),
-        needingAttention: withAttention.filter(
-          (entry) => entry.attention !== 'calm',
-        ).length,
+        needingAttention: needing.length,
+        onlyOne: needing.length === 1 ? needing[0] : null,
         rosterCount: roster.length,
         emptyReason,
       };
@@ -89,9 +104,14 @@ const Devices: React.FC = () => {
                 {t('settings.device_count', { count: rosterCount })}
                 {needingAttention > 0 ? (
                   <StatusPill variant="warn">
-                    {t('devices.needing_attention', {
-                      count: needingAttention,
-                    })}
+                    {onlyOne?.reason
+                      ? t('devices.needing_attention_reason', {
+                          name: onlyOne.device.name,
+                          reason: t(signalLabelKey(onlyOne.reason)),
+                        })
+                      : t('devices.needing_attention', {
+                          count: needingAttention,
+                        })}
                   </StatusPill>
                 ) : null}
               </>

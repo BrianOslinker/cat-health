@@ -23,6 +23,10 @@ describe('formatSensorNumericDisplay', () => {
     );
   });
 
+  it('shows grams as whole ones when the firmware names no accuracy', () => {
+    assert.equal(formatSensorNumericDisplay(1856.2487, { unit: 'g' }), '1856');
+  });
+
   it('uses device_class heuristics when accuracy is unknown', () => {
     assert.equal(
       formatSensorNumericDisplay(41.28, { deviceClass: 'temperature' }),

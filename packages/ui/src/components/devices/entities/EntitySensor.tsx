@@ -4,6 +4,13 @@ import { cn } from '@/lib/utils';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import './EntityControl.css';
 
+/** A kilo or more reads as kilos: "1.9 kg" rather than "1856 g". */
+function inKilos(value: number, unit: string | undefined): number | null {
+  return unit === 'g' && Math.abs(value) >= 1000
+    ? Math.round(value / 100) / 10
+    : null;
+}
+
 interface EntitySensorProps {
   label: string;
   /** A number is formatted here; anything else is drawn as it comes. */
@@ -36,7 +43,9 @@ export const EntitySensor: React.FC<EntitySensorProps> = ({
   className,
 }) => {
   const { formatNumber } = useFormatters();
-  const displayValue =
+  const kilos = typeof value === 'number' ? inKilos(value, unit) : null;
+  const shownUnit = kilos === null ? unit : 'kg';
+  const plainValue =
     typeof value === 'number'
       ? formatSensorNumericDisplay(value, {
           accuracyDecimals,
@@ -45,6 +54,7 @@ export const EntitySensor: React.FC<EntitySensorProps> = ({
           formatGroupedNumber: (numericValue) => formatNumber(numericValue),
         })
       : value;
+  const displayValue = kilos === null ? plainValue : formatNumber(kilos);
 
   return (
     <div className={cn('entity-control', className)}>
@@ -57,7 +67,7 @@ export const EntitySensor: React.FC<EntitySensorProps> = ({
         title={valueTitle}
       >
         {displayValue}
-        {unit && <span className="unit">{unit}</span>}
+        {shownUnit && <span className="unit">{shownUnit}</span>}
       </div>
     </div>
   );

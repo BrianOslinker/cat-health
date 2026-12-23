@@ -94,3 +94,32 @@ describe('Devices roster empty state', () => {
     assert.ok(screen.getByText(/switched off/i));
   });
 });
+
+describe('the devices that need attention', () => {
+  const lowLitter = (id: number, name: string) =>
+    device({
+      id,
+      name,
+      signals: [
+        {
+          key: 'litter_remaining',
+          label_key: 'devices.signals.litter_remaining',
+          value: { kind: 'percent', value: 23 },
+          display: { kind: 'bar', fill: 0.23 },
+          severity: { kind: 'percent', value: 23 },
+          icon: 'litter',
+          category: 'primary',
+        },
+      ],
+    });
+
+  it('are named with the reason when there is one', async () => {
+    await renderRoster([lowLitter(1, 'Hall box'), device({ id: 2 })]);
+    assert.ok(screen.getByText('Hall box: Litter low'));
+  });
+
+  it('are counted when there are more', async () => {
+    await renderRoster([lowLitter(1, 'Hall box'), lowLitter(2, 'Attic box')]);
+    assert.ok(screen.getByText('2 need attention'));
+  });
+});

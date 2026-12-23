@@ -60,6 +60,8 @@ function heuristicFractionDigits(
   const u = unit?.trim().toLowerCase();
   if (!u) return undefined;
   if (u.includes('%')) return 1;
+  /* Firmware set to whole units sends no accuracy at all. */
+  if (u === 'g' || u === 's' || u === 'dbm') return 0;
   if (
     u === '°c' ||
     u === '°f' ||

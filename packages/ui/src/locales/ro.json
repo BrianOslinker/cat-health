@@ -875,6 +875,28 @@
   },
   "devices": {
     "litterbox_page": {
+      "cat_weight": "{{cat}}: greutate",
+      "cat_visits": "{{cat}}: vizite azi",
+      "cat_pees": "{{cat}}: urinări azi",
+      "cat_poops": "{{cat}}: defecări azi",
+      "label_now": "Acum",
+      "label_box": "Litiera",
+      "label_waste": "Deșeuri",
+      "label_litter": "Așternut rămas",
+      "label_litter_level": "Nivel așternut",
+      "label_litter_added": "Așternut adăugat ultima dată",
+      "label_deep_clean_in": "Timp până la curățarea completă",
+      "label_deep_clean": "Curățare completă",
+      "label_occupancy": "Prezență detectată",
+      "label_cat_event": "Vizită în curs",
+      "label_result": "Rezultat",
+      "label_duration": "Durată",
+      "label_wobble": "Mișcare în timpul eliminării",
+      "label_scale_problem": "Problemă cântar",
+      "label_zero_drift": "Abatere de la zero",
+      "label_calibrated": "Ultima calibrare",
+      "label_box_weight": "Litiera goală, ultima cântărire",
+      "label_raw_sensor": "Valoare brută senzor",
       "in_the_box": "În litieră",
       "cats": "Pisici",
       "last_visit": "Ultima vizită",
@@ -979,6 +1001,7 @@
       "food_compartment_choose_aria": "Alege o mâncare pentru {{compartment}}",
       "food_compartment_none_desc": "Nu atribui calorii"
     },
+    "needing_attention_reason": "{{name}}: {{reason}}",
     "needing_attention_one": "{{count}} necesită atenție",
     "needing_attention_other": "{{count}} necesită atenție",
     "attention": {
@@ -1017,6 +1040,14 @@
       "door_fault": "Defecțiune ușă",
       "food_jam": "Mâncare blocată",
       "video_fault": "Defecțiune video",
+      "due": {
+        "litter_remaining": "Așternut puțin",
+        "waste": "E timpul de curățat",
+        "deep_clean": "Curățare completă necesară",
+        "battery": "Baterie descărcată",
+        "water_level": "Apă puțină",
+        "feeder_fill": "Hrană puțină"
+      },
       "flag": {
         "on": "Da",
         "off": "Nu"
@@ -1031,7 +1062,7 @@
         "litter_sufficient": "Suficient",
         "litter_low": "Puțin",
         "firmware_build": "{{build}}",
-        "none_recorded": "Niciuna înregistrată încă",
+        "none_recorded": "Încă nedetectată",
         "check_sensors": "Verifică senzorul {{sensors}}",
         "scale_no_reading": "Nicio citire utilizabilă"
       },

@@ -56,7 +56,7 @@ describe('SignalValue', () => {
         kind: 'none',
         key: 'devices.signals.values.none_recorded',
       }),
-      'None recorded yet',
+      'Not seen yet',
     );
     assert.equal(await textOf({ kind: 'none' }), '—');
   });

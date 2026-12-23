@@ -4,6 +4,7 @@ import type { EntityDTO } from 'shared';
 
 import {
   groupLitterboxEntities,
+  litterboxLabel,
   litterboxWord,
 } from '../litterboxEntityGroups.ts';
 
@@ -52,6 +53,23 @@ describe('groupLitterboxEntities', () => {
 
     assert.deepEqual(namesOf(groups[0].entities), ['Waste Weight']);
     assert.deepEqual(namesOf(rest), ['WiFi Signal']);
+  });
+});
+
+describe('litterboxLabel', () => {
+  it("names a cat's reading after her, and leaves a name it does not know", () => {
+    const entities = ['Luna Daily Visits', 'Luna Weight', 'WiFi Signal'].map(
+      (name) => entity(name),
+    );
+
+    assert.deepEqual(
+      entities.map((shown) => litterboxLabel(shown, entities)),
+      [
+        { key: 'devices.litterbox_page.cat_visits', cat: 'Luna' },
+        { key: 'devices.litterbox_page.cat_weight', cat: 'Luna' },
+        null,
+      ],
+    );
   });
 });
 

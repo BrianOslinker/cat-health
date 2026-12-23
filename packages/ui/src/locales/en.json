@@ -944,6 +944,28 @@
       "account_disabled": "Account disabled"
     },
     "litterbox_page": {
+      "cat_weight": "{{cat}}: weight",
+      "cat_visits": "{{cat}}: visits today",
+      "cat_pees": "{{cat}}: pees today",
+      "cat_poops": "{{cat}}: poops today",
+      "label_now": "Right now",
+      "label_box": "Box",
+      "label_waste": "Waste",
+      "label_litter": "Litter remaining",
+      "label_litter_level": "Litter level",
+      "label_litter_added": "Litter last added",
+      "label_deep_clean_in": "Time to deep clean",
+      "label_deep_clean": "Deep clean due",
+      "label_occupancy": "Presence sensed",
+      "label_cat_event": "Visit under way",
+      "label_result": "Result",
+      "label_duration": "Length",
+      "label_wobble": "Wobble while going",
+      "label_scale_problem": "Scale problem",
+      "label_zero_drift": "Drift from zero",
+      "label_calibrated": "Last calibrated",
+      "label_box_weight": "Empty box, last weighed",
+      "label_raw_sensor": "Raw sensor value",
       "in_the_box": "In the box",
       "cats": "Cats",
       "last_visit": "Last visit",
@@ -1129,6 +1151,7 @@
       "food_compartment_choose_aria": "Choose a food for {{compartment}}",
       "food_compartment_none_desc": "Don’t attribute calories"
     },
+    "needing_attention_reason": "{{name}}: {{reason}}",
     "needing_attention_one": "{{count}} needs attention",
     "needing_attention_other": "{{count}} need attention",
     "attention": {
@@ -1167,6 +1190,14 @@
       "door_fault": "Door fault",
       "food_jam": "Food jam",
       "video_fault": "Video fault",
+      "due": {
+        "litter_remaining": "Litter low",
+        "waste": "Time to scoop",
+        "deep_clean": "Deep clean due",
+        "battery": "Battery low",
+        "water_level": "Water low",
+        "feeder_fill": "Food low"
+      },
       "flag": {
         "on": "Yes",
         "off": "No"
@@ -1184,7 +1215,7 @@
         "litter_sufficient": "Sufficient",
         "litter_low": "Low",
         "firmware_build": "{{build}}",
-        "none_recorded": "None recorded yet",
+        "none_recorded": "Not seen yet",
         "check_sensors": "Check sensor {{sensors}}",
         "scale_no_reading": "No usable reading"
       },

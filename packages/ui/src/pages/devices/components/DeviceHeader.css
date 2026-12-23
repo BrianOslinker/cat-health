@@ -14,6 +14,19 @@
     display: contents;
   }
 
+  /* Words alone, so that every tab, Settings last, fits across a phone. */
+  @media (max-width: 767px) {
+    .app-header-row .tabs-list .tabs-trigger {
+      flex: 1 0 auto;
+      justify-content: center;
+      padding-inline: var(--space-2xs);
+
+      > svg {
+        display: none;
+      }
+    }
+  }
+
   .device-meta-separator {
     color: var(--color-text-subtle);
   }

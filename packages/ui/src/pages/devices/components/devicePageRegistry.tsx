@@ -14,6 +14,7 @@ import {
 import { isOffline } from '@/lib/deviceSignalRanking';
 import {
   groupLitterboxEntities,
+  litterboxLabel,
   litterboxWord,
   type LitterboxGroupId,
 } from '@/lib/litterboxEntityGroups';
@@ -148,6 +149,13 @@ const ESPHomeLitterboxPage: DevicePageComponent = ({
     },
     [t],
   );
+  const labelFor = React.useCallback(
+    (entity: EntityDTO) => {
+      const label = litterboxLabel(entity, entities ?? []);
+      return label && t(label.key, { cat: label.cat });
+    },
+    [entities, t],
+  );
   return (
     <ESPHomeView
       deviceId={device.id}
@@ -158,6 +166,7 @@ const ESPHomeLitterboxPage: DevicePageComponent = ({
       entities={rest}
       sensors={sensors}
       controls={device.controls}
+      labelFor={labelFor}
       wordFor={wordFor}
     />
   );

@@ -95,6 +95,17 @@ function smoothed(
   }));
 }
 
+/** Smoothing moves a peak by an hour or two; the readings have its time. */
+function fullestNear(readings: readonly BatteryReading[], at: number): number {
+  let fullest: Level | null = null;
+  for (const { at: readAt, percent } of readings) {
+    if (percent === null || Math.abs(readAt - at) > 2 * HOUR_MS) continue;
+    if (!fullest || percent > fullest.percent)
+      fullest = { at: readAt, percent };
+  }
+  return fullest?.at ?? at;
+}
+
 /**
  * When each charge was at its fullest, oldest first. `readings` run oldest
  * first; the newest charge shows once a reading or two has followed it.
@@ -103,7 +114,8 @@ export function chargesIn(readings: readonly BatteryReading[]): number[] {
   const charges: number[] = [];
   let low = Infinity;
   let top: Level | null = null;
-  const finish = ({ at }: Level) => {
+  const finish = (level: Level) => {
+    const at = fullestNear(readings, level.at);
     const last = charges.at(-1);
     // A charge can pause; what follows within a day is the same one.
     if (last !== undefined && at - last < SETTLE_MS) charges.pop();

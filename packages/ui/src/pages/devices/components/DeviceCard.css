@@ -126,6 +126,11 @@
     font-size: var(--text-xs);
     font-weight: var(--font-medium);
     color: var(--color-text-light);
+
+    /* A sentence loses its point when cut, so it wraps. */
+    &.sentence {
+      white-space: normal;
+    }
   }
 
   .device-card-body {
@@ -212,16 +217,17 @@
     text-overflow: ellipsis;
   }
 
-  /* A line that is one sentence, with no reading beside it. */
-  .device-card-meta-sentence {
-    grid-column: 2 / -1;
-    min-width: 0;
-  }
-
   /* Pinned, so a line without a bar cannot slide its value into column 3. */
   .device-card-meta-bar {
     grid-column: 3;
     width: 4rem;
+  }
+
+  /* As wide as its dots, up to every one the server sends. */
+  .device-card-meta-pips {
+    grid-column: 3;
+    justify-content: flex-end;
+    gap: var(--space-3xs);
   }
 
   .device-card-meta-value {
