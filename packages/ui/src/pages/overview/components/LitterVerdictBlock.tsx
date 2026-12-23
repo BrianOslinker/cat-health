@@ -5,7 +5,11 @@ import './LitterVerdictBlock.css';
 
 interface LitterVerdictBlockProps extends React.ComponentProps<'div'> {
   heading: string;
+  /** Where the heading sits under the page's own. */
+  level: 2 | 3;
   text: string;
+  /** Today's count, kept apart from the comparison; null without a box. */
+  today: string | null;
   isOutside: boolean;
 }
 
@@ -13,13 +17,14 @@ interface LitterVerdictBlockProps extends React.ComponentProps<'div'> {
 const LitterVerdictBlock = React.forwardRef<
   HTMLDivElement,
   LitterVerdictBlockProps
->(({ heading, text, isOutside, className, ...props }, ref) => (
+>(({ heading, level, text, today, isOutside, className, ...props }, ref) => (
   <div className={cn('litter-verdict-block', className)} ref={ref} {...props}>
-    <p className="litter-verdict-title">
+    <p className="litter-verdict-title" role="heading" aria-level={level}>
       {isOutside && <TriangleAlert size={20} aria-hidden="true" />}
       {heading}
     </p>
     <p className="litter-verdict-text">{text}</p>
+    {today && <p className="litter-verdict-today">{today}</p>}
   </div>
 ));
 

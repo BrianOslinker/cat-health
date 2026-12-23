@@ -22,6 +22,7 @@ export type LitterBoxCardState =
   | {
       status: 'data';
       verdict: LitterVerdict;
+      today: string | null;
       trust: LitterTrust | null;
       lastVisits: Pick<LitterLastVisitsProps, 'pee' | 'poop'>;
       grid: Omit<LitterDayGridProps, 'className'>;
@@ -75,7 +76,9 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
         <div>
           <LitterVerdictBlock
             heading={state.verdict.title}
+            level={3}
             text={state.verdict.text}
+            today={state.today}
             isOutside={state.verdict.isOutside}
           />
           {state.trust && <TrustLine {...state.trust} />}

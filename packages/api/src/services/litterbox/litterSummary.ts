@@ -368,8 +368,6 @@ function totalsOf(
     pees: sum(days.map((day) => day.pees)),
     poops: sum(days.map((day) => day.poops)),
     noPoopDays: days.filter((day) => day.poops === 0).length,
-    measuredPees: amounts.length,
-    ml: amounts.length === 0 ? null : Math.round(sum(amounts)),
     typicalMl: amounts.length === 0 ? null : Math.round(typical),
   };
 }

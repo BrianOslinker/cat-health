@@ -33,15 +33,18 @@ const LitterBoxCard: React.FC<LitterBoxCardProps> = ({
     return {
       status: 'data',
       verdict: wording.verdict(summary),
+      today: wording.today(summary),
       trust: wording.trust(summary),
       lastVisits: {
         pee: {
           label: t('litter_box.last_pee'),
           elapsed: wording.elapsed(summary.last_pee),
+          at: wording.at(summary.last_pee),
         },
         poop: {
           label: t('litter_box.last_poop'),
           elapsed: wording.elapsed(summary.last_poop),
+          at: wording.at(summary.last_poop),
         },
       },
       grid: toGrid(summary),

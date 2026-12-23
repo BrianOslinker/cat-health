@@ -4,6 +4,7 @@ import {
   differenceInHours,
   differenceInMinutes,
 } from 'date-fns';
+import { formatInTimeZone } from 'date-fns-tz';
 import type { LitterBoxStateDTO, LitterSummaryResponseDTO } from 'shared';
 
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
@@ -28,26 +29,42 @@ const COMPARED_TITLES = {
   more: 'litter_box.more_title',
 } as const satisfies Record<string, TranslationKey>;
 
+/** Past this a weekday alone could mean two dates. */
+const WEEKDAY_NAMES_DAYS = 6;
+/** Hours are told apart this long: 25 and 47 without a pee are not alike. */
+const HOURS_SHOWN = 48;
+/** How far back a visit without a cat may leave the week's count short. */
+const UNASSIGNED_DAYS = 8;
 /** How far back a visit that left next to nothing is worth a mention. */
 const SMALL_PEE_HOURS = 48;
 
 /** The words the litter box card and its page share. */
 export function useLitterWording(petName: string) {
   const { t } = useTranslation();
-  const { formatTime, formatDateTime, formatDayMonth, timezone } =
+  const { formatTime, formatDayMonth, dateFnsLocale, timezone } =
     useFormatters();
 
   const formatDay = (date: string) =>
     formatDayMonth(parseCalendarDate(date, timezone));
 
-  /** The time alone for today, with its date for any other day. */
+  /** The time, with its weekday this past week and its date before that. */
   const formatMoment = (timestamp: string) => {
     const at = new Date(timestamp);
-    const isToday =
-      formatCalendarDate(at, timezone) ===
-      formatCalendarDate(new Date(), timezone);
-    return isToday ? formatTime(at) : formatDateTime(at);
+    const now = new Date();
+    if (
+      formatCalendarDate(at, timezone) === formatCalendarDate(now, timezone)
+    ) {
+      return formatTime(at);
+    }
+    const day =
+      differenceInDays(now, at) < WEEKDAY_NAMES_DAYS
+        ? formatInTimeZone(at, timezone, 'EEE', { locale: dateFnsLocale })
+        : formatDayMonth(at);
+    return `${day} ${formatTime(at)}`;
   };
+
+  const at = (timestamp: string | null) =>
+    timestamp === null ? undefined : formatMoment(timestamp);
 
   const elapsed = (timestamp: string | null) => {
     if (timestamp === null) return t('litter_box.none_recorded');
@@ -58,7 +75,7 @@ export function useLitterWording(petName: string) {
       const count = Math.max(0, differenceInMinutes(now, at));
       return t('litter_box.ago_minutes', { count });
     }
-    if (hours < 24) return t('litter_box.ago_hours', { count: hours });
+    if (hours < HOURS_SHOWN) return t('litter_box.ago_hours', { count: hours });
     return t('litter_box.ago_days', { count: differenceInDays(now, at) });
   };
 
@@ -152,35 +169,59 @@ export function useLitterWording(petName: string) {
       return { ...compared, text: `${compared.text} ${advice}` };
     }
     if (!summary.today_incomplete) return compared;
-    const today = summary.days.at(-1);
+    const isBoxNew = summary.box_added_on === summary.days.at(-1)?.date;
     return {
       title: t('litter_box.incomplete_title'),
-      text: today?.pees
-        ? t('litter_box.incomplete_some')
-        : t('litter_box.incomplete_none'),
+      text: [
+        isBoxNew
+          ? t('litter_box.incomplete_new_box')
+          : t('litter_box.incomplete_text'),
+        compared.text,
+      ].join(' '),
       isOutside: false,
     };
   };
 
+  /** Today's own count, which the comparison leaves out. */
+  const today = ({ boxes, days }: LitterSummaryResponseDTO): string | null =>
+    boxes.length === 0
+      ? null
+      : t('litter_box.today_so_far', { count: days.at(-1)?.pees ?? 0 });
+
   const trust = (summary: LitterSummaryResponseDTO): LitterTrust | null => {
     const { boxes } = summary;
     if (boxes.length === 0) return null;
+    const now = new Date();
+    const unnamed = summary.unassigned.filter(
+      ({ timestamp }) => differenceInDays(now, timestamp) < UNASSIGNED_DAYS,
+    ).length;
+    const missing =
+      unnamed === 0
+        ? []
+        : [t('litter_box.unassigned_short', { count: unnamed })];
     const offline = boxes.filter((box) => !box.working);
     if (offline.length > 0) {
       return {
-        lines: offline.map(({ name, last_seen }) =>
-          last_seen
-            ? t('litter_box.box_offline', {
-                name,
-                time: formatMoment(last_seen),
-              })
-            : t('litter_box.box_offline_unknown', { name }),
-        ),
+        lines: [
+          ...offline.map(({ name, last_seen }) =>
+            last_seen
+              ? t('litter_box.box_offline', {
+                  name,
+                  time: formatMoment(last_seen),
+                })
+              : t('litter_box.box_offline_unknown', { name }),
+          ),
+          ...missing,
+        ],
         isWorking: false,
       };
     }
+    if (missing.length > 0) return { lines: missing, isWorking: false };
     if (summary.today_incomplete) {
-      return { lines: [t('litter_box.boxes_partly')], isWorking: false };
+      /* The verdict says so itself unless a count that is off took its place. */
+      return summary.verdict === 'fewer' || summary.verdict === 'more'
+        ? { lines: [t('litter_box.boxes_partly')], isWorking: false }
+        : null;
     }
     return { lines: [allWorking(boxes.length)], isWorking: true };
   };
@@ -201,6 +242,8 @@ export function useLitterWording(petName: string) {
   };
 
   return {
+    today,
+    at,
     verdict,
     comparison,
     trust,

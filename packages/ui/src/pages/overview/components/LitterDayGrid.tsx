@@ -23,8 +23,8 @@ interface LitterDayGridProps extends React.ComponentProps<'div'> {
   legend: { none: string; untracked: string; boxAdded: string };
 }
 
-/** Marks stacked in one cell before the rest become a number. */
-const MAX_MARKS = 4;
+/** Marks a cell has room for; past that, one mark and the count. */
+const MAX_MARKS = { pee: 4, poop: 2 } as const;
 
 /** Pees over poops, a column a day, today last. */
 const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
@@ -106,14 +106,15 @@ interface MarksProps {
 }
 
 function Marks({ kind, count, showNone }: MarksProps) {
-  const shown = count > MAX_MARKS ? MAX_MARKS - 1 : count;
+  const isMany = count > MAX_MARKS[kind];
+  const shown = isMany ? 1 : count;
   return (
-    <span className={cn('litter-day-grid-marks', kind)}>
+    <span className={cn('litter-day-grid-marks', kind, { many: isMany })}>
       {count === 0 && showNone && <i className="litter-day-grid-none" />}
       {Array.from({ length: shown }, (_, index) => (
         <i key={index} className={cn('litter-day-grid-mark', kind)} />
       ))}
-      {count > shown && <span>+{count - shown}</span>}
+      {isMany && <span>{count}</span>}
     </span>
   );
 }

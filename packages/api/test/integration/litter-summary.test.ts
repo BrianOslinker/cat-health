@@ -128,7 +128,7 @@ describe('pet litter summary', () => {
     assert.equal(pees[0].ml, null);
     assert.equal(totals.pees, 1);
     assert.equal(totals.poops, 1);
-    assert.equal(totals.ml, null);
+    assert.equal(totals.typical_ml, null);
   });
 
   it('turns the weight of a pee into millilitres', async () => {

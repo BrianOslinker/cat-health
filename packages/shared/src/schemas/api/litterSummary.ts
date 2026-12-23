@@ -83,9 +83,6 @@ export const LitterSummaryResponseSchema = Type.Object({
     pees: Type.Integer(),
     poops: Type.Integer(),
     no_poop_days: Type.Integer(),
-    /** Pees with an amount; the ones `ml` adds up. */
-    measured_pees: Type.Integer(),
-    ml: orNull(Type.Integer()),
     typical_ml: orNull(Type.Integer()),
   }),
   /** Pees and poops in `days` no cat was matched to, newest first. */

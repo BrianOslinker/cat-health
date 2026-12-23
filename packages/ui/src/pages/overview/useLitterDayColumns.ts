@@ -14,13 +14,19 @@ type GridWording = Pick<
   'columns' | 'peeLabel' | 'poopLabel' | 'spoken' | 'legend'
 >;
 
-/** Columns past this are too narrow for the word "Today". */
+/** With more days than this, dates tell them apart better than weekdays. */
 const WORDED_TODAY_MAX = 8;
 
 /** The last `count` days of a summary as the day grid draws and speaks them. */
 export function useLitterDayColumns(count: number) {
   const { t } = useTranslation();
   const { dateFnsLocale, formatDayMonth, timezone } = useFormatters();
+
+  const footerOf = (at: Date, isToday: boolean) => {
+    if (count > WORDED_TODAY_MAX) return formatInTimeZone(at, timezone, 'd');
+    if (isToday) return t('litter_box.today');
+    return formatInTimeZone(at, timezone, 'EEEEE', { locale: dateFnsLocale });
+  };
 
   return ({ days, box_added_on }: LitterSummaryResponseDTO): GridWording => {
     const shown = days.slice(-count);
@@ -34,20 +40,16 @@ export function useLitterDayColumns(count: number) {
         tracked: day.tracked,
         isToday,
         boxAdded: day.date === box_added_on,
-        footer:
-          isToday && count <= WORDED_TODAY_MAX
-            ? t('litter_box.today')
-            : formatInTimeZone(at, timezone, 'EEEEE', {
-                locale: dateFnsLocale,
-              }),
+        footer: footerOf(at, isToday),
       };
     });
-    const spokenDays = shown.map((day) => {
+    const spokenDays = shown.toReversed().map((day, index) => {
       const words = {
         date: formatDayMonth(parseCalendarDate(day.date, timezone)),
         pees: day.pees,
         poops: day.poops,
       };
+      if (index === 0) return t('litter_box.day_spoken_today', words);
       return day.tracked
         ? t('litter_box.day_spoken', words)
         : t('litter_box.day_spoken_untracked', words);

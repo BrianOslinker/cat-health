@@ -88,18 +88,18 @@ function Standing({ summary, wording }: SectionProps) {
   const { t } = useTranslation();
   const verdict = wording.verdict(summary);
   const compared = wording.comparison(summary);
-  const at = (timestamp: string | null) =>
-    timestamp === null ? undefined : wording.formatMoment(timestamp);
 
   return (
     <>
       <div className="litter-summary-verdict">
         <LitterVerdictBlock
           heading={verdict.title}
+          level={2}
           text={verdict.text}
+          today={wording.today(summary)}
           isOutside={verdict.isOutside}
         />
-        {summary.boxes.length > 0 && verdict.title !== compared.title && (
+        {summary.boxes.length > 0 && summary.long_pee_gap && (
           <p className="litter-summary-note">{compared.text}</p>
         )}
         {summary.first_estimate_on !== null && (
@@ -114,12 +114,12 @@ function Standing({ summary, wording }: SectionProps) {
         pee={{
           label: t('litter_box.last_pee'),
           elapsed: wording.elapsed(summary.last_pee),
-          at: at(summary.last_pee),
+          at: wording.at(summary.last_pee),
         }}
         poop={{
           label: t('litter_box.last_poop'),
           elapsed: wording.elapsed(summary.last_poop),
-          at: at(summary.last_poop),
+          at: wording.at(summary.last_poop),
         }}
       />
       <LitterBoxList
@@ -249,14 +249,16 @@ function DaysCard({ summary, wording }: SectionProps) {
         />
       )}
       <p className="litter-summary-note">
-        {first && last
+        {totals.days > 0 && first && last
           ? t('litter_box.totals_range', {
               count: totals.days,
               from: wording.formatDay(first.date),
               to: wording.formatDay(last.date),
             })
-          : t('litter_box.totals_none')}{' '}
-        {hasBreak && t('litter_box.totals_break')}
+          : box_added_on === today
+            ? t('litter_box.totals_start')
+            : t('litter_box.totals_none')}{' '}
+        {hasBreak && totals.days > 0 && t('litter_box.totals_break')}
       </p>
     </Card>
   );
@@ -283,10 +285,10 @@ function AmountCard({ summary, wording }: SectionProps) {
           },
         ],
   );
-  const amounts = measured.map((point) => point.ml);
+  const amounts = measured.flatMap((point) =>
+    point.uncertain ? [] : [point.ml],
+  );
   const largest = Math.max(SCALE_STEP_ML, ...amounts);
-  const aboutMl = (ml: number) =>
-    t('litter_box.about_ml', { ml: formatNumber(ml) });
 
   return (
     <Card>
@@ -313,11 +315,25 @@ function AmountCard({ summary, wording }: SectionProps) {
             }
             startLabel={wording.formatDay(first)}
             endLabel={t('litter_box.today')}
-            spoken={t('litter_box.amount_spoken', {
-              count: measured.length,
-              min: formatNumber(Math.round(Math.min(...amounts))),
-              max: formatNumber(Math.round(Math.max(...amounts))),
-            })}
+            spoken={[
+              ...(amounts.length === 0
+                ? []
+                : [
+                    t('litter_box.amount_spoken', {
+                      count: amounts.length,
+                      from: wording.formatDay(first),
+                      min: formatNumber(Math.round(Math.min(...amounts))),
+                      max: formatNumber(Math.round(Math.max(...amounts))),
+                    }),
+                  ]),
+              ...(amounts.length === measured.length
+                ? []
+                : [
+                    t('litter_box.amount_spoken_small', {
+                      count: measured.length - amounts.length,
+                    }),
+                  ]),
+            ].join(' ')}
             legend={{
               pee: t('litter_box.legend_pee'),
               uncertain: t('litter_box.legend_uncertain'),
@@ -326,31 +342,21 @@ function AmountCard({ summary, wording }: SectionProps) {
           />
         </div>
       )}
-      {totals.ml !== null && totals.typical_ml !== null && (
+      {totals.typical_ml !== null && (
         <ReadoutGrid
-          columns={2}
+          columns={1}
           readouts={[
             {
               key: 'typical',
               label: t('litter_box.typical_size'),
-              value: aboutMl(totals.typical_ml),
-            },
-            {
-              key: 'total',
-              label: t('litter_box.total_amount', { count: totals.days }),
-              value: aboutMl(totals.ml),
+              value: t('litter_box.about_ml', {
+                ml: formatNumber(totals.typical_ml),
+              }),
             },
           ]}
         />
       )}
-      {totals.measured_pees < totals.pees && (
-        <p className="litter-summary-note">
-          {t('litter_box.amount_coverage', {
-            measured: totals.measured_pees,
-            all: totals.pees,
-          })}
-        </p>
-      )}
+      <p className="litter-summary-note">{t('litter_box.amount_note')}</p>
     </Card>
   );
 }

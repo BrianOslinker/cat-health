@@ -29,9 +29,11 @@
   }
 
   /* Two columns of the overview grid, once it has that many to give. */
-  @media (min-width: 1024px) {
+  @media (min-width: 768px) {
     grid-column: span 2;
+  }
 
+  @media (min-width: 1024px) {
     .litter-box-card-body {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--space-xl);

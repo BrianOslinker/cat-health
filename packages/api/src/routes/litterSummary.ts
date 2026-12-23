@@ -88,8 +88,6 @@ function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
       pees: totals.pees,
       poops: totals.poops,
       no_poop_days: totals.noPoopDays,
-      measured_pees: totals.measuredPees,
-      ml: totals.ml,
       typical_ml: totals.typicalMl,
     },
     unassigned: summary.unassigned.map((visit) => ({

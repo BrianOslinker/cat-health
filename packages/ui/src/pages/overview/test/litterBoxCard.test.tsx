@@ -4,7 +4,7 @@ import { cleanup, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { MemoryRouter } from 'react-router';
-import { format, subDays } from 'date-fns';
+import { format, subDays, subHours } from 'date-fns';
 import {
   createDefaultSettingsResponse,
   type FountainSummaryResponseDTO,
@@ -71,8 +71,6 @@ function summaryOf(
       pees: 26,
       poops: 13,
       no_poop_days: 0,
-      measured_pees: 25,
-      ml: 1400,
       typical_ml: 56,
     },
     unassigned: [],
@@ -163,7 +161,7 @@ describe('LitterBoxCard', () => {
       usual_pees: null,
     });
     await renderCard();
-    assert.ok(await screen.findByText(/5 of the first 14 good days done/));
+    assert.ok(await screen.findByText(/5 of 14 full days so far/));
   });
 
   it('calls an early range an estimate', async () => {
@@ -241,6 +239,34 @@ describe('LitterBoxCard', () => {
     assert.ok(screen.getByText(/Hall box offline since/));
   });
 
+  it('counts today apart from the comparison', async () => {
+    const { days } = summaryOf();
+    summary = summaryOf({
+      days: days.map((day, index) =>
+        index === 13 ? { ...day, pees: 10 } : day,
+      ),
+    });
+    await renderCard();
+    assert.ok(await screen.findByText('Today so far: 10 pees'));
+  });
+
+  it('tells 33 hours from a day', async () => {
+    summary = summaryOf({ last_pee: subHours(NOW, 33).toISOString() });
+    await renderCard();
+    assert.ok(await screen.findByText('33 h ago'));
+  });
+
+  it('says when a recent visit has no cat', async () => {
+    summary = summaryOf({
+      unassigned: [
+        { event_id: 7, timestamp: NOW.toISOString(), device_name: null },
+      ],
+    });
+    await renderCard();
+    assert.ok(await screen.findByText(/1 recent visit has no cat/));
+    assert.equal(screen.queryByText(/boxes are working/), null);
+  });
+
   it('keeps the vet line when the visits cannot be loaded', async () => {
     isFailing = true;
     await renderCard();
@@ -260,11 +286,6 @@ describe('LitterSummarySections', () => {
     assert.ok(await screen.findByText(/call a vet today/));
     assert.ok(screen.getByText(/^0 pees in the last 7 full days/));
     assert.equal(screen.queryByText(/If you're unsure/), null);
-  });
-
-  it('says how many pees the total covers', async () => {
-    await renderPage();
-    assert.ok(await screen.findByText(/covers 25 of 26 pees/));
   });
 
   it('offers to name the cat of a visit that has none', async () => {

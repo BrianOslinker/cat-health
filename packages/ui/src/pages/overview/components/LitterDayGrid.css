@@ -72,7 +72,7 @@
     }
 
     /* The poop row is one mark high, so its marks sit side by side. */
-    &.poop {
+    &.poop:not(.many) {
       flex-flow: row wrap-reverse;
       justify-content: center;
       align-content: flex-start;
