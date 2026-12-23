@@ -8,6 +8,7 @@ import type {
 } from 'shared';
 
 import { parseStoredEventData } from '../../src/database/types/storedEventData.ts';
+import { attributionColumns } from '../../src/domain/eventAttribution.ts';
 import { recordAppAlive } from '../../src/services/analytics/appUptime.ts';
 import {
   insertDevice,
@@ -72,6 +73,43 @@ describe('pet litter summary', () => {
     return box.id;
   }
 
+  /** `noon` that many days ago, as the app notes it on the box's timeline. */
+  async function switchBox(id: number, enabled: boolean, daysAgo: number) {
+    await ctx.db
+      .insertInto('event')
+      .values({
+        ...attributionColumns('device', null, null),
+        device_id: id,
+        parent_event_id: null,
+        timestamp: noon(daysAgo),
+        recorded_at: new Date(),
+        data: { type: 'device_enablement', enabled, cause: 'device' },
+        raw_data: null,
+        human_reviewed: false,
+      })
+      .execute();
+    if (enabled) {
+      await ctx.db
+        .insertInto('event')
+        .values({
+          ...attributionColumns('device', null, null),
+          device_id: id,
+          parent_event_id: null,
+          timestamp: new Date(noon(daysAgo).getTime() + 1000),
+          recorded_at: new Date(),
+          data: { type: 'device_connectivity', state: 'online' },
+          raw_data: null,
+          human_reviewed: false,
+        })
+        .execute();
+    }
+    await ctx.db
+      .updateTable('device')
+      .set({ enabled: enabled ? 1 : 0 })
+      .where('id', '=', id)
+      .execute();
+  }
+
   async function summary(id = petId): Promise<LitterSummaryResponseDTO> {
     const res = await app.inject({
       method: 'GET',
@@ -100,16 +138,80 @@ describe('pet litter summary', () => {
   it('starts counting again the day after a second box is added', async () => {
     await addBox('First', 40);
     await addBox('Second', 5);
-    const { good_days, box_added_on, days } = await summary();
+    const { good_days, boxes_changed_on, days } = await summary();
     assert.equal(good_days, 4);
-    assert.equal(days.find((day) => day.date === box_added_on)?.tracked, false);
+    assert.equal(
+      days.find((day) => day.date === boxes_changed_on)?.tracked,
+      false,
+    );
+  });
+
+  it('starts counting again when a box is switched off', async () => {
+    await addBox('First', 40);
+    const second = await addBox('Second', 30);
+    await switchBox(second, false, 5);
+    const { good_days, boxes_changed_on, days } = await summary();
+    assert.equal(good_days, 4);
+    assert.equal(boxes_changed_on, days[8].date);
+  });
+
+  it('starts counting again when a box is switched back on', async () => {
+    const box = await addBox('Only', 40);
+    await switchBox(box, false, 20);
+    await switchBox(box, true, 5);
+    assert.equal((await summary()).good_days, 4);
+  });
+
+  it('does not call a first box a change', async () => {
+    await addBox('Only', 5);
+    assert.equal((await summary()).boxes_changed_on, null);
+  });
+
+  it('is not started again by a change to another kind of device', async () => {
+    await addBox('Only', 40);
+    const feeder = await insertDevice(ctx.db, {
+      provider_account_id: accountId,
+      external_id: 'feeder',
+      type: 'feeder',
+    });
+    await switchBox(feeder.id, false, 5);
+    assert.equal((await summary()).good_days, 39);
+  });
+
+  it('compares with every good day since the boxes changed', async () => {
+    await addBox('Only', 201);
+    for (let ago = 1; ago <= 200; ago += 1) {
+      const visits = ago > 56 ? 1 : 2;
+      for (let visit = 0; visit < visits; visit += 1) {
+        await insertLitterboxEvent(ctx.db, {
+          pet_id: petId,
+          timestamp: noon(ago),
+        });
+      }
+    }
+    const result = await summary();
+    assert.equal(result.good_days, 200);
+    assert.equal(result.verdict, 'more');
+    assert.deepEqual(result.recent_pees, { days: 56, per_day: 2 });
+    assert.equal(result.usual_pees_per_day, 1);
   });
 
   it('dates the first comparison by the good days still to come', async () => {
     await addBox('Only', 5);
     const { verdict, first_estimate_on, days } = await summary();
     assert.equal(verdict, 'learning');
-    const due = addDays(new Date(`${days[13].date}T12:00:00`), 10);
+    const due = addDays(new Date(`${days[13].date}T12:00:00`), 52);
+    assert.equal(
+      new Date(`${first_estimate_on}T12:00:00`).getTime(),
+      due.getTime(),
+    );
+  });
+
+  it('does not count today towards the first comparison when the boxes changed today', async () => {
+    await addBox('First', 40);
+    await addBox('Second', 0);
+    const { first_estimate_on, days } = await summary();
+    const due = addDays(new Date(`${days[13].date}T12:00:00`), 57);
     assert.equal(
       new Date(`${first_estimate_on}T12:00:00`).getTime(),
       due.getTime(),

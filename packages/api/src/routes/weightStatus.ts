@@ -10,18 +10,43 @@ import {
 } from 'shared';
 
 import {
-  dismissWeightAlert,
+  dismissWeightNotice,
   loadWeightStatuses,
   type WeightStatus,
 } from '../services/pets/weightStatus.ts';
 import { Http404NotFoundSchema } from './httpErrorSchemas.ts';
 import { PET_NOT_FOUND } from './pets.ts';
 
-/** Every pet's weight against her goal, and the fast-loss warning, under `/api/pets`. */
+/** Every pet's weight against her goal, and what it has lost, under `/api/pets`. */
 export const weightStatusRoutes: FastifyPluginAsyncTypebox = async (
   fastify,
 ) => {
   const { db } = fastify;
+
+  for (const [path, notice] of [
+    ['/:id/weight-alert/dismiss', 'weight_alert'],
+    ['/:id/slow-weight-loss/dismiss', 'slow_weight_loss'],
+  ] as const) {
+    fastify.post(
+      path,
+      {
+        schema: {
+          params: WeightAlertParamsSchema,
+          response: { '204': Type.Null(), '404': Http404NotFoundSchema },
+        },
+      },
+      async (request, reply) => {
+        const pet = await db
+          .selectFrom('pet')
+          .select('id')
+          .where('id', '=', request.params.id)
+          .executeTakeFirst();
+        if (!pet) return reply.code(404).send(PET_NOT_FOUND);
+        await dismissWeightNotice(db, pet.id, notice, new Date());
+        return reply.code(204).send(null);
+      },
+    );
+  }
 
   fastify.get(
     '/weight-status',
@@ -42,30 +67,10 @@ export const weightStatusRoutes: FastifyPluginAsyncTypebox = async (
       return statuses.map(weightStatusToDto);
     },
   );
-
-  fastify.post(
-    '/:id/weight-alert/dismiss',
-    {
-      schema: {
-        params: WeightAlertParamsSchema,
-        response: { '204': Type.Null(), '404': Http404NotFoundSchema },
-      },
-    },
-    async (request, reply) => {
-      const pet = await db
-        .selectFrom('pet')
-        .select('id')
-        .where('id', '=', request.params.id)
-        .executeTakeFirst();
-      if (!pet) return reply.code(404).send(PET_NOT_FOUND);
-      await dismissWeightAlert(db, pet.id, new Date());
-      return reply.code(204).send(null);
-    },
-  );
 };
 
 function weightStatusToDto(status: WeightStatus): WeightStatusDTO {
-  const { latest, alert } = status;
+  const { latest, alert, slowLoss } = status;
   return {
     pet_id: status.petId,
     latest: latest && {
@@ -79,6 +84,12 @@ function weightStatusToDto(status: WeightStatus): WeightStatusDTO {
       since: alert.since,
       loss_g: alert.lossG,
       loss_percent: alert.lossPercent,
+    },
+    slow_loss: slowLoss && {
+      loss_g: slowLoss.lossG,
+      loss_percent: slowLoss.lossPercent,
+      before_from: slowLoss.before.from,
+      before_to: slowLoss.before.to,
     },
   };
 }

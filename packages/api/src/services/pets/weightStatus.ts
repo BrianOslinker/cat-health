@@ -5,16 +5,19 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import { parseStoredEventData } from '../../database/types/storedEventData.ts';
 import { loadTargetEvents } from '../nutrition/dietaryNeeds.ts';
-import { targetsAt, type WeighIn } from '../nutrition/intakeTargets.ts';
+import { targetsAt } from '../nutrition/intakeTargets.ts';
 import { setAppSetting } from '../settings/appSettings.ts';
-
-/** One day she was weighed on: the middle of its readings, and when the last was taken. */
-export interface WeighedDay {
-  /** `yyyy-MM-dd` in the reader's timezone. */
-  date: string;
-  grams: number;
-  at: Date;
-}
+import {
+  slowWeightLoss,
+  type ScaleWeighIn,
+  type SlowWeightLoss,
+} from './slowWeightLoss.ts';
+import {
+  dailyMedians,
+  median,
+  percentBelow,
+  type WeighedDay,
+} from './weighedDays.ts';
 
 /** A fast loss she has not recovered from. */
 export interface WeightAlert {
@@ -32,9 +35,11 @@ export interface WeightStatus {
   goalG: number | null;
   atGoal: boolean;
   alert: WeightAlert | null;
+  /** Null while there is an `alert`, which comes first. */
+  slowLoss: SlowWeightLoss | null;
 }
 
-/** How far back weigh-ins are read; a warning older than this ends by itself. */
+/** How far back all but a slow loss looks; a warning older than this ends by itself. */
 const HISTORY_DAYS = 180;
 
 /** Weighed days on each side of the comparison; three, so one odd day moves neither. */
@@ -54,25 +59,6 @@ const BEFORE_DROP_WITHIN_PERCENT = 1;
 
 const AT_GOAL_ENTER_G = 100;
 const AT_GOAL_LEAVE_G = 150;
-
-/** `weighIns`, oldest first, as one middle value per calendar day in `timezone`. */
-export function dailyMedians(
-  weighIns: readonly WeighIn[],
-  timezone: string,
-): WeighedDay[] {
-  const byDate = new Map<string, WeighIn[]>();
-  for (const weighIn of weighIns) {
-    const date = formatInTimeZone(weighIn.at, timezone, 'yyyy-MM-dd');
-    const day = byDate.get(date);
-    if (day) day.push(weighIn);
-    else byDate.set(date, [weighIn]);
-  }
-  return [...byDate].map(([date, day]) => ({
-    date,
-    grams: median(day.map((weighIn) => weighIn.grams)),
-    at: day[day.length - 1].at,
-  }));
-}
 
 /**
  * The warning in effect after the last of `days`, or null. It is raised by a
@@ -197,21 +183,32 @@ export async function loadWeightStatuses(
 ): Promise<WeightStatus[]> {
   if (petIds.length === 0) return [];
 
-  const [weighIns, targetEvents, dismissals] = await Promise.all([
-    loadRecentWeighIns(db, petIds, now),
-    loadTargetEvents(db, petIds, now),
-    loadDismissals(db, petIds),
-  ]);
+  const [weighIns, targetEvents, alertDismissals, slowLossDismissals] =
+    await Promise.all([
+      loadWeighIns(db, petIds, now),
+      loadTargetEvents(db, petIds, now),
+      loadDismissals(db, petIds, 'weight_alert'),
+      loadDismissals(db, petIds, 'slow_weight_loss'),
+    ]);
+  const historyStart = subDays(now, HISTORY_DAYS);
   const dayOf = (at: Date) => formatInTimeZone(at, timezone, 'yyyy-MM-dd');
 
   return petIds.map((petId) => {
-    const days = dailyMedians(weighIns.get(petId) ?? [], timezone);
+    const allWeighIns = weighIns.get(petId) ?? [];
+    const days = dailyMedians(
+      allWeighIns.filter((weighIn) => weighIn.at >= historyStart),
+      timezone,
+    );
     const events = targetEvents.get(petId) ?? [];
     const goalG = targetsAt(events, now).targetWeightG;
     const goalSetAt = events.findLast(
       (event) => event.data.type === 'weight_target',
     )?.at;
-    const dismissedAt = dismissals.get(petId);
+    const dismissedOn = (dismissals: ReadonlyMap<number, Date>) => {
+      const at = dismissals.get(petId);
+      return at ? dayOf(at) : null;
+    };
+    const alert = weightAlert(days, dismissedOn(alertDismissals));
     return {
       petId,
       latest: days.at(-1) ?? null,
@@ -220,30 +217,44 @@ export async function loadWeightStatuses(
         goalG !== null &&
         goalSetAt !== undefined &&
         isAtGoal(days, goalG, dayOf(goalSetAt)),
-      alert: weightAlert(days, dismissedAt ? dayOf(dismissedAt) : null),
+      alert,
+      slowLoss: alert
+        ? null
+        : slowWeightLoss(allWeighIns, {
+            timezone,
+            today: dayOf(now),
+            dismissedOn: dismissedOn(slowLossDismissals),
+          }),
     };
   });
 }
 
-/** Ends a pet's warning as of `now`; what may raise it again is `weightAlert`'s to decide. */
-export async function dismissWeightAlert(
+/** What a reader can dismiss about a weight, as its setting is named. */
+type WeightNotice = 'weight_alert' | 'slow_weight_loss';
+
+/** Ends a pet's notice as of `now`; what may raise it again is for `weightAlert` and `slowWeightLoss` to decide. */
+export async function dismissWeightNotice(
   db: Kysely<Database>,
   petId: number,
+  notice: WeightNotice,
   now: Date,
 ): Promise<void> {
-  await setAppSetting(db, dismissalKey(petId), String(now.getTime()));
+  await setAppSetting(db, dismissalKey(petId, notice), String(now.getTime()));
 }
 
 /** Holds epoch milliseconds: the database layer reads ISO text back as a `Date`. */
-function dismissalKey(petId: number): string {
-  return `weight_alert_dismissed_at:${petId}`;
+function dismissalKey(petId: number, notice: WeightNotice): string {
+  return `${notice}_dismissed_at:${petId}`;
 }
 
 async function loadDismissals(
   db: Kysely<Database>,
   petIds: readonly number[],
+  notice: WeightNotice,
 ): Promise<Map<number, Date>> {
-  const petIdOf = new Map(petIds.map((petId) => [dismissalKey(petId), petId]));
+  const petIdOf = new Map(
+    petIds.map((petId) => [dismissalKey(petId, notice), petId]),
+  );
   const rows = await db
     .selectFrom('app_setting')
     .select(['key', 'value'])
@@ -260,28 +271,31 @@ async function loadDismissals(
   return dismissals;
 }
 
-/** Each pet's weigh-ins inside the history window, oldest first. */
-async function loadRecentWeighIns(
+/** Each pet's weigh-ins up to `now`, oldest first: an episode of slow loss is told from the start. */
+async function loadWeighIns(
   db: Kysely<Database>,
   petIds: readonly number[],
   now: Date,
-): Promise<Map<number, WeighIn[]>> {
+): Promise<Map<number, ScaleWeighIn[]>> {
   const rows = await db
     .selectFrom('event')
-    .select(['pet_id', 'timestamp', 'data'])
+    .select(['pet_id', 'device_id', 'timestamp', 'data'])
     .where('pet_id', 'in', [...petIds])
     .where('type', '=', 'weight_measurement')
-    .where('timestamp', '>=', subDays(now, HISTORY_DAYS))
     .where('timestamp', '<=', now)
     .orderBy('timestamp', 'asc')
     .execute();
 
-  const byPet = new Map<number, WeighIn[]>(petIds.map((id) => [id, []]));
+  const byPet = new Map<number, ScaleWeighIn[]>(petIds.map((id) => [id, []]));
   for (const row of rows) {
     if (row.pet_id == null) continue;
     const data = parseStoredEventData(row.data);
     if (data?.type !== 'weight_measurement') continue;
-    byPet.get(row.pet_id)?.push({ at: row.timestamp, grams: data.weight });
+    byPet.get(row.pet_id)?.push({
+      at: row.timestamp,
+      grams: data.weight,
+      deviceId: row.device_id,
+    });
   }
   return byPet;
 }
@@ -291,22 +305,10 @@ function recentMedian(days: readonly WeighedDay[]): number {
   return median(days.slice(-GROUP_DAYS).map((day) => day.grams));
 }
 
-function percentBelow(beforeG: number, nowG: number): number {
-  return ((beforeG - nowG) / beforeG) * 100;
-}
-
 function daysBetween(earlier: WeighedDay, later: WeighedDay): number {
   return differenceInCalendarDays(parseISO(later.date), parseISO(earlier.date));
 }
 
 function mean(values: readonly number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
-}
-
-/** The middle value, or the mean of the two middle values; NaN for none. */
-function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 1) return sorted[middle];
-  return (sorted[middle - 1] + sorted[middle]) / 2;
 }

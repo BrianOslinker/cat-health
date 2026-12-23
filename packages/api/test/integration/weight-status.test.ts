@@ -74,6 +74,7 @@ describe('pet weight status', () => {
       goal_g: null,
       at_goal: false,
       alert: null,
+      slow_loss: null,
     });
   });
 
@@ -105,6 +106,63 @@ describe('pet weight status', () => {
     assert.equal(res.statusCode, 204);
     assert.equal((await statusOf(petId)).alert, null);
     assert.notEqual((await statusOf(otherId)).alert, null);
+  });
+
+  /** Down 5 %, a little a day, and level for the last six weeks. */
+  const DRIFTED = [
+    ...new Array<number>(100).fill(5000),
+    ...Array.from({ length: 50 }, (_, day) => 5000 - 5 * (day + 1)),
+    ...new Array<number>(45).fill(4750),
+  ];
+
+  function dismissSlow(petId: number | string) {
+    return app.inject({
+      method: 'POST',
+      url: `/api/pets/${petId}/slow-weight-loss/dismiss`,
+    });
+  }
+
+  it('mentions a slow loss until it is dismissed', async () => {
+    const petId = await petWeighed('Drifted', DRIFTED);
+    const otherId = await petWeighed('Also drifted', DRIFTED);
+    const { alert, slow_loss } = await statusOf(petId);
+    assert.equal(alert, null);
+    assert.equal(slow_loss?.loss_g, 250);
+    assert.equal(slow_loss?.loss_percent, 5);
+
+    assert.equal((await dismissSlow(petId)).statusCode, 204);
+    assert.equal((await statusOf(petId)).slow_loss, null);
+    assert.notEqual((await statusOf(otherId)).slow_loss, null);
+  });
+
+  it('reads back past half a year for it', async () => {
+    const petId = await petWeighed('Long ago', [
+      ...new Array<number>(30).fill(5000),
+      ...Array.from({ length: 200 }, (_, day) => 5000 - 1.25 * (day + 1)),
+    ]);
+    assert.ok((await statusOf(petId)).slow_loss);
+  });
+
+  it('gives a fast loss alone while there is one', async () => {
+    const petId = await petWeighed('Both', [
+      ...DRIFTED,
+      ...new Array<number>(4).fill(4400),
+    ]);
+    const both = await statusOf(petId);
+    assert.notEqual(both.alert, null);
+    assert.equal(both.slow_loss, null);
+
+    await app.inject({
+      method: 'POST',
+      url: `/api/pets/${petId}/weight-alert/dismiss`,
+    });
+    const dismissed = await statusOf(petId);
+    assert.equal(dismissed.alert, null);
+    assert.notEqual(dismissed.slow_loss, null);
+  });
+
+  it('answers 404 when dismissing a slow loss for a cat that does not exist', async () => {
+    assert.equal((await dismissSlow(999999)).statusCode, 404);
   });
 
   it('answers 404 when dismissing for a cat that does not exist', async () => {

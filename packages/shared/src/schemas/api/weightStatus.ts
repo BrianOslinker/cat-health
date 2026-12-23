@@ -9,6 +9,16 @@ export const WeightAlertSchema = Type.Object({
 });
 export type WeightAlertDTO = Static<typeof WeightAlertSchema>;
 
+/** A loss over weeks to months, still to be dismissed. */
+export const SlowWeightLossSchema = Type.Object({
+  loss_g: Type.Number(),
+  loss_percent: Type.Number(),
+  /** The days her last four weeks are compared with, `yyyy-MM-dd`. */
+  before_from: Type.String(),
+  before_to: Type.String(),
+});
+export type SlowWeightLossDTO = Static<typeof SlowWeightLossSchema>;
+
 /** Where one pet's weight stands: what she weighs, against her goal, and any warning. */
 export const WeightStatusSchema = Type.Object({
   pet_id: Type.Integer(),
@@ -24,6 +34,8 @@ export const WeightStatusSchema = Type.Object({
   goal_g: Type.Union([Type.Number(), Type.Null()]),
   at_goal: Type.Boolean(),
   alert: Type.Union([WeightAlertSchema, Type.Null()]),
+  /** Null while there is an `alert`, which comes first. */
+  slow_loss: Type.Union([SlowWeightLossSchema, Type.Null()]),
 });
 export type WeightStatusDTO = Static<typeof WeightStatusSchema>;
 

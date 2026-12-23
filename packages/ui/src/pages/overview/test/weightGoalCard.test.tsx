@@ -60,11 +60,19 @@ function statusOf(overrides: Partial<WeightStatusDTO> = {}): WeightStatusDTO {
     goal_g: 6500,
     at_goal: false,
     alert: null,
+    slow_loss: null,
     ...overrides,
   };
 }
 
 const ALERT = { since: '2026-06-04', loss_g: 388, loss_percent: 7 };
+
+const SLOW_LOSS = {
+  loss_g: 304,
+  loss_percent: 5,
+  before_from: '2026-05-04',
+  before_to: '2026-05-31',
+};
 
 let statuses: WeightStatusDTO[] = [];
 let trends = TRENDS;
@@ -170,6 +178,27 @@ describe('the weight card', () => {
     assert.ok(screen.getByText('Call your vet.'));
     assert.equal(screen.queryByText('680 g above goal'), null);
   });
+
+  it('puts a slow loss under the goal, not in its place', async () => {
+    statuses = [statusOf({ slow_loss: SLOW_LOSS })];
+    await renderCard();
+    assert.ok(await screen.findByText('Weight has drifted down'));
+    assert.ok(
+      screen.getByText(
+        /^300 g \(5%\) lower over the last 4 weeks than from (4 May|May 4) to (31 May|May 31)\.$/,
+      ),
+    );
+    assert.ok(screen.getByText('Worth mentioning to your vet.'));
+    assert.ok(screen.getByText('680 g above goal'));
+  });
+
+  it('speaks a slow loss with the card', async () => {
+    statuses = [statusOf({ slow_loss: SLOW_LOSS })];
+    await renderCard();
+    assert.ok(
+      await screen.findByRole('button', { name: /Weight has drifted down/ }),
+    );
+  });
 });
 
 describe('the goal sheet', () => {
@@ -213,6 +242,15 @@ describe('the goal sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Dismiss warning' }));
     await waitFor(() => assert.equal(requests.length, 1));
     assert.equal(requests[0].url, '/pets/1/weight-alert/dismiss');
+  });
+
+  it('dismisses a note about a slow loss', async () => {
+    statuses = [statusOf({ slow_loss: SLOW_LOSS })];
+    await renderCard();
+    const { user } = await openSheet();
+    await user.click(screen.getByRole('button', { name: 'Dismiss note' }));
+    await waitFor(() => assert.equal(requests.length, 1));
+    assert.equal(requests[0].url, '/pets/1/slow-weight-loss/dismiss');
   });
 });
 

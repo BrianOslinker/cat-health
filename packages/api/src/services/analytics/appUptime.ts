@@ -6,12 +6,11 @@ import type { TimeInterval, TimeRange } from './analyticsCoverage.ts';
 
 /* Times are epoch milliseconds: the database layer reads ISO text back as a `Date`. */
 const ALIVE_KEY = 'app_alive_at';
-/** One setting an absence: when it began in the key, when it ended in the value. */
+/** One setting an absence: when it began in the key, when it ended in the value. All are kept, since pee counts are compared over years. */
 const OFF_PREFIX = 'app_off:';
 const BEAT_MS = 5 * 60_000;
 /** Longer than a missed beat and a restart take together. */
 const OFF_AFTER_MS = 15 * 60_000;
-const KEPT_MS = 120 * 24 * 60 * 60_000;
 
 /**
  * Notes that the app runs at `now`, and the time since it last did when that
@@ -25,11 +24,6 @@ export async function recordAppAlive(
   const last = await getAppSetting(db, ALIVE_KEY);
   if (last !== null && now.getTime() - Number(last) > OFF_AFTER_MS) {
     await setAppSetting(db, `${OFF_PREFIX}${last}`, String(now.getTime()));
-    await db
-      .deleteFrom('app_setting')
-      .where('key', 'like', `${OFF_PREFIX}%`)
-      .where('value', '<', String(now.getTime() - KEPT_MS))
-      .execute();
   }
   await setAppSetting(db, ALIVE_KEY, String(now.getTime()));
 }

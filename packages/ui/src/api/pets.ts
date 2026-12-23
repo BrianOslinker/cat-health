@@ -311,7 +311,7 @@ export async function putPetDietaryNeeds(
   return data;
 }
 
-/** Every pet's latest weight, goal and fast-loss warning. */
+/** Every pet's latest weight, goal and any loss to know of. */
 export async function getWeightStatuses(timezone: string) {
   const { data } = await apiClient.get<GetWeightStatusesResponseDTO>(
     '/pets/weight-status',
@@ -323,6 +323,10 @@ export async function getWeightStatuses(timezone: string) {
 /** Ends a pet's fast-loss warning until she loses more. */
 export async function dismissWeightAlert(petId: number) {
   await apiClient.post(`/pets/${petId}/weight-alert/dismiss`);
+}
+
+export async function dismissSlowWeightLoss(petId: number) {
+  await apiClient.post(`/pets/${petId}/slow-weight-loss/dismiss`);
 }
 
 /** One pet's use of every litter box against her usual, days read in `timezone`. */

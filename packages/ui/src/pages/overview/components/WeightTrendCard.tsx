@@ -117,6 +117,20 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
   const formatDay = (date: string) =>
     formatDayMonth(parseCalendarDate(date, timezone));
 
+  const slowLossNote = ({
+    slow_loss,
+  }: WeightStatusDTO): WeightGoalStatusProps['note'] =>
+    slow_loss && {
+      title: t('weight_goal.slow_title'),
+      loss: t('weight_goal.slow_loss', {
+        grams: formatNumber(toShownGrams(slow_loss.loss_g)),
+        percent: formatNumber(slow_loss.loss_percent),
+        from: formatDay(slow_loss.before_from),
+        to: formatDay(slow_loss.before_to),
+      }),
+      action: t('weight_goal.slow_mention_vet'),
+    };
+
   /** `hasReading` is whether the card shows a weight for the bar to stand for. */
   const goalStatus = (
     { latest, goal_g, at_goal, alert }: WeightStatusDTO,
@@ -173,13 +187,19 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
 
   const shownWeight = state.status === 'data' ? state.headerWeightLabel : null;
   const goal =
-    status && !isLoading ? goalStatus(status, shownWeight !== null) : null;
+    status && !isLoading
+      ? {
+          ...goalStatus(status, shownWeight !== null),
+          note: slowLossNote(status),
+        }
+      : null;
   const spokenStatus = [
     shownWeight,
     goal?.alert
       ? `${goal.alert.title}. ${goal.alert.loss} ${goal.alert.action}`
       : goal?.label,
     goal?.bar?.goalLabel,
+    goal?.note && `${goal.note.title}. ${goal.note.loss} ${goal.note.action}`,
   ]
     .filter(Boolean)
     .join(', ');

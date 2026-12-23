@@ -28,7 +28,10 @@ export function useLitterDayColumns(count: number) {
     return formatInTimeZone(at, timezone, 'EEEEE', { locale: dateFnsLocale });
   };
 
-  return ({ days, box_added_on }: LitterSummaryResponseDTO): GridWording => {
+  return ({
+    days,
+    boxes_changed_on,
+  }: LitterSummaryResponseDTO): GridWording => {
     const shown = days.slice(-count);
     const columns = shown.map((day, index): LitterDayColumn => {
       const isToday = index === shown.length - 1;
@@ -39,7 +42,7 @@ export function useLitterDayColumns(count: number) {
         poops: day.poops,
         tracked: day.tracked,
         isToday,
-        boxAdded: day.date === box_added_on,
+        boxesChanged: day.date === boxes_changed_on,
         footer: footerOf(at, isToday),
       };
     });
@@ -54,7 +57,7 @@ export function useLitterDayColumns(count: number) {
         ? t('litter_box.day_spoken', words)
         : t('litter_box.day_spoken_untracked', words);
     });
-    const added = columns.find((column) => column.boxAdded);
+    const added = columns.find((column) => column.boxesChanged);
     return {
       columns,
       peeLabel: t('litter_box.row_pee'),
@@ -63,7 +66,7 @@ export function useLitterDayColumns(count: number) {
         ...spokenDays.map((day) => `${day}.`),
         ...(added
           ? [
-              t('litter_box.box_added_spoken', {
+              t('litter_box.boxes_changed_spoken', {
                 date: formatDayMonth(parseCalendarDate(added.key, timezone)),
               }),
             ]
@@ -72,7 +75,7 @@ export function useLitterDayColumns(count: number) {
       legend: {
         none: t('litter_box.legend_none'),
         untracked: t('litter_box.legend_untracked'),
-        boxAdded: t('litter_box.legend_box_added'),
+        boxesChanged: t('litter_box.legend_boxes_changed'),
       },
     };
   };

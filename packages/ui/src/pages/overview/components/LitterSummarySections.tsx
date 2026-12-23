@@ -209,17 +209,17 @@ function DaysCard({ summary, wording }: SectionProps) {
   const { t } = useTranslation();
   const { formatNumber } = useFormatters();
   const toGrid = useLitterDayColumns(PAGE_DAYS);
-  const { totals, days, box_added_on } = summary;
+  const { totals, days, boxes_changed_on } = summary;
   const today = days.at(-1)?.date;
   const fullDays = days.filter(
     (day) =>
       day.tracked &&
       day.date !== today &&
-      (box_added_on === null || day.date > box_added_on),
+      (boxes_changed_on === null || day.date > boxes_changed_on),
   );
   const first = fullDays.at(0);
   const last = fullDays.at(-1);
-  const hasBreak = days.some((day) => day.date === box_added_on);
+  const hasBreak = days.some((day) => day.date === boxes_changed_on);
 
   return (
     <Card>
@@ -255,7 +255,7 @@ function DaysCard({ summary, wording }: SectionProps) {
               from: wording.formatDay(first.date),
               to: wording.formatDay(last.date),
             })
-          : box_added_on === today
+          : boxes_changed_on === today
             ? t('litter_box.totals_start')
             : t('litter_box.totals_none')}{' '}
         {hasBreak && totals.days > 0 && t('litter_box.totals_break')}
@@ -267,7 +267,7 @@ function DaysCard({ summary, wording }: SectionProps) {
 function AmountCard({ summary, wording }: SectionProps) {
   const { t } = useTranslation();
   const { formatNumber, timezone } = useFormatters();
-  const { days, totals, box_added_on } = summary;
+  const { days, totals, boxes_changed_on } = summary;
   const first = days[0].date;
   const start = fromZonedTime(`${first}T00:00:00`, timezone).getTime();
   const span = days.length * DAY_MS;
@@ -304,10 +304,10 @@ function AmountCard({ summary, wording }: SectionProps) {
             points={measured}
             maxMl={Math.ceil(largest / SCALE_STEP_ML) * SCALE_STEP_ML}
             breakPosition={
-              box_added_on !== null && box_added_on >= first
+              boxes_changed_on !== null && boxes_changed_on >= first
                 ? positionOf(
                     fromZonedTime(
-                      `${box_added_on}T00:00:00`,
+                      `${boxes_changed_on}T00:00:00`,
                       timezone,
                     ).getTime(),
                   )
@@ -337,7 +337,7 @@ function AmountCard({ summary, wording }: SectionProps) {
             legend={{
               pee: t('litter_box.legend_pee'),
               uncertain: t('litter_box.legend_uncertain'),
-              boxAdded: t('litter_box.legend_box_added'),
+              boxesChanged: t('litter_box.legend_boxes_changed'),
             }}
           />
         </div>

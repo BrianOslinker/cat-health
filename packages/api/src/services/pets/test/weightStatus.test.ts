@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import {
-  dailyMedians,
-  isAtGoal,
-  weightAlert,
-  type WeighedDay,
-} from '../weightStatus.ts';
+import { dailyMedians, type WeighedDay } from '../weighedDays.ts';
+import { isAtGoal, weightAlert } from '../weightStatus.ts';
 
 /** One weighed day per value, a day apart from 1 June; null is a day nobody weighed her. */
 function daily(...grams: (number | null)[]): WeighedDay[] {

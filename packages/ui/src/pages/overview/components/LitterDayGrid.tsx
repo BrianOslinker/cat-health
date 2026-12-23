@@ -9,7 +9,7 @@ export interface LitterDayColumn {
   tracked: boolean;
   isToday: boolean;
   /** Another box joined on this day. */
-  boxAdded: boolean;
+  boxesChanged: boolean;
   footer: string;
 }
 
@@ -20,7 +20,7 @@ interface LitterDayGridProps extends React.ComponentProps<'div'> {
   /** The whole grid in words. */
   spoken: string;
   /** Only the marks that appear; an absent one is null. */
-  legend: { none: string; untracked: string; boxAdded: string };
+  legend: { none: string; untracked: string; boxesChanged: string };
 }
 
 /** Marks a cell has room for; past that, one mark and the count. */
@@ -47,7 +47,7 @@ const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
             <div
               key={column.key}
               className={cn('litter-day-grid-column', {
-                'box-added': column.boxAdded,
+                'boxes-changed': column.boxesChanged,
               })}
             >
               {!column.tracked && (
@@ -85,9 +85,9 @@ const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
               {legend.untracked}
             </span>
           )}
-          {columns.some((column) => column.boxAdded) && (
+          {columns.some((column) => column.boxesChanged) && (
             <span>
-              <i className="litter-day-grid-break" /> {legend.boxAdded}
+              <i className="litter-day-grid-break" /> {legend.boxesChanged}
             </span>
           )}
         </div>

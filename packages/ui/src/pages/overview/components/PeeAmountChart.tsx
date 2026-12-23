@@ -19,7 +19,7 @@ interface PeeAmountChartProps extends React.ComponentProps<'div'> {
   startLabel: string;
   endLabel: string;
   spoken: string;
-  legend: { pee: string; uncertain: string; boxAdded: string };
+  legend: { pee: string; uncertain: string; boxesChanged: string };
 }
 
 function percent(share: number): string {
@@ -87,7 +87,7 @@ const PeeAmountChart = React.forwardRef<HTMLDivElement, PeeAmountChartProps>(
         )}
         {breakPosition !== null && (
           <span>
-            <i className="pee-amount-chart-key" /> {legend.boxAdded}
+            <i className="pee-amount-chart-key" /> {legend.boxesChanged}
           </span>
         )}
       </div>

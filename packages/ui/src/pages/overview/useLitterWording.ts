@@ -23,17 +23,20 @@ export interface LitterTrust {
   isWorking: boolean;
 }
 
-const COMPARED_TITLES = {
-  usual: 'litter_box.usual_title',
-  fewer: 'litter_box.fewer_title',
-  more: 'litter_box.more_title',
-} as const satisfies Record<string, TranslationKey>;
+const COMPARED = {
+  usual: { title: 'litter_box.usual_title', text: 'litter_box.compared_usual' },
+  fewer: { title: 'litter_box.fewer_title', text: 'litter_box.compared_fewer' },
+  more: { title: 'litter_box.more_title', text: 'litter_box.compared_more' },
+} as const satisfies Record<
+  string,
+  { title: TranslationKey; text: TranslationKey }
+>;
 
 /** Past this a weekday alone could mean two dates. */
 const WEEKDAY_NAMES_DAYS = 6;
 /** Hours are told apart this long: 25 and 47 without a pee are not alike. */
 const HOURS_SHOWN = 48;
-/** How far back a visit without a cat may leave the week's count short. */
+/** How far back a visit without a cat is worth a mention. */
 const UNASSIGNED_DAYS = 8;
 /** How far back a visit that left next to nothing is worth a mention. */
 const SMALL_PEE_HOURS = 48;
@@ -41,8 +44,14 @@ const SMALL_PEE_HOURS = 48;
 /** The words the litter box card and its page share. */
 export function useLitterWording(petName: string) {
   const { t } = useTranslation();
-  const { formatTime, formatDayMonth, dateFnsLocale, timezone } =
+  const { formatTime, formatDayMonth, formatNumber, dateFnsLocale, timezone } =
     useFormatters();
+
+  const formatPerDay = (count: number) =>
+    formatNumber(count, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
 
   const formatDay = (date: string) =>
     formatDayMonth(parseCalendarDate(date, timezone));
@@ -79,42 +88,39 @@ export function useLitterWording(petName: string) {
     return t('litter_box.ago_days', { count: differenceInDays(now, at) });
   };
 
-  /** The counts alone; what to do about them is the verdict's to say. */
+  /** The rates alone; what to do about them is the verdict's to say. */
   const comparison = (summary: LitterSummaryResponseDTO): LitterVerdict => {
-    const { verdict, recent_pees, usual_pees } = summary;
+    const { verdict, recent_pees, usual_pees_per_day } = summary;
     if (verdict === 'learning') {
       return {
         title: t('litter_box.learning_title'),
         text: t('litter_box.learning_text', {
           pet: petName,
           done: summary.good_days,
-          needed: summary.early_after_days,
+          needed: summary.compare_after_days,
         }),
         isOutside: false,
       };
     }
-    if (verdict === 'gap' || recent_pees === null || usual_pees === null) {
+    if (
+      verdict === 'gap' ||
+      recent_pees === null ||
+      usual_pees_per_day === null
+    ) {
       return {
         title: t('litter_box.gap_title'),
         text: t('litter_box.gap_text'),
         isOutside: false,
       };
     }
-    const isEarly = summary.good_days < summary.firm_after_days;
-    const isOutside = verdict !== 'usual';
-    const range = isEarly
-      ? t('litter_box.early_range', {
-          ...usual_pees,
-          days: summary.firm_after_days,
-        })
-      : t('litter_box.usual_range', { ...usual_pees, pet: petName });
     return {
-      title:
-        isEarly && !isOutside
-          ? t('litter_box.early_title')
-          : t(COMPARED_TITLES[verdict]),
-      text: [t('litter_box.recent', { count: recent_pees }), range].join(' '),
-      isOutside,
+      title: t(COMPARED[verdict].title),
+      text: t(COMPARED[verdict].text, {
+        recent: formatPerDay(recent_pees.per_day),
+        days: recent_pees.days,
+        before: formatPerDay(usual_pees_per_day),
+      }),
+      isOutside: verdict !== 'usual',
     };
   };
 
@@ -169,12 +175,13 @@ export function useLitterWording(petName: string) {
       return { ...compared, text: `${compared.text} ${advice}` };
     }
     if (!summary.today_incomplete) return compared;
-    const isBoxNew = summary.box_added_on === summary.days.at(-1)?.date;
+    const haveBoxesChanged =
+      summary.boxes_changed_on === summary.days.at(-1)?.date;
     return {
       title: t('litter_box.incomplete_title'),
       text: [
-        isBoxNew
-          ? t('litter_box.incomplete_new_box')
+        haveBoxesChanged
+          ? t('litter_box.incomplete_boxes_changed')
           : t('litter_box.incomplete_text'),
         compared.text,
       ].join(' '),

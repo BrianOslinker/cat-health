@@ -7,11 +7,10 @@ import {
 } from 'shared';
 
 import {
-  EARLY_AFTER_DAYS,
-  FIRM_AFTER_DAYS,
   loadLitterSummary,
   type LitterSummary,
 } from '../services/litterbox/litterSummary.ts';
+import { COMPARE_AFTER_DAYS } from '../services/litterbox/peeComparison.ts';
 import { Http404NotFoundSchema } from './httpErrorSchemas.ts';
 import { PET_NOT_FOUND } from './pets.ts';
 
@@ -58,11 +57,13 @@ function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
   return {
     verdict: comparison.verdict,
     good_days: comparison.goodDays,
-    early_after_days: EARLY_AFTER_DAYS,
-    firm_after_days: FIRM_AFTER_DAYS,
+    compare_after_days: COMPARE_AFTER_DAYS,
     first_estimate_on: summary.firstEstimateOn,
-    recent_pees: comparison.recentPees,
-    usual_pees: comparison.usualPees,
+    recent_pees: comparison.recent && {
+      days: comparison.recent.days,
+      per_day: comparison.recent.perDay,
+    },
+    usual_pees_per_day: comparison.usualPerDay,
     today_incomplete: summary.todayIncomplete,
     long_pee_gap: summary.longPeeGap,
     last_pee: summary.lastPee?.toISOString() ?? null,
@@ -74,7 +75,7 @@ function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
       last_seen: box.lastSeen?.toISOString() ?? null,
       sleeps: box.sleeps,
     })),
-    box_added_on: summary.boxAddedOn,
+    boxes_changed_on: summary.boxesChangedOn,
     days: summary.days.map(({ date, tracked, pees, poops }) => ({
       date,
       tracked,

@@ -46,18 +46,17 @@ function summaryOf(
 ): LitterSummaryResponseDTO {
   return {
     verdict: 'usual',
-    good_days: 40,
-    early_after_days: 14,
-    firm_after_days: 28,
+    good_days: 140,
+    compare_after_days: 56,
     first_estimate_on: null,
-    recent_pees: 11,
-    usual_pees: { min: 8, max: 14 },
+    recent_pees: { days: 56, per_day: 1.23 },
+    usual_pees_per_day: 1.14,
     today_incomplete: false,
     long_pee_gap: null,
     last_pee: null,
     last_poop: null,
     boxes: [BOX, { ...BOX, device_id: 2, name: 'Attic box', sleeps: true }],
-    box_added_on: null,
+    boxes_changed_on: null,
     days: Array.from({ length: 14 }, (_, index) => ({
       date: format(subDays(NOW, 13 - index), 'yyyy-MM-dd'),
       tracked: true,
@@ -143,12 +142,12 @@ const renderCard = () => renderLitter(<LitterBoxCard petId={1} />);
 const renderPage = () => renderLitter(<LitterSummarySections pet={MILO} />);
 
 describe('LitterBoxCard', () => {
-  it('gives the count beside the usual range', async () => {
+  it('gives the last eight weeks beside the time before', async () => {
     await renderCard();
     assert.ok(await screen.findByText('No clear change in the number of pees'));
     assert.ok(
       screen.getByText(
-        '11 pees in the last 7 full days. Expected for Milo: 8 to 14.',
+        'About 1.2 pees a day over the last 56 full days, 1.1 before that. Small or recent changes may not show.',
       ),
     );
   });
@@ -158,23 +157,47 @@ describe('LitterBoxCard', () => {
       verdict: 'learning',
       good_days: 5,
       recent_pees: null,
-      usual_pees: null,
+      usual_pees_per_day: null,
     });
     await renderCard();
-    assert.ok(await screen.findByText(/5 of 14 full days so far/));
+    assert.ok(await screen.findByText(/5 of 56 full days so far/));
   });
 
-  it('calls an early range an estimate', async () => {
-    summary = summaryOf({ good_days: 20 });
+  it('names the shorter stretch while there are fewer days', async () => {
+    summary = summaryOf({
+      good_days: 60,
+      recent_pees: { days: 30, per_day: 1 },
+    });
     await renderCard();
-    assert.ok(await screen.findByText('No clear change so far'));
+    assert.ok(await screen.findByText(/over the last 30 full days/));
   });
 
-  it('says to look at the cat when there are fewer pees', async () => {
-    summary = summaryOf({ verdict: 'fewer', recent_pees: 3 });
+  it('gives both rates and the vet when there are more pees', async () => {
+    summary = summaryOf({ verdict: 'more', usual_pees_per_day: 0.8 });
+    await renderCard();
+    assert.ok(await screen.findByText('More pees than usual'));
+    assert.ok(
+      screen.getByText(
+        'About 1.2 pees a day over the last 56 full days, up from 0.8. Worth mentioning to your vet, sooner if Milo is also drinking more or losing weight.',
+      ),
+    );
+  });
+
+  it('says to look outside the boxes when there are fewer pees', async () => {
+    summary = summaryOf({ verdict: 'fewer', usual_pees_per_day: 2 });
     await renderCard();
     assert.ok(await screen.findByText('Fewer pees than usual'));
-    assert.ok(screen.getByText(/look for pee outside the boxes/));
+    assert.ok(screen.getByText(/down from 2\.0\./));
+    assert.ok(screen.getByText(/Check for pee outside the boxes/));
+  });
+
+  it('says the boxes changed on the day they did', async () => {
+    summary = summaryOf({
+      boxes_changed_on: format(NOW, 'yyyy-MM-dd'),
+      today_incomplete: true,
+    });
+    await renderCard();
+    assert.ok(await screen.findByText(/Your litter boxes changed today/));
   });
 
   it('puts an offline box ahead of a usual count', async () => {
@@ -230,7 +253,6 @@ describe('LitterBoxCard', () => {
   it('does not let an offline box hide a count that is off', async () => {
     summary = summaryOf({
       verdict: 'fewer',
-      recent_pees: 3,
       today_incomplete: true,
       boxes: [{ ...BOX, working: false }],
     });
@@ -279,13 +301,13 @@ describe('LitterSummarySections', () => {
   it('gives one piece of advice when it has been long', async () => {
     summary = summaryOf({
       verdict: 'fewer',
-      recent_pees: 0,
+      recent_pees: { days: 56, per_day: 0.4 },
       long_pee_gap: { hours: 200 },
     });
     await renderPage();
     assert.ok(await screen.findByText(/call a vet today/));
-    assert.ok(screen.getByText(/^0 pees in the last 7 full days/));
-    assert.equal(screen.queryByText(/If you're unsure/), null);
+    assert.ok(screen.getByText(/^About 0\.4 pees a day/));
+    assert.equal(screen.queryByText(/Worth mentioning/), null);
   });
 
   it('offers to name the cat of a visit that has none', async () => {

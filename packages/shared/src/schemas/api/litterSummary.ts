@@ -4,7 +4,7 @@ const orNull = <S extends Parameters<typeof Type.Union>[0][number]>(
   schema: S,
 ) => Type.Union([schema, Type.Null()]);
 
-/** How a pet's pees over her last full days compare with her own usual. */
+/** How a pet's pees over her last eight weeks compare with all the time before. */
 export const LitterVerdictSchema = Type.Union([
   /** Too few good days to know what is usual. */
   Type.Literal('learning'),
@@ -47,16 +47,18 @@ export type LitterBoxStateDTO = Static<typeof LitterBoxStateSchema>;
 /** One pet's use of every litter box in the house, against her own usual. */
 export const LitterSummaryResponseSchema = Type.Object({
   verdict: LitterVerdictSchema,
-  /** Fully recorded days since the newest box was added, today left out. */
+  /** Fully recorded days since the boxes last changed, today left out. */
   good_days: Type.Integer(),
-  /** Good days needed before a first comparison, and before it is firm. */
-  early_after_days: Type.Integer(),
-  firm_after_days: Type.Integer(),
+  /** Good days needed before a first comparison. */
+  compare_after_days: Type.Integer(),
   /** The day a first comparison is due if none is missed; null once there is one. */
   first_estimate_on: orNull(Type.String()),
-  /** Pees in the last seven good days; null when there is nothing to compare. */
-  recent_pees: orNull(Type.Integer()),
-  usual_pees: orNull(Type.Object({ min: Type.Integer(), max: Type.Integer() })),
+  /** The newest good days compared, and her pees a day over them; null when there is nothing to compare. */
+  recent_pees: orNull(
+    Type.Object({ days: Type.Integer(), per_day: Type.Number() }),
+  ),
+  /** Her pees a day over the good days before those. */
+  usual_pees_per_day: orNull(Type.Number()),
   /** A box is out of contact or part of today was missed. */
   today_incomplete: Type.Boolean(),
   /** Set when she has gone longer without a pee than is ordinary for her. */
@@ -70,8 +72,8 @@ export const LitterSummaryResponseSchema = Type.Object({
   last_pee: orNull(Type.String({ format: 'date-time' })),
   last_poop: orNull(Type.String({ format: 'date-time' })),
   boxes: Type.Array(LitterBoxStateSchema),
-  /** The day the newest box joined another; null with a single box. */
-  box_added_on: orNull(Type.String()),
+  /** The day a box was last added or switched on or off; null when the first is all there was. */
+  boxes_changed_on: orNull(Type.String()),
   /** The last fourteen days, oldest first, today last. */
   days: Type.Array(LitterDaySchema),
   pees: Type.Array(LitterPeeSchema),

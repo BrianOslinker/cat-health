@@ -45,7 +45,7 @@
     flex: 1 1 0;
     min-width: 0;
 
-    &.box-added {
+    &.boxes-changed {
       border-left: 2px dashed var(--color-text-light);
     }
   }

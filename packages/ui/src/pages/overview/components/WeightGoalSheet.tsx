@@ -15,6 +15,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useDraftForm } from '@/hooks/form';
 import {
+  useDismissSlowWeightLoss,
   useDismissWeightAlert,
   useSavePetDietaryNeeds,
 } from '@/hooks/queries/petQueries';
@@ -29,7 +30,7 @@ interface WeightGoalSheetProps {
   status: WeightStatusDTO;
 }
 
-/** Where a pet's goal weight is set or cleared, and a fast-loss warning is read in full and dismissed. */
+/** Where a pet's goal weight is set or cleared, and a loss is read about and dismissed. */
 const WeightGoalSheet: React.FC<WeightGoalSheetProps> = ({
   open,
   onClose,
@@ -39,6 +40,7 @@ const WeightGoalSheet: React.FC<WeightGoalSheetProps> = ({
   const { formatNumber } = useFormatters();
   const save = useSavePetDietaryNeeds(status.pet_id);
   const dismiss = useDismissWeightAlert(status.pet_id);
+  const dismissNote = useDismissSlowWeightLoss(status.pet_id);
   const field = useFormFieldA11y(undefined, true);
 
   const saved = status.goal_g === null ? '' : String(status.goal_g / 1000);
@@ -50,6 +52,7 @@ const WeightGoalSheet: React.FC<WeightGoalSheetProps> = ({
   const close = () => {
     save.reset();
     dismiss.reset();
+    dismissNote.reset();
     onClose();
   };
 
@@ -116,6 +119,28 @@ const WeightGoalSheet: React.FC<WeightGoalSheetProps> = ({
       )}
       <FormError
         message={dismiss.isError ? t('weight_goal.dismiss_error') : null}
+      />
+      {status.slow_loss && (
+        <Callout
+          tone="info"
+          actions={
+            <Button
+              variant="neutral"
+              size="sm"
+              disabled={dismissNote.isPending}
+              onClick={() => dismissNote.mutate()}
+            >
+              {t('weight_goal.dismiss_note')}
+            </Button>
+          }
+        >
+          {t('weight_goal.slow_cause')}
+        </Callout>
+      )}
+      <FormError
+        message={
+          dismissNote.isError ? t('weight_goal.dismiss_note_error') : null
+        }
       />
 
       <FormField

@@ -385,7 +385,7 @@ export async function loadLitterboxTrends(
   const [litterboxEvents, untrackedDayBuckets] = await Promise.all([
     db
       .selectFrom('event')
-      .selectAll()
+      .select(['id', 'timestamp', 'device_id', 'human_reviewed', 'data'])
       .where('pet_id', '=', petId)
       .where('type', '=', 'litterbox_use')
       .where('timestamp', '>=', startTime)

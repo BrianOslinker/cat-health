@@ -70,16 +70,17 @@ describe('app uptime', () => {
     assert.deepEqual(await loadAppOffIntervals(ctx.db, JUNE), []);
   });
 
-  it('forgets time off long past', async () => {
+  it('remembers time off for years, as the counts it explains are kept', async () => {
     await beatsAt(
-      '2026-01-01T00:00:00Z',
-      '2026-01-02T00:00:00Z',
+      '2024-01-01T00:00:00Z',
+      '2024-01-02T00:00:00Z',
       '2026-06-10T00:00:00Z',
+      '2026-06-11T00:00:00Z',
     );
     const kept = await loadAppOffIntervals(ctx.db, {
-      start: new Date('2026-01-01T00:00:00Z'),
+      start: new Date('2024-01-01T00:00:00Z'),
       end: JUNE.end,
     });
-    assert.equal(kept.length, 1);
+    assert.equal(kept.length, 3);
   });
 });

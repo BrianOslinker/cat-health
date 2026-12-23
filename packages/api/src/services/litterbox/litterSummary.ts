@@ -1,7 +1,6 @@
 import { addDays, format, parseISO, subDays } from 'date-fns';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import type { Kysely } from 'kysely';
-import type { LitterVerdictDTO } from 'shared';
 
 import type { Database } from '../../database/index.ts';
 import { parseStoredEventData } from '../../database/types/storedEventData.ts';
@@ -10,6 +9,7 @@ import {
   type TimeInterval,
 } from '../analytics/analyticsCoverage.ts';
 import { loadAppOffIntervals } from '../analytics/appUptime.ts';
+import { isDeviceReachable } from '../devices/deviceEnablement.ts';
 import {
   hasDefecation,
   hasUrination,
@@ -17,19 +17,11 @@ import {
   type LitterboxTrendDay,
   type LitterboxTrendEvent,
 } from './litterboxAnalytics.ts';
+import { COMPARE_AFTER_DAYS, comparePees } from './peeComparison.ts';
 
-export const EARLY_AFTER_DAYS = 14;
-export const FIRM_AFTER_DAYS = 28;
-const RECENT_DAYS = 7;
-/** How old the oldest of the recent days may be before they stop being recent. */
-const RECENT_SPAN_MAX_DAYS = 10;
-/** Good days before the recent ones that say what is usual. */
-const BASELINE_MAX_DAYS = 28;
-/** Standard deviations either side of the average that still count as usual. */
-const USUAL_SPREAD = 2;
 const SHOWN_DAYS = 14;
-/** Far enough back for a full baseline with some days missed. */
-const HISTORY_DAYS = 90;
+/** How far back a last visit is looked for, when the boxes changed since. */
+const HISTORY_MIN_DAYS = 90;
 const URINE_G_PER_ML = 1.05;
 const HOUR_MS = 3_600_000;
 /** No gap this short is long; past the most, none is ordinary, whatever her own were. */
@@ -40,56 +32,6 @@ const APP_OFF_MAX_HOURS = 1;
 const GAP_HISTORY_DAYS = 28;
 /** Good days without one pee before that is worth saying of a cat with no record. */
 const NEVER_SEEN_AFTER_DAYS = 3;
-
-export interface PeeComparison {
-  verdict: LitterVerdictDTO;
-  goodDays: number;
-  recentPees: number | null;
-  usualPees: { min: number; max: number } | null;
-}
-
-interface CountedDay {
-  /** `yyyy-MM-dd`. */
-  date: string;
-  pees: number;
-}
-
-/**
- * The last seven of `goodDays` against the ones before them. `goodDays` holds
- * only fully recorded days before `today`, oldest first.
- */
-export function comparePees(
-  goodDays: readonly CountedDay[],
-  today: string,
-): PeeComparison {
-  const nothing = {
-    goodDays: goodDays.length,
-    recentPees: null,
-    usualPees: null,
-  };
-  if (goodDays.length < EARLY_AFTER_DAYS) {
-    return { ...nothing, verdict: 'learning' };
-  }
-
-  const recent = goodDays.slice(-RECENT_DAYS);
-  if (recent[0].date < shiftDate(today, -RECENT_SPAN_MAX_DAYS)) {
-    return { ...nothing, verdict: 'gap' };
-  }
-
-  const recentPees = sum(recent.map((day) => day.pees));
-  const usualPees = usualRange(
-    goodDays
-      .slice(0, -RECENT_DAYS)
-      .slice(-BASELINE_MAX_DAYS)
-      .map((day) => day.pees),
-  );
-  return {
-    goodDays: goodDays.length,
-    recentPees,
-    usualPees,
-    verdict: verdictOf(recentPees, usualPees),
-  };
-}
 
 /**
  * Hours since the last of `pees` when that is longer than is ordinary for her,
@@ -144,36 +86,6 @@ function hoursWithin(
   return ms / HOUR_MS;
 }
 
-function verdictOf(
-  recentPees: number,
-  usual: { min: number; max: number },
-): LitterVerdictDTO {
-  if (recentPees < usual.min) return 'fewer';
-  if (recentPees > usual.max) return 'more';
-  return 'usual';
-}
-
-/**
- * The seven-day counts to expect from a cat with these daily counts. Counts
- * scatter by at least their own square root, and a short baseline widens the
- * range. It starts at one, so a week with no pee is never usual.
- */
-function usualRange(daily: readonly number[]): { min: number; max: number } {
-  const average = sum(daily) / daily.length;
-  const variance =
-    sum(daily.map((count) => (count - average) ** 2)) / (daily.length - 1);
-  const expected = average * RECENT_DAYS;
-  const spread =
-    USUAL_SPREAD *
-    Math.sqrt(
-      RECENT_DAYS *
-        Math.max(variance, average) *
-        (1 + RECENT_DAYS / daily.length),
-    );
-  const min = Math.max(1, Math.ceil(expected - spread));
-  return { min, max: Math.max(min, Math.floor(expected + spread)) };
-}
-
 /** A pet's litter box summary: her counts, the comparison and the boxes. */
 export async function loadLitterSummary(
   db: Kysely<Database>,
@@ -189,9 +101,23 @@ export async function loadLitterSummary(
   const firstShown = shiftDate(today, 1 - SHOWN_DAYS);
   const startOf = (date: string) => fromZonedTime(`${date}T00:00:00`, timezone);
 
-  const historyStart = startOf(shiftDate(today, -HISTORY_DAYS));
+  const { boxes: devices, changes } = await loadBoxHistory(db);
+  const lastChange = changes.at(-1);
+  const countedAfter =
+    devices.length === 0 || lastChange === undefined
+      ? null
+      : formatInTimeZone(lastChange, timezone, 'yyyy-MM-dd');
+  /* The first box is where the counting starts, not a change to it. */
+  const boxesChangedOn = changes.length > 1 ? countedAfter : null;
 
-  const [trends, devices, unassigned, away, appOff] = await Promise.all([
+  const lookBackTo = shiftDate(today, -HISTORY_MIN_DAYS);
+  const historyStart = startOf(
+    countedAfter !== null && countedAfter < lookBackTo
+      ? countedAfter
+      : lookBackTo,
+  );
+
+  const [trends, unassigned, away, appOff] = await Promise.all([
     loadLitterboxTrends(db, {
       petId,
       startTime: historyStart,
@@ -200,26 +126,6 @@ export async function loadLitterSummary(
       includeDetails: true,
       onInvalidRow,
     }),
-    db
-      .selectFrom('device')
-      .innerJoin(
-        'provider_account',
-        'provider_account.id',
-        'device.provider_account_id',
-      )
-      .select([
-        'device.id',
-        'device.name',
-        'device.status',
-        'device.last_seen',
-        'device.created_at',
-        'provider_account.provider',
-      ])
-      .where('device.type', '=', 'litterbox')
-      .where('device.enabled', '=', 1)
-      .where('provider_account.enabled', '=', 1)
-      .orderBy('device.id')
-      .execute(),
     db
       .selectFrom('event')
       .leftJoin('device', 'device.id', 'event.device_id')
@@ -234,14 +140,6 @@ export async function loadLitterSummary(
     loadAppOffIntervals(db, { start: historyStart, end: now }),
   ]);
 
-  const newestBoxOn =
-    devices.length === 0
-      ? null
-      : formatInTimeZone(
-          Math.max(...devices.map((device) => device.created_at)),
-          timezone,
-          'yyyy-MM-dd',
-        );
   const appOffHours = (date: string) =>
     hoursWithin(startOf(date), startOf(shiftDate(date, 1)), appOff);
   const days = trends.days.map((day) => ({
@@ -249,15 +147,15 @@ export async function loadLitterSummary(
     tracked:
       day.tracked &&
       appOffHours(day.date) < APP_OFF_MAX_HOURS &&
-      !(devices.length > 1 && day.date === newestBoxOn),
+      day.date !== boxesChangedOn,
     events: day.events,
   }));
   const goodDays = days.filter(
     (day) =>
       day.tracked &&
       day.date < today &&
-      newestBoxOn !== null &&
-      day.date > newestBoxOn,
+      countedAfter !== null &&
+      day.date > countedAfter,
   );
   const comparison = comparePees(goodDays, today);
 
@@ -265,11 +163,11 @@ export async function loadLitterSummary(
     day.events.filter(countsAsPee).map((event) => new Date(event.timestamp)),
   );
   const lastPee = allPees.at(-1) ?? null;
-  /* Gaps from before a box was added also hold the visits it did not see. */
+  /* Gaps from before the boxes changed also hold visits nothing saw. */
   const ownPees = allPees.filter(
     (pee) =>
       pee === lastPee ||
-      (newestBoxOn !== null && pee >= startOf(shiftDate(newestBoxOn, 1))),
+      (countedAfter !== null && pee >= startOf(shiftDate(countedAfter, 1))),
   );
   const isUnseen = lastPee === null && goodDays.length >= NEVER_SEEN_AFTER_DAYS;
   const longGapHours = longPeeGapHours(ownPees, now, away);
@@ -289,7 +187,10 @@ export async function loadLitterSummary(
     comparison,
     firstEstimateOn:
       comparison.verdict === 'learning' && devices.length > 0
-        ? shiftDate(today, EARLY_AFTER_DAYS - comparison.goodDays)
+        ? shiftDate(
+            todayTracked ? today : shiftDate(today, 1),
+            COMPARE_AFTER_DAYS - comparison.goodDays,
+          )
         : null,
     todayIncomplete: !todayTracked || boxes.some((box) => !box.working),
     lastPee,
@@ -299,7 +200,7 @@ export async function loadLitterSummary(
         : null,
     lastPoop: trends.lastPoop,
     boxes,
-    boxAddedOn: devices.length > 1 ? newestBoxOn : null,
+    boxesChangedOn,
     days: shown,
     pees: shown.flatMap(peesOf),
     smallPees: shown
@@ -312,6 +213,50 @@ export async function loadLitterSummary(
 }
 
 export type LitterSummary = Awaited<ReturnType<typeof loadLitterSummary>>;
+
+/**
+ * The litter boxes in use, and every moment the set of them changed, oldest
+ * first. A box that replaces another under the same entry is no change: as
+ * many visits are seen as before.
+ */
+async function loadBoxHistory(db: Kysely<Database>) {
+  const [all, switches] = await Promise.all([
+    db
+      .selectFrom('device')
+      .innerJoin(
+        'provider_account',
+        'provider_account.id',
+        'device.provider_account_id',
+      )
+      .select([
+        'device.id',
+        'device.name',
+        'device.status',
+        'device.last_seen',
+        'device.created_at',
+        'device.enabled',
+        'provider_account.enabled as account_enabled',
+        'provider_account.provider',
+      ])
+      .where('device.type', '=', 'litterbox')
+      .orderBy('device.id')
+      .execute(),
+    db
+      .selectFrom('event')
+      .innerJoin('device', 'device.id', 'event.device_id')
+      .select('event.timestamp')
+      .where('device.type', '=', 'litterbox')
+      .where('event.type', '=', 'device_enablement')
+      .execute(),
+  ]);
+  return {
+    boxes: all.filter(isDeviceReachable),
+    changes: [
+      ...all.map((box) => box.created_at),
+      ...switches.map((change) => change.timestamp.getTime()),
+    ].sort((a, b) => a - b),
+  };
+}
 
 /** Whether a visit is a pee or poop some cat's count is short of. */
 function leftSomething(stored: unknown): boolean {

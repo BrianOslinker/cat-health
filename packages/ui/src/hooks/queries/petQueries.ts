@@ -17,6 +17,7 @@ import {
   getLitterSummary,
   getPetDietaryNeeds,
   getWeightStatuses,
+  dismissSlowWeightLoss,
   dismissWeightAlert,
   putPetDietaryNeeds,
   updateEvent,
@@ -143,13 +144,21 @@ export function useWeightStatuses() {
   });
 }
 
-export function useDismissWeightAlert(petId: number) {
+function useDismissWeightNotice(dismiss: () => Promise<void>) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => dismissWeightAlert(petId),
+    mutationFn: dismiss,
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['weightStatus'] }),
   });
+}
+
+export function useDismissWeightAlert(petId: number) {
+  return useDismissWeightNotice(() => dismissWeightAlert(petId));
+}
+
+export function useDismissSlowWeightLoss(petId: number) {
+  return useDismissWeightNotice(() => dismissSlowWeightLoss(petId));
 }
 
 export function usePetWaterTrends(petId: number, days: number) {
