@@ -78,7 +78,7 @@ export const LitterSummaryResponseSchema = Type.Object({
     ml: orNull(Type.Integer()),
     typical_ml: orNull(Type.Integer()),
   }),
-  /** Visits in `days` no cat was matched to, newest first. */
+  /** Pees and poops in `days` no cat was matched to, newest first. */
   unassigned: Type.Array(
     Type.Object({
       event_id: Type.Integer(),

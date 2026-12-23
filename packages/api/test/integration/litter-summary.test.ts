@@ -168,6 +168,15 @@ describe('pet litter summary', () => {
     assert.equal(totals.pees, 0);
   });
 
+  it('does not list a visit that left nothing', async () => {
+    await insertLitterboxEvent(ctx.db, {
+      pet_id: null,
+      elimination_type: 'no_elimination',
+      timestamp: noon(1),
+    });
+    assert.deepEqual((await summary()).unassigned, []);
+  });
+
   it('answers with no boxes at all', async () => {
     const { verdict, boxes, first_estimate_on } = await summary();
     assert.equal(verdict, 'learning');

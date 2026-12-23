@@ -4,6 +4,7 @@ import type { Kysely } from 'kysely';
 import type { LitterVerdictDTO } from 'shared';
 
 import type { Database } from '../../database/index.ts';
+import { parseStoredEventData } from '../../database/types/storedEventData.ts';
 import {
   hasDefecation,
   hasUrination,
@@ -152,7 +153,7 @@ export async function loadLitterSummary(
     db
       .selectFrom('event')
       .leftJoin('device', 'device.id', 'event.device_id')
-      .select(['event.id', 'event.timestamp', 'device.name'])
+      .select(['event.id', 'event.timestamp', 'event.data', 'device.name'])
       .where('event.type', '=', 'litterbox_use')
       .where('event.caused_by', '=', 'unknown')
       .where('event.timestamp', '>=', startOf(firstShown))
@@ -208,11 +209,19 @@ export async function loadLitterSummary(
     days: shown,
     pees: shown.flatMap(peesOf),
     totals: totalsOf(goodDays.filter((day) => day.date >= firstShown)),
-    unassigned,
+    unassigned: unassigned.filter((visit) => leftSomething(visit.data)),
   };
 }
 
 export type LitterSummary = Awaited<ReturnType<typeof loadLitterSummary>>;
+
+/** Whether a visit is a pee or poop some cat's count is short of. */
+function leftSomething(stored: unknown): boolean {
+  const data = parseStoredEventData(stored);
+  if (data?.type !== 'litterbox_use') return false;
+  const type = data.elimination_type ?? 'unknown';
+  return hasUrination(type) || hasDefecation(type);
+}
 
 function countDay({ date, events }: LitterboxTrendDay) {
   return {
