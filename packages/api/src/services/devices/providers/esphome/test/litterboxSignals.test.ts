@@ -31,6 +31,11 @@ const FULL: MockEntity = {
   name: 'Full Litter Weight',
 };
 const WASTE: MockEntity = { type: 'sensor', key: 54, name: 'Waste Weight' };
+const PROBLEM: MockEntity = {
+  type: 'binary_sensor',
+  key: 55,
+  name: 'Scale Problem',
+};
 
 interface BoxOptions {
   /** Older firmware exposes the weight but no percentage. */
@@ -67,8 +72,8 @@ describe('LitterboxController signals', () => {
       type: 'litterbox',
       config,
       entities: reportsLevel
-        ? [REMAINING, FULL, WASTE, LEVEL]
-        : [REMAINING, FULL, WASTE],
+        ? [REMAINING, FULL, WASTE, PROBLEM, LEVEL]
+        : [REMAINING, FULL, WASTE, PROBLEM],
       states: new Map(states.map(([entity, state]) => [entity.key, state])),
     });
     benches.push(bench);
@@ -183,6 +188,20 @@ describe('LitterboxController signals', () => {
 
       assert.equal(scoreDeviceSignal(litter(deep)).tone, 'soon');
       assert.equal(scoreDeviceSignal(litter(shallow)).tone, 'calm');
+    });
+  });
+
+  describe('a scale fault', () => {
+    it('is reported while the box says its scale has a problem', async () => {
+      const controller = await connectedBox({ states: [[PROBLEM, true]] });
+
+      assert.ok(find(controller, DEVICE_SIGNAL_KEYS.SCALE_FAULT));
+    });
+
+    it('is left out while the scale is fine', async () => {
+      const controller = await connectedBox({ states: [[PROBLEM, false]] });
+
+      assert.equal(find(controller, DEVICE_SIGNAL_KEYS.SCALE_FAULT), undefined);
     });
   });
 

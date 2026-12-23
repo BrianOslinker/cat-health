@@ -41,7 +41,7 @@ describe('groupLitterboxEntities', () => {
             'Milo Daily Visits',
           ],
         ],
-        ['scale', ['Raw Weight']],
+        ['sensors', ['Raw Weight']],
       ],
     );
   });

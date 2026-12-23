@@ -1,15 +1,9 @@
 import * as React from 'react';
 import { formatSensorNumericDisplay } from '@/lib/formatSensorNumericDisplay';
+import { inKilos } from '@/lib/inKilos';
 import { cn } from '@/lib/utils';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import './EntityControl.css';
-
-/** A kilo or more reads as kilos: "1.9 kg" rather than "1856 g". */
-function inKilos(value: number, unit: string | undefined): number | null {
-  return unit === 'g' && Math.abs(value) >= 1000
-    ? Math.round(value / 100) / 10
-    : null;
-}
 
 interface EntitySensorProps {
   label: string;

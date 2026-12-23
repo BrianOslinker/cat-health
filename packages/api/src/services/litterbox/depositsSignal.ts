@@ -52,6 +52,8 @@ export async function attachLitterboxDeposits(
       (signal) => signal.key === DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP,
     );
     if (waste) {
+      /* A box reset by its button is empty, though the log has no scoop. */
+      if (waste.value.kind === 'number' && waste.value.value === 0) continue;
       waste.display = display;
       continue;
     }

@@ -4,6 +4,7 @@ import {
   boxLevelSignals,
   capacity,
 } from '../../../litterbox/boxLevelSignals.ts';
+import { scaleFaultSignal } from '../../../litterbox/scaleFaultSignal.ts';
 import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
 import type { MqttMessageEvent } from '../../EventBus.ts';
 import type { ProviderDeps, Device } from '../../types.ts';
@@ -21,6 +22,7 @@ const SENSORS = {
   LITTER_LEVEL: 'litter_level',
   LITTER_FULL: 'full_litter_weight',
   VISITS: 'visits_since_clean',
+  SCALE_PROBLEM: 'scale_problem',
 } as const;
 
 /** The device publishes its visit record on this topic under its node. */
@@ -148,6 +150,9 @@ export class LitterboxController extends BaseESPHomeController {
 
   getSignals(): DeviceSignal[] {
     return [
+      ...(this.sensorBoolean(SENSORS.SCALE_PROBLEM)
+        ? [scaleFaultSignal([])]
+        : []),
       ...boxLevelSignals({
         wasteG: this.sensorNumber(SENSORS.WASTE_WEIGHT),
         wasteThresholdG: this.config.wasteThresholdG,

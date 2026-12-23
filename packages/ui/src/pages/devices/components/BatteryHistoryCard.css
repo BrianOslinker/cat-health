@@ -1,8 +1,6 @@
 .battery-history-card {
   --time-line-chart-gutter: 3rem;
 
-  padding: 0 var(--space-sm) var(--space-lg);
-
   .battery-history-card-note {
     margin: var(--space-md) 0;
   }

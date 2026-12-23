@@ -62,6 +62,6 @@ export function signalStrengthText(
 
   return t('devices.signals.signal_strength_summary', {
     quality: t(signalQualityKey(signal.display.lit, signal.display.of)),
-    dbm: signal.value.value,
+    dbm: Math.round(signal.value.value),
   });
 }

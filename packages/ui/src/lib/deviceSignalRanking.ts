@@ -118,6 +118,20 @@ function competesForSlot(signal: DeviceSignal, tone: SignalTone): boolean {
   return tone !== 'calm';
 }
 
+function rankSignal(signal: DeviceSignal): RankedSignal {
+  const { tone, urgency, measured } = scoreDeviceSignal(signal);
+  return { signal, tone, urgency, measured };
+}
+
+/** What is in a litter box, in the order its card gives it. */
+export const rankLitterboxContents = (
+  signals: readonly DeviceSignal[] = [],
+): RankedSignal[] =>
+  signals
+    .filter((signal) => LITTERBOX_ORDER.includes(signal.key))
+    .map(rankSignal)
+    .sort(compareInLitterbox);
+
 const isOfflineSignal = (signal: DeviceSignal): boolean =>
   signal.key === DEVICE_SIGNAL_KEYS.OFFLINE;
 
@@ -135,10 +149,7 @@ export function rankDeviceSignals(
 
   const ranked = signals
     .filter((signal) => RANKABLE.has(signal.category))
-    .map((signal) => {
-      const { tone, urgency, measured } = scoreDeviceSignal(signal);
-      return { signal, tone, urgency, measured };
-    })
+    .map(rankSignal)
     .filter((entry) => competesForSlot(entry.signal, entry.tone))
     .sort(deviceType === 'litterbox' ? compareInLitterbox : compareRanked);
 

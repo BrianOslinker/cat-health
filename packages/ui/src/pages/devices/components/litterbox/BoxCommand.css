@@ -1,0 +1,20 @@
+.box-command {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+
+  .button {
+    white-space: normal;
+  }
+
+  .box-command-current,
+  p {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-light);
+  }
+
+  p:empty {
+    display: none;
+  }
+}

@@ -6,6 +6,10 @@ import type { EntityDTO, EntityDisplayCategory } from 'shared';
  */
 const CONTROL_TYPES = new Set(['switch', 'number', 'select', 'button']);
 
+/** Whether an entity is something to read, not something to set. */
+export const isReading = (entity: EntityDTO): boolean =>
+  !CONTROL_TYPES.has(entity.type);
+
 const SENSOR_TYPES = new Set(['sensor', 'binary_sensor', 'text_sensor']);
 
 export function compareEntitiesByName(a: EntityDTO, b: EntityDTO): number {
@@ -58,7 +62,7 @@ export function groupEntitiesForDashboard(
   const diagnostic: EntityDTO[] = [];
 
   for (const e of entities) {
-    if (CONTROL_TYPES.has(e.type)) continue;
+    if (!isReading(e)) continue;
     const c = getEntityDashboardCategory(e);
     if (c === 'primary') {
       primaryRaw.push(e);

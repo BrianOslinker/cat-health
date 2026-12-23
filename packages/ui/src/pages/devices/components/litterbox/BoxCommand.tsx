@@ -1,0 +1,144 @@
+import * as React from 'react';
+import { useTranslation } from 'react-i18next';
+import type { ActionControl, RunDeviceActionRequestDTO } from 'shared';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useRunDeviceAction } from '@/hooks/queries/deviceQueries';
+import { deviceWriteErrorMessage } from '@/lib/deviceControlErrors';
+import './BoxCommand.css';
+
+/** The box waits up to 10 s for stillness before it acts or gives up. */
+const ANSWER_WAIT_MS = 20_000;
+
+type Phase =
+  | { kind: 'idle' }
+  | { kind: 'sending'; before: unknown }
+  | { kind: 'sent' }
+  | { kind: 'done' }
+  | { kind: 'ignored' }
+  | { kind: 'failed'; message: string };
+
+interface BoxCommandProps {
+  deviceId: number;
+  action: ActionControl;
+  label: string;
+  /** What the command changes, as it stands. */
+  current?: React.ReactNode;
+  question: string;
+  explanation?: string;
+  confirmLabel: string;
+  args?: RunDeviceActionRequestDTO;
+  /** Whether the question may be answered yes; it stays open otherwise. */
+  isReady?: () => boolean;
+  onOpen?: () => void;
+  disabled: boolean;
+  /**
+   * The reading that shows the box did as asked, since it ignores a press while
+   * it moves and says nothing. Without one, the command only reports being sent.
+   */
+  proof?: { reading: unknown; isDone: (before: unknown) => boolean };
+  /** More of the question, such as a value to give. */
+  children?: React.ReactNode;
+}
+
+/** One thing to ask of a box: a button, a question, and what came of it. */
+export const BoxCommand: React.FC<BoxCommandProps> = ({
+  deviceId,
+  action,
+  label,
+  current,
+  question,
+  explanation,
+  confirmLabel,
+  args = {},
+  isReady = () => true,
+  onOpen,
+  disabled,
+  proof,
+  children,
+}) => {
+  const { t } = useTranslation();
+  const run = useRunDeviceAction(deviceId);
+  const [isAsking, setIsAsking] = React.useState(false);
+  const [phase, setPhase] = React.useState<Phase>({ kind: 'idle' });
+  const isSending = phase.kind === 'sending';
+
+  if (phase.kind === 'sending' && proof?.isDone(phase.before)) {
+    setPhase({ kind: 'done' });
+  }
+
+  React.useEffect(() => {
+    if (!isSending) return;
+    const overdue = setTimeout(
+      () => setPhase({ kind: 'ignored' }),
+      ANSWER_WAIT_MS,
+    );
+    return () => clearTimeout(overdue);
+  }, [isSending]);
+
+  const send = () => {
+    if (!isReady()) return;
+    setIsAsking(false);
+    setPhase({ kind: 'sending', before: proof?.reading });
+    run
+      .mutateAsync({ key: action.key, args })
+      .then(() => {
+        if (!proof) setPhase({ kind: 'sent' });
+      })
+      .catch((error: unknown) =>
+        setPhase({
+          kind: 'failed',
+          message: deviceWriteErrorMessage(
+            error,
+            t,
+            t('devices.controls.run_failed'),
+          ),
+        }),
+      );
+  };
+
+  const outcome = () => {
+    switch (phase.kind) {
+      case 'idle':
+        return null;
+      case 'sending':
+        return t('devices.controls.pending');
+      case 'sent':
+        return t('devices.litterbox_page.command_sent');
+      case 'done':
+        return t('devices.litterbox_page.command_done');
+      case 'ignored':
+        return t('devices.litterbox_page.command_ignored');
+      case 'failed':
+        return phase.message;
+    }
+  };
+
+  return (
+    <div className="box-command">
+      <Button
+        type="button"
+        variant="outline"
+        disabled={disabled || !action.available || isSending}
+        onClick={() => {
+          onOpen?.();
+          setIsAsking(true);
+        }}
+      >
+        {label}
+      </Button>
+      {current && <span className="box-command-current">{current}</span>}
+      <p role="status">{outcome()}</p>
+      <ConfirmDialog
+        open={isAsking}
+        title={question}
+        description={explanation}
+        confirmLabel={confirmLabel}
+        onConfirm={send}
+        onCancel={() => setIsAsking(false)}
+      >
+        {children}
+      </ConfirmDialog>
+    </div>
+  );
+};

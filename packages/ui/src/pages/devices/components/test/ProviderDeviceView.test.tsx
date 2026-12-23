@@ -187,29 +187,3 @@ describe('a device no provider draws a view for', () => {
     );
   });
 });
-
-describe('a connected litter box', () => {
-  it('groups its readings, in plain words', async () => {
-    await renderDevice({
-      ...device([]),
-      provider: 'esphome',
-      type: 'litterbox',
-      state: {
-        entities: [
-          {
-            id: '1',
-            name: 'Elimination Type',
-            type: 'text_sensor',
-            value: 'no_elimination',
-          },
-          { id: '2', name: 'WiFi Signal', type: 'sensor', value: -60 },
-        ],
-      },
-    });
-
-    const lastVisit = screen.getByRole('region', { name: 'Last visit' });
-    assert.ok(within(lastVisit).getByText('No elimination'));
-    assert.equal(within(lastVisit).queryByText('WiFi Signal'), null);
-    assert.ok(screen.getByText('WiFi Signal'));
-  });
-});

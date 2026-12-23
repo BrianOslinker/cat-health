@@ -195,6 +195,16 @@ export async function getDeviceEvents(
   return data;
 }
 
+export async function getDeviceVisits(
+  deviceId: number,
+  range: { limit?: number; startTime?: string },
+) {
+  const { data } = await apiClient.get<GetEventsResponseDTO>('/events', {
+    params: { device_id: deviceId, eventType: 'litterbox_use', ...range },
+  });
+  return data;
+}
+
 export async function getDeviceAnnotationEvents(
   deviceId: number,
   opts: { limit?: number; offset?: number; human_reviewed?: boolean } = {},

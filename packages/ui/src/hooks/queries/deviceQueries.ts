@@ -2,6 +2,7 @@ import { devicePollMs } from '@/lib/deviceMonitoring';
 import {
   getDevice,
   getDeviceEvents,
+  getDeviceVisits,
   getDeviceAnnotationEvents,
   getDevices,
   getDevicePreviews,
@@ -242,6 +243,29 @@ export function useDeviceEvents(
       return getDeviceEvents(deviceId, startTime, endTime);
     },
     enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+const LATEST_VISITS_REFRESH_MS = 30_000;
+/** Far more than one box sees in a day. */
+const DAY_VISITS_MAX = 1000;
+
+/** A box's last visit, and every one since `dayStart`. */
+export function useLatestVisits(deviceId: number, dayStart: string) {
+  return useQuery({
+    queryKey: ['deviceEvents', deviceId, 'latest_visits', dayStart],
+    queryFn: async () => {
+      const [latest, today] = await Promise.all([
+        getDeviceVisits(deviceId, { limit: 1 }),
+        getDeviceVisits(deviceId, {
+          startTime: dayStart,
+          limit: DAY_VISITS_MAX,
+        }),
+      ]);
+      return { last: latest.data.at(0) ?? null, today: today.data };
+    },
+    refetchInterval: LATEST_VISITS_REFRESH_MS,
     placeholderData: keepPreviousData,
   });
 }

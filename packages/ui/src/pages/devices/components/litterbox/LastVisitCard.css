@@ -1,0 +1,47 @@
+.last-visit-card {
+  p {
+    margin: 0;
+  }
+
+  .last-visit-card-visit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
+  }
+
+  .last-visit-card-when {
+    font-size: var(--text-sm);
+    color: var(--color-text-light);
+  }
+
+  .last-visit-card-who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+
+    strong {
+      font-size: var(--text-xl);
+    }
+  }
+
+  .last-visit-card-today {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2xs) var(--space-sm);
+    padding-top: var(--space-sm);
+    border-top: var(--border-thin);
+    font-size: var(--text-sm);
+    color: var(--color-text-light);
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--control-height-md);
+      color: var(--color-primary);
+    }
+  }
+}

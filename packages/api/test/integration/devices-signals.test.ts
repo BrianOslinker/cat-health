@@ -3,10 +3,12 @@ import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import {
   DEVICE_SIGNAL_KEYS,
+  type DeviceSignal,
   type GetDeviceResponseDTO,
   type GetDevicesResponseDTO,
 } from 'shared';
 
+import { attachLitterboxDeposits } from '../../src/services/litterbox/depositsSignal.ts';
 import {
   insertDevice,
   insertLitterboxEvent,
@@ -202,6 +204,26 @@ describe('device signals', () => {
       waste.display.kind === 'pips' ? waste.display.pips : null,
       ['urination', 'defecation'],
     );
+  });
+
+  it('draws no deposits in a box that weighs no waste', async () => {
+    const box = {
+      id: litterboxId,
+      type: 'litterbox' as const,
+      signals: [
+        {
+          key: DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP,
+          label_key: `devices.signals.${DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP}`,
+          value: { kind: 'number', value: 0, unit: 'g' },
+          display: { kind: 'none' },
+          icon: 'waste',
+          category: 'primary',
+        } satisfies DeviceSignal,
+      ],
+    };
+    await attachLitterboxDeposits(ctx.db, [box]);
+
+    assert.equal(box.signals[0].display.kind, 'none');
   });
 
   it('reports a never-reached device as unreachable, not as blank', async () => {

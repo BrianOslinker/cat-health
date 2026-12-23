@@ -18,11 +18,11 @@ import {
   capacity,
   type BoxLevels,
 } from '../../../litterbox/boxLevelSignals.ts';
+import { scaleFaultSignal } from '../../../litterbox/scaleFaultSignal.ts';
 import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
 import type { BoxCheckInEvent, MqttMessageEvent } from '../../EventBus.ts';
 import {
   batterySignal,
-  flagSignal,
   measureSignal,
   signalStrengthSignal,
   timestampSignal,
@@ -55,7 +55,7 @@ import {
   type HeardBox,
   type HeardCheckIn,
 } from './heardBoxes.ts';
-import type { ScaleFault, ScaleFaultWatch } from './scaleFault.ts';
+import type { ScaleFaultWatch } from './scaleFault.ts';
 
 const DAY_MS = 86_400_000;
 const VISIT_RECORD_TOPIC = 'visit/last';
@@ -232,7 +232,7 @@ export class MqttLitterboxController
     const fault = this.scale.fault();
     return [
       ...this.sleepSignals(),
-      ...(fault ? [scaleFaultSignal(fault)] : []),
+      ...(fault ? [scaleFaultSignal(fault.sensors)] : []),
       ...(checkIn
         ? [...levelSignals(checkIn), ...checkInSignals(checkIn)]
         : []),
@@ -399,19 +399,6 @@ export class MqttLitterboxController
     this.overdue = setTimeout(lost, waitMs);
     this.overdue.unref();
   }
-}
-
-function scaleFaultSignal({ sensors }: ScaleFault): DeviceSignal {
-  return flagSignal(
-    { key: DEVICE_SIGNAL_KEYS.SCALE_FAULT, icon: 'scale' },
-    true,
-    sensors.length > 0
-      ? {
-          key: 'devices.signals.values.check_sensors',
-          params: { sensors: sensors.join(', ') },
-        }
-      : { key: 'devices.signals.values.scale_no_reading' },
-  );
 }
 
 /** What is in the box, as the box itself last worked it out. */

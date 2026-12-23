@@ -1,5 +1,6 @@
 import * as React from 'react';
-import type { GetDeviceResponseDTO, EntityDTO } from 'shared';
+import type { GetDeviceResponseDTO } from 'shared';
+import { deviceEntities } from '@/lib/deviceEntities';
 import { resolveDevicePage } from './devicePageRegistry';
 
 interface ProviderDeviceViewProps {
@@ -8,14 +9,8 @@ interface ProviderDeviceViewProps {
 
 export const ProviderDeviceView: React.FC<ProviderDeviceViewProps> = ({
   device,
-}) => {
-  const state = device.state as Record<string, unknown> | undefined;
-  const entities = state?.entities as EntityDTO[] | undefined;
-  const sensors = state?.sensors as Record<string, unknown> | undefined;
-
-  return React.createElement(resolveDevicePage(device), {
+}) =>
+  React.createElement(resolveDevicePage(device), {
     device,
-    entities,
-    sensors,
+    ...deviceEntities(device),
   });
-};

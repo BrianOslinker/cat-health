@@ -1,8 +1,13 @@
-import type { EntityDTO } from 'shared';
+import { DEVICE_SIGNAL_KEYS, type DeviceSignal, type EntityDTO } from 'shared';
 import type { TranslationKey } from '@/lib/translationKey';
 import { ELIMINATION_LABEL_KEYS } from './eventLabels.ts';
 
-export type LitterboxGroupId = 'box' | 'cats' | 'last_visit' | 'scale';
+export type LitterboxGroupId =
+  | 'scale'
+  | 'cats'
+  | 'last_visit'
+  | 'box'
+  | 'sensors';
 
 export interface LitterboxEntityGroup {
   id: LitterboxGroupId;
@@ -14,9 +19,23 @@ const GROUP_NAMES: Record<
   Exclude<LitterboxGroupId, 'cats'>,
   readonly string[]
 > = {
+  scale: [
+    'Scale Problem',
+    'Box State',
+    'Zero Drift',
+    'Calibration Last Performed',
+    'Measured Box Weight',
+    'Scale Noise',
+    'Scale Noise Test',
+  ],
+  last_visit: [
+    'Elimination Type',
+    'Event Duration',
+    'Elimination Std Dev',
+    'Still Stretch',
+  ],
   box: [
     'State Machine',
-    'Box State',
     'Waste Weight',
     'Visits since clean',
     'Litter Remaining',
@@ -29,21 +48,9 @@ const GROUP_NAMES: Record<
     'Activity',
     'Cat Event',
   ],
-  last_visit: [
-    'Elimination Type',
-    'Event Duration',
-    'Elimination Std Dev',
-    'Still Stretch',
-  ],
-  scale: [
-    'Scale Problem',
-    'Zero Drift',
-    'Scale Noise',
-    'Minimum Still Limit',
-    'Scale Noise Test',
-    'Calibration Last Performed',
+  sensors: [
     'Calibration Step',
-    'Measured Box Weight',
+    'Minimum Still Limit',
     'Tared Weight',
     'Raw Weight',
     'Unfiltered Weight',
@@ -81,8 +88,28 @@ const LABELS: ReadonlyMap<string, TranslationKey> = new Map([
   ['Analog sensor value', 'devices.litterbox_page.label_raw_sensor'],
 ]);
 
+/** Readings that repeat what a signal already says. */
+const SIGNAL_OF: ReadonlyMap<string, string> = new Map([
+  ['Waste Weight', DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP],
+  ['Visits since clean', DEVICE_SIGNAL_KEYS.VISITS_SINCE_CLEAN],
+  ['Litter Remaining', DEVICE_SIGNAL_KEYS.LITTER_REMAINING],
+  ['Litter Level', DEVICE_SIGNAL_KEYS.LITTER_REMAINING],
+  ['Deep Clean Timer', DEVICE_SIGNAL_KEYS.DEEP_CLEAN],
+  ['Deep Clean Due', DEVICE_SIGNAL_KEYS.DEEP_CLEAN],
+  ['WiFi Signal', DEVICE_SIGNAL_KEYS.SIGNAL_STRENGTH],
+]);
+
+/** The readings no signal of the box already says. */
+export function beyondSignals(
+  entities: readonly EntityDTO[],
+  signals: readonly DeviceSignal[],
+): EntityDTO[] {
+  const said = new Set<string>(signals.map(({ key }) => key));
+  return entities.filter(({ name }) => !said.has(SIGNAL_OF.get(name) ?? ''));
+}
+
 /** The cats a box knows, by the visit count it keeps for each. */
-const catsIn = (entities: readonly EntityDTO[]): string[] =>
+export const catsIn = (entities: readonly EntityDTO[]): string[] =>
   entities.flatMap(({ name }) =>
     name.endsWith(' Daily Visits') ? name.replace(/ Daily Visits$/, '') : [],
   );
@@ -154,7 +181,7 @@ export function groupLitterboxEntities(entities: readonly EntityDTO[]): {
   const named = (names: readonly string[]) =>
     names.flatMap((name) => entities.filter((entity) => entity.name === name));
   const groups: LitterboxEntityGroup[] = [
-    { id: 'box', entities: named(GROUP_NAMES.box) },
+    { id: 'scale', entities: named(GROUP_NAMES.scale) },
     {
       id: 'cats',
       entities: named(
@@ -164,7 +191,8 @@ export function groupLitterboxEntities(entities: readonly EntityDTO[]): {
       ),
     },
     { id: 'last_visit', entities: named(GROUP_NAMES.last_visit) },
-    { id: 'scale', entities: named(GROUP_NAMES.scale) },
+    { id: 'box', entities: named(GROUP_NAMES.box) },
+    { id: 'sensors', entities: named(GROUP_NAMES.sensors) },
   ];
   const grouped = new Set(groups.flatMap((group) => group.entities));
   return {

@@ -12,6 +12,7 @@ import { deviceConfigSettings } from '@/lib/deviceDetailsTabs';
 import { DeviceFirmwareCard } from '@/pages/settings/components/DeviceFirmwareCard';
 import { DeviceGeneralForm } from './DeviceGeneralForm';
 import FeederSettingsTab from './FeederSettingsTab';
+import { LitterboxSetup } from './litterbox/LitterboxSetup';
 import './DeviceSettingsTab.css';
 
 interface DeviceSettingsTabProps {
@@ -87,6 +88,9 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
         </CardList>
       )}
       {own()}
+      {device.provider === 'esphome' && device.type === 'litterbox' && (
+        <LitterboxSetup device={device} />
+      )}
       {capabilities?.supports_firmware && (
         <DeviceFirmwareCard deviceId={device.id} />
       )}

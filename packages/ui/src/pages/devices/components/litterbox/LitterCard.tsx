@@ -1,0 +1,99 @@
+import * as React from 'react';
+import { useTranslation } from 'react-i18next';
+import type { DeviceSignal } from 'shared';
+import { SignalValue } from '@/components/devices/SignalValue';
+import { AttentionIcon } from '@/components/ui/AttentionIcon';
+import { Card } from '@/components/ui/Card';
+import { DepositPips } from '@/components/ui/DepositPips';
+import { LabelValueRows } from '@/components/ui/LabelValueRows';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { signalLabelKey } from '@/lib/attentionLabel';
+import {
+  rankLitterboxContents,
+  type RankedSignal,
+} from '@/lib/deviceSignalRanking';
+import { cn } from '@/lib/utils';
+import { LevelGauge } from '../SignalGauge';
+import './LitterCard.css';
+
+interface LitterCardProps {
+  signals: readonly DeviceSignal[];
+  /** The box is unreachable, so these are its last readings. */
+  stale: boolean;
+}
+
+/** What is in the box, led by whatever is due and otherwise by the litter. */
+export const LitterCard: React.FC<LitterCardProps> = ({ signals, stale }) => {
+  const { t } = useTranslation();
+  const [lead, ...rest] = rankLitterboxContents(signals);
+
+  const toneOf = ({ tone }: RankedSignal) => (stale ? 'stale' : tone);
+
+  const label = (entry: RankedSignal) => (
+    <>
+      {entry.tone !== 'calm' && !stale && (
+        <AttentionIcon
+          tone={entry.tone}
+          label={t(`devices.attention.${entry.tone}`)}
+        />
+      )}
+      {t(signalLabelKey(entry))}
+    </>
+  );
+
+  const pips = ({ signal }: RankedSignal) =>
+    signal.display.kind === 'pips' ? (
+      <DepositPips
+        pips={signal.display.pips}
+        of={signal.display.of}
+        label={t(signal.label_key)}
+        valueText={t('devices.signals.units.deposits', {
+          count: signal.display.pips.length,
+        })}
+      />
+    ) : null;
+
+  return (
+    <section className="litter-card">
+      <SectionHeader size="compact">
+        {t('devices.litterbox_page.litter')}
+      </SectionHeader>
+      <Card>
+        {lead ? (
+          <div className={cn('litter-card-lead', 'tone', toneOf(lead))}>
+            <p>
+              <span className="litter-card-label">{label(lead)}</span>
+              <strong>
+                <SignalValue value={lead.signal.value} />
+              </strong>
+            </p>
+            <LevelGauge
+              display={lead.signal.display}
+              tone={toneOf(lead)}
+              label={t(lead.signal.label_key)}
+            />
+            {pips(lead)}
+          </div>
+        ) : (
+          <p className="litter-card-empty">
+            {t('devices.signals.no_readings')}
+          </p>
+        )}
+        <LabelValueRows
+          rows={rest.map((entry) => ({
+            key: entry.signal.key,
+            label: <span className="litter-card-label">{label(entry)}</span>,
+            value: (
+              <span className={cn('litter-card-value', 'tone', toneOf(entry))}>
+                {pips(entry)}
+                <span>
+                  <SignalValue value={entry.signal.value} />
+                </span>
+              </span>
+            ),
+          }))}
+        />
+      </Card>
+    </section>
+  );
+};
