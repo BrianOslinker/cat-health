@@ -21,7 +21,7 @@ import ProvidersPage from './pages/settings/providers/ProvidersPage';
 import ProviderAccountPage from './pages/settings/providers/ProviderAccountPage';
 import DevicesPage from './pages/settings/devices/DevicesPage';
 import AddEditFoodPage from './pages/settings/AddEditFoodPage.tsx';
-import EditDevicePage from './pages/settings/EditDevicePage.tsx';
+import DeviceSettingsRedirect from './pages/settings/devices/DeviceSettingsRedirect.tsx';
 import LitterboxRulesPage from './pages/settings/LitterboxRulesPage.tsx';
 
 import { petSelectorRouteHandle } from './router/routeHandle';
@@ -63,7 +63,7 @@ const router = createBrowserRouter(
           path: '/settings/devices/new',
           element: <ProviderWizardPage entry="add-device" />,
         },
-        { path: '/settings/devices/:id', element: <EditDevicePage /> },
+        { path: '/settings/devices/:id', element: <DeviceSettingsRedirect /> },
         {
           path: '/settings/devices/:id/litterbox-rules',
           element: <LitterboxRulesPage />,

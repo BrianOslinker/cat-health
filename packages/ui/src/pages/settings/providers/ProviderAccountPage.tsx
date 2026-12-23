@@ -11,6 +11,7 @@ import {
   useDevices,
 } from '@/hooks/queries/deviceQueries';
 import { apiErrorMessage } from '@/api/apiClient';
+import { deviceSettingsPath } from '@/lib/deviceDetailsTabs';
 import { backState } from '@/lib/navigationBack';
 import { isRecord } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
@@ -340,7 +341,7 @@ const ProviderAccountPage: React.FC = () => {
               <CardListItem
                 key={device.id}
                 icon={<Smartphone size="1em" />}
-                to={`/settings/devices/${device.id}`}
+                to={deviceSettingsPath(device.id)}
                 state={backState(
                   `/settings/providers/${accountId}`,
                   account.name,

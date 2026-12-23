@@ -22,7 +22,7 @@ import {
   type GetDeviceFirmwareResponseDTO,
 } from 'shared';
 
-import EditDevicePage from '../../EditDevicePage.tsx';
+import DeviceDetails from '../../../devices/DeviceDetails.tsx';
 import { DeviceFirmwareCard } from '../DeviceFirmwareCard.tsx';
 import apiClient from '@/api/apiClient';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
@@ -443,9 +443,10 @@ describe('the firmware card', () => {
     const renderSettings = async (capabilities: object) => {
       const client = createClient();
       providers = [{ name: 'mqtt', capabilities }];
+      client.setQueryData(['providers'], providers);
       const router = createMemoryRouter(
-        [{ path: '/settings/devices/:id', element: <EditDevicePage /> }],
-        { initialEntries: ['/settings/devices/5'] },
+        [{ path: '/devices/:id', element: <DeviceDetails /> }],
+        { initialEntries: ['/devices/5?tab=settings'] },
       );
       await renderWithProviders(
         <QueryClientProvider client={client}>
@@ -454,7 +455,7 @@ describe('the firmware card', () => {
           </RegionalPreferencesProvider>
         </QueryClientProvider>,
       );
-      await screen.findByRole('button', { name: 'Save Changes' });
+      await screen.findByRole('textbox', { name: 'Device Name' });
     };
     const section = () => screen.queryByRole('heading', { name: 'Firmware' });
 

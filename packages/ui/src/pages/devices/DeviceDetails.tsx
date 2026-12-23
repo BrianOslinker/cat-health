@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { Camera, Clock, LayoutGrid, ScanSearch, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { AppHeader, AppHeaderBar } from '@/components/ui/AppHeader';
@@ -9,8 +9,10 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/Tabs';
 import { useUnsavedBlocker } from '@/hooks/form';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
 import { shouldBlockDeviceDetailsTabLeave } from '@/lib/deviceDetailsDirty';
+import { backState } from '@/lib/navigationBack';
 import { hasAccountProblem } from '@/lib/accountHealth';
 import {
+  deviceTabSearch,
   getDeviceDetailsTabs,
   type DeviceDetailsTabId,
 } from '@/lib/deviceDetailsTabs';
@@ -20,7 +22,6 @@ import DeviceAccountHealthCallout from './components/DeviceAccountHealthCallout'
 import { DeviceTimeline } from './components/DeviceTimeline';
 import CameraTab from './components/CameraTab';
 import DeviceSettingsTab from './components/DeviceSettingsTab';
-import FeederSettingsTab from './components/FeederSettingsTab';
 import RecognitionTab from './components/RecognitionTab';
 import './DeviceDetails.css';
 import { useDevice } from '@/hooks/queries/deviceQueries';
@@ -43,8 +44,8 @@ const DeviceDetails: React.FC = () => {
     to: '/devices',
     label: t('navigation.devices'),
   });
-  const [activeTab, setActiveTab] =
-    React.useState<DeviceDetailsTabId>('overview');
+  const location = useLocation();
+  const navigate = useNavigate();
   const [pendingTab, setPendingTab] = React.useState<DeviceDetailsTabId | null>(
     null,
   );
@@ -91,10 +92,28 @@ const DeviceDetails: React.FC = () => {
   }
 
   const visibleTabs = getDeviceDetailsTabs(device);
-  // Tab state can outlive the device it was picked for (history navigation
-  // between /devices/:id routes reuses this element), so an id that the
-  // current device doesn't offer falls back to overview.
-  const effectiveTab = visibleTabs.includes(activeTab) ? activeTab : 'overview';
+  const askedTab = new URLSearchParams(location.search).get('tab');
+  const effectiveTab =
+    visibleTabs.find((tabId) => tabId === askedTab) ?? 'overview';
+
+  /*
+   * In the address, so coming back to this page finds the same tab. Replacing
+   * the page the app was opened on would make it look like there is one before
+   * it, so from there Back is told where to go.
+   */
+  const openTab = (tabId: DeviceDetailsTabId) => {
+    void navigate(
+      { search: deviceTabSearch(tabId) },
+      {
+        replace: true,
+        preventScrollReset: true,
+        state:
+          location.key === 'default'
+            ? backState(back.to, back.label)
+            : location.state,
+      },
+    );
+  };
 
   const handleTabChange = (nextTab: string) => {
     const next = nextTab as DeviceDetailsTabId;
@@ -110,7 +129,7 @@ const DeviceDetails: React.FC = () => {
       setPendingTab(next);
       return;
     }
-    setActiveTab(next);
+    openTab(next);
   };
 
   const tabLabel = (tabId: DeviceDetailsTabId): string => {
@@ -192,17 +211,11 @@ const DeviceDetails: React.FC = () => {
         {visibleTabs.includes('settings') && (
           <TabsContent value="settings">
             <div className="device-content device-settings-content">
-              {device.type === 'feeder' ? (
-                <FeederSettingsTab
-                  device={device}
-                  onDirtyChange={setSettingsDirty}
-                />
-              ) : (
-                <DeviceSettingsTab
-                  device={device}
-                  onDirtyChange={setSettingsDirty}
-                />
-              )}
+              <DeviceSettingsTab
+                key={device.id}
+                device={device}
+                onDirtyChange={setSettingsDirty}
+              />
             </div>
           </TabsContent>
         )}
@@ -215,7 +228,7 @@ const DeviceDetails: React.FC = () => {
           setCameraDirty(false);
           setRecognitionDirty(false);
           setSettingsDirty(false);
-          if (nextTab) setActiveTab(nextTab);
+          if (nextTab) openTab(nextTab);
         }}
         onCancel={() => setPendingTab(null)}
       />

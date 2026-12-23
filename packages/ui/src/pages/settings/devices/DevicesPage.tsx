@@ -14,7 +14,9 @@ import { SearchInput } from '@/components/ui/SearchInput';
 import { SortControl } from '@/components/ui/SortControl';
 import { MetaLine } from '@/components/ui/MetaLine';
 import { StatusPill } from '@/components/ui/StatusPill';
+import { deviceSettingsPath } from '@/lib/deviceDetailsTabs';
 import { deviceInactiveReason } from '@/lib/deviceMonitoring';
+import { backState } from '@/lib/navigationBack';
 import { EmptyState, LoadingState } from '@/components/ui/PageState';
 import { getDeviceIcon } from '@/components/icons/deviceIcons';
 import {
@@ -168,7 +170,11 @@ const DevicesPage: React.FC = () => {
                       device.type,
                       <SettingsIcon size="1em" />,
                     )}
-                    to={`/settings/devices/${device.id}`}
+                    to={deviceSettingsPath(device.id)}
+                    state={backState(
+                      '/settings/devices',
+                      t('settings.devices'),
+                    )}
                     // Matches ProvidersPage. Disabled rows keep their place in
                     // the sort, since this page is where you switch one back on
                     // — and the pill names which switch to reach for.

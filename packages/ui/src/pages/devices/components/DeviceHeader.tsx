@@ -1,10 +1,9 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
-import { ListChecks, Pencil } from 'lucide-react';
+import { Link } from 'react-router';
+import { ListChecks } from 'lucide-react';
 import { DEVICE_SIGNAL_KEYS, type GetDeviceResponseDTO } from 'shared';
 import { SleepSummary } from '@/components/devices/SleepSummary';
-import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import {
   AppHeader,
@@ -49,7 +48,6 @@ export const DeviceHeader: React.FC<DeviceHeaderProps> = ({
   tabs,
 }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { formatDateTime, dateFnsLocale } = useFormatters();
 
   const lastSeenCandidate = device.last_seen
@@ -129,32 +127,17 @@ export const DeviceHeader: React.FC<DeviceHeaderProps> = ({
           </span>
         }
         actions={
-          <>
-            {isVisitAnnotationEnabled(device) && (
-              <Link
-                to={`/devices/${device.id}/annotate`}
-                state={backState(`/devices/${device.id}`, device.name)}
-                className="device-header-icon-action"
-                aria-label={t('devices.open_annotation_workspace')}
-                title={t('devices.open_annotation_workspace')}
-              >
-                <ListChecks aria-hidden />
-              </Link>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                navigate(`/settings/devices/${device.id}`, {
-                  state: backState(`/devices/${device.id}`, device.name),
-                })
-              }
-              className="device-header-edit"
-              aria-label={t('settings.edit_device_title')}
+          isVisitAnnotationEnabled(device) && (
+            <Link
+              to={`/devices/${device.id}/annotate`}
+              state={backState(`/devices/${device.id}`, device.name)}
+              className="device-header-icon-action"
+              aria-label={t('devices.open_annotation_workspace')}
+              title={t('devices.open_annotation_workspace')}
             >
-              <Pencil aria-hidden />
-            </Button>
-          </>
+              <ListChecks aria-hidden />
+            </Link>
+          )
         }
       />
       {tabs ? <AppHeaderRow>{tabs}</AppHeaderRow> : null}

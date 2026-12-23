@@ -1,6 +1,6 @@
 /*
  * The device page's chrome. Everything is handed to `AppHeaderBar` — the name
- * as `title`, the meta line as `subtitle`, the two controls as `actions` — so
+ * as `title`, the meta line as `subtitle`, the annotation link as `actions` — so
  * none of it is nested under a wrapper of this component's own. The root here
  * is the `AppHeader` itself, which is the one element `DeviceHeader` renders
  * and the only ancestor all three slots share.
@@ -30,7 +30,6 @@
     white-space: normal;
   }
 
-  .device-header-edit,
   .device-header-icon-action {
     flex-shrink: 0;
 

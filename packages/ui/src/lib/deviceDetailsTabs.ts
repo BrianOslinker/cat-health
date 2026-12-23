@@ -26,22 +26,20 @@ export function deviceConfigSettings(device: {
 
 export function getDeviceDetailsTabs(device: {
   type: DeviceType;
-  controls?: DeviceControlsDTO;
 }): DeviceDetailsTabId[] {
-  if (device.type === 'camera') {
-    return [...OVERVIEW_HISTORY];
-  }
+  const hasActivity = device.type !== 'camera' && isMonitoringDevice(device);
+  return [
+    ...OVERVIEW_HISTORY,
+    ...(hasActivity ? ACTIVITY_PEER_TABS : []),
+    'settings',
+  ];
+}
 
-  if (isMonitoringDevice(device)) {
-    const tabs: DeviceDetailsTabId[] = [
-      ...OVERVIEW_HISTORY,
-      ...ACTIVITY_PEER_TABS,
-    ];
-    if (device.type === 'feeder' || deviceConfigSettings(device).length > 0) {
-      tabs.push('settings');
-    }
-    return tabs;
-  }
+/** The page address of one of a device's tabs; Overview is the bare page. */
+export function deviceTabSearch(tab: DeviceDetailsTabId): string {
+  return tab === 'overview' ? '' : `?tab=${tab}`;
+}
 
-  return [...OVERVIEW_HISTORY];
+export function deviceSettingsPath(deviceId: number | string): string {
+  return `/devices/${deviceId}${deviceTabSearch('settings')}`;
 }

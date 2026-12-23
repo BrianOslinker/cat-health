@@ -19,7 +19,7 @@ import {
 } from 'shared';
 
 import LitterboxRulesPage from '../LitterboxRulesPage.tsx';
-import EditDevicePage from '../EditDevicePage.tsx';
+import DeviceDetails from '../../devices/DeviceDetails.tsx';
 import apiClient from '@/api/apiClient';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
 import { renderWithProviders } from '@/test/render.tsx';
@@ -158,7 +158,7 @@ async function renderAt(path: string, seed: Seed = {}) {
         path: '/settings/devices/:id/litterbox-rules',
         element: <LitterboxRulesPage />,
       },
-      { path: '/settings/devices/:id', element: <EditDevicePage /> },
+      { path: '/devices/:id', element: <DeviceDetails /> },
       { path: '/settings/devices', element: <p>device list</p> },
     ],
     { initialEntries: [path] },
@@ -341,7 +341,7 @@ describe('LitterboxRulesPage', () => {
     await user.click(saveButton());
 
     await waitFor(() =>
-      assert.equal(router.state.location.pathname, '/settings/devices/5'),
+      assert.equal(router.state.location.pathname, '/devices/5'),
     );
     assert.deepEqual(
       requests.map((r) => `${r.method} ${r.url}`),
@@ -580,11 +580,11 @@ describe('LitterboxRulesPage', () => {
   });
 });
 
-describe('EditDevicePage litter box rules link', () => {
+describe('litter box rules link on the Settings tab', () => {
   const link = () => screen.queryByRole('link', { name: /Litter box rules/ });
 
   it('links an ESPHome litter box to its rules', async () => {
-    await renderAt('/settings/devices/5');
+    await renderAt('/devices/5?tab=settings');
 
     assert.equal(
       link()?.getAttribute('href'),
@@ -593,11 +593,11 @@ describe('EditDevicePage litter box rules link', () => {
   });
 
   it('has no link on a fountain', async () => {
-    await renderAt('/settings/devices/5', {
+    await renderAt('/devices/5?tab=settings', {
       device: { type: 'water_fountain' },
     });
 
-    assert.ok(screen.getByRole('button', { name: 'Save Changes' }));
+    assert.ok(screen.getByRole('textbox', { name: 'Device Name' }));
     assert.equal(link(), null);
   });
 });

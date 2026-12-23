@@ -12,10 +12,8 @@ import {
 } from '@/components/ui/CardList';
 import {
   Plus,
-  Settings as SettingsIcon,
   Globe,
   Smartphone,
-  Database,
   Cat,
   Plug,
   Server,
@@ -278,12 +276,6 @@ const Settings: React.FC = () => {
                 description={t('settings.tracking_gap_threshold_desc')}
               />
             </CardListItem>
-            <CardListItem icon={<SettingsIcon size="1em" />}>
-              <CardListContent
-                title={t('settings.notifications')}
-                description={t('settings.notifications_desc')}
-              />
-            </CardListItem>
             <FormError
               message={
                 trackingGapDirty && !trackingGapIsValid
@@ -293,25 +285,6 @@ const Settings: React.FC = () => {
                     : null
               }
             />
-          </CardList>
-        </section>
-        <section>
-          <SectionHeader icon={<Database size="1em" />}>
-            {t('settings.data_management')}
-          </SectionHeader>
-          <CardList>
-            <CardListItem icon={<Database size="1em" />}>
-              <CardListContent
-                title={t('settings.export_data')}
-                description={t('settings.export_data_desc')}
-              />
-            </CardListItem>
-            <CardListItem icon={<SettingsIcon size="1em" />}>
-              <CardListContent
-                title={t('settings.reset_options')}
-                description={t('settings.reset_options_desc')}
-              />
-            </CardListItem>
           </CardList>
         </section>
       </div>

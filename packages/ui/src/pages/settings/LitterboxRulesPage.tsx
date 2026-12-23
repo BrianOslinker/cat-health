@@ -24,6 +24,7 @@ import {
 } from '@/hooks/queries/deviceQueries';
 import { usePets } from '@/hooks/queries/petQueries';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
+import { deviceSettingsPath } from '@/lib/deviceDetailsTabs';
 import { causeLabelKey } from '@/lib/eventAttribution';
 import { ELIMINATION_LABEL_KEYS } from '@/lib/eventLabels';
 import { offerablePets } from '@/lib/pets';
@@ -494,7 +495,7 @@ const LitterboxRulesPage: React.FC = () => {
     refetchInterval: false,
   });
   const back = useBackNavigation({
-    to: `/settings/devices/${deviceId}`,
+    to: deviceSettingsPath(deviceId),
     label: device?.name ?? t('settings.devices'),
   });
   const rules = useLitterboxRules(deviceId);
