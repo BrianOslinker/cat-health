@@ -1,5 +1,9 @@
 import { DEVICE_SIGNAL_KEYS, type DeviceSignal } from 'shared';
-import { countdownSignal, measureSignal } from '../devices/signalBuilders.ts';
+import {
+  countdownSignal,
+  measureSignal,
+  unknownSignal,
+} from '../devices/signalBuilders.ts';
 
 /** What a litter box knows of its own contents; null for what it does not. */
 export interface BoxLevels {
@@ -11,7 +15,11 @@ export interface BoxLevels {
   litterFullKg: number | null;
   /** The box's own percentage; divided here when it sends none. */
   litterLevelPercent: number | null;
-  deepClean: { daysRemaining: number; intervalDays?: number } | null;
+  /** `not_yet` for a box that keeps count but has seen no deep clean. */
+  deepClean:
+    | { daysRemaining: number; intervalDays?: number }
+    | 'not_yet'
+    | null;
   visitsSinceClean: number | null;
 }
 
@@ -75,6 +83,7 @@ export function boxLevelSignals(levels: BoxLevels): DeviceSignal[] {
           unit: 'kg',
           decimals: 1,
           fill: percent / 100,
+          percent,
           severity: { kind: 'percent', value: percent },
         },
       ),
@@ -83,7 +92,7 @@ export function boxLevelSignals(levels: BoxLevels): DeviceSignal[] {
 
   /* The interval gives the countdown a bar to be drawn against. */
   const { deepClean } = levels;
-  if (deepClean) {
+  if (deepClean && deepClean !== 'not_yet') {
     signals.push(
       countdownSignal(
         { key: DEVICE_SIGNAL_KEYS.DEEP_CLEAN, icon: 'clean' },
@@ -98,6 +107,16 @@ export function boxLevelSignals(levels: BoxLevels): DeviceSignal[] {
       measureSignal(
         { key: DEVICE_SIGNAL_KEYS.VISITS_SINCE_CLEAN, icon: 'scoop' },
         levels.visitsSinceClean,
+      ),
+    );
+  }
+
+  /* Last, so that on a card it gives way to every reading there is. */
+  if (deepClean === 'not_yet') {
+    signals.push(
+      unknownSignal(
+        { key: DEVICE_SIGNAL_KEYS.DEEP_CLEAN, icon: 'clean' },
+        'devices.signals.values.none_recorded',
       ),
     );
   }

@@ -984,6 +984,7 @@
       "pump_fault": "Defecțiune pompă",
       "bowl_missing": "Bol lipsă",
       "bin_missing": "Coș lipsă",
+      "scale_fault": "Defecțiune cântar",
       "water_level": "Apă",
       "water_freshness": "Prospețime apă",
       "filter_life": "Durată filtru",
@@ -1021,7 +1022,10 @@
         "bin_not_full": "Coșul nu e plin",
         "litter_sufficient": "Suficient",
         "litter_low": "Puțin",
-        "firmware_build": "{{build}}"
+        "firmware_build": "{{build}}",
+        "none_recorded": "Niciuna înregistrată încă",
+        "check_sensors": "Verifică senzorul {{sensors}}",
+        "scale_no_reading": "Nicio citire utilizabilă"
       },
       "cells": {
         "food_wet": "Umedă",
@@ -1033,6 +1037,7 @@
       "units": {
         "percent": "{{value}}%",
         "with_unit": "{{value}} {{unit}}",
+        "with_percent": "{{reading}} · {{percent}}%",
         "days_left_one": "{{count}} zi rămasă",
         "days_left_other": "{{count}} zile rămase",
         "days_overdue_one": "{{count}} zi întârziere",

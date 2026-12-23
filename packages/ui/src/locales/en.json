@@ -1134,6 +1134,7 @@
       "pump_fault": "Pump fault",
       "bowl_missing": "Bowl missing",
       "bin_missing": "Bin missing",
+      "scale_fault": "Scale fault",
       "water_level": "Water",
       "water_freshness": "Water freshness",
       "filter_life": "Filter life",
@@ -1174,7 +1175,10 @@
         "bin_not_full": "Bin not full",
         "litter_sufficient": "Sufficient",
         "litter_low": "Low",
-        "firmware_build": "{{build}}"
+        "firmware_build": "{{build}}",
+        "none_recorded": "None recorded yet",
+        "check_sensors": "Check sensor {{sensors}}",
+        "scale_no_reading": "No usable reading"
       },
       "cells": {
         "food_wet": "Wet",
@@ -1186,6 +1190,7 @@
       "units": {
         "percent": "{{value}}%",
         "with_unit": "{{value}} {{unit}}",
+        "with_percent": "{{reading}} · {{percent}}%",
         "days_left_one": "{{count}} day left",
         "days_left_other": "{{count}} days left",
         "days_overdue_one": "{{count}} day overdue",

@@ -116,6 +116,8 @@ export const DEVICE_SIGNAL_KEYS = {
   BOWL_MISSING: 'bowl_missing',
   /** A litter box's waste bin is out of its place, so waste has nowhere to go. */
   BIN_MISSING: 'bin_missing',
+  /** The scale under a litter box keeps failing to give a reading, so its weights are old. */
+  SCALE_FAULT: 'scale_fault',
   /**
    * A camera that still answers but produces no video: no live picture,
    * snapshots or recordings. Not recording switched off, which is `recording`.
@@ -240,6 +242,8 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
    * at all, so this is the line that says why the gauge reads nothing. */
   [DEVICE_SIGNAL_KEYS.BOWL_MISSING]: fault(92),
   [DEVICE_SIGNAL_KEYS.BIN_MISSING]: fault(92),
+  /* Every weight and visit comes from the scale. */
+  [DEVICE_SIGNAL_KEYS.SCALE_FAULT]: fault(94),
   [DEVICE_SIGNAL_KEYS.WATER_LEVEL]: {
     direction: 'lower',
     now: 10,

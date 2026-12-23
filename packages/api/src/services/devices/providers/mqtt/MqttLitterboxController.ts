@@ -16,11 +16,13 @@ import { saveBatteryReading } from '../../../battery/batteryHistory.ts';
 import {
   boxLevelSignals,
   capacity,
+  type BoxLevels,
 } from '../../../litterbox/boxLevelSignals.ts';
 import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
 import type { BoxCheckInEvent, MqttMessageEvent } from '../../EventBus.ts';
 import {
   batterySignal,
+  flagSignal,
   measureSignal,
   signalStrengthSignal,
   timestampSignal,
@@ -53,6 +55,7 @@ import {
   type HeardBox,
   type HeardCheckIn,
 } from './heardBoxes.ts';
+import { ScaleFaultWatch, type ScaleFault } from './scaleFault.ts';
 
 const DAY_MS = 86_400_000;
 const VISIT_RECORD_TOPIC = 'visit/last';
@@ -93,6 +96,7 @@ export class MqttLitterboxController
     this.handleMessage(event);
   private heard: HeardCheckIn | undefined;
   private contact: BoxContact | null = null;
+  private readonly scale = new ScaleFaultWatch();
   /** What the box last said, by a live check-in or its status, contact or none. */
   private saidAwake = false;
   private saidAsleep = false;
@@ -222,8 +226,10 @@ export class MqttLitterboxController
 
   getSignals(): DeviceSignal[] {
     const checkIn = this.lastCheckIn();
+    const fault = this.scale.fault();
     return [
       ...this.sleepSignals(),
+      ...(fault ? [scaleFaultSignal(fault)] : []),
       ...(checkIn
         ? [...levelSignals(checkIn), ...checkInSignals(checkIn)]
         : []),
@@ -286,6 +292,7 @@ export class MqttLitterboxController
     if (!supersedes(heard, this.heard)) return;
     this.heard = heard;
     const { checkIn, receivedAtMs, replayed } = heard;
+    this.scale.hear(checkIn);
     const previous = this.contact ?? this.storedContact(checkIn.heartbeat_s);
     if (!replayed) this.saidAwake = true;
     this.setContact(contactFrom(checkIn, receivedAtMs, replayed, previous));
@@ -391,6 +398,19 @@ export class MqttLitterboxController
   }
 }
 
+function scaleFaultSignal({ sensors }: ScaleFault): DeviceSignal {
+  return flagSignal(
+    { key: DEVICE_SIGNAL_KEYS.SCALE_FAULT, icon: 'scale' },
+    true,
+    sensors.length > 0
+      ? {
+          key: 'devices.signals.values.check_sensors',
+          params: { sensors: sensors.join(', ') },
+        }
+      : { key: 'devices.signals.values.scale_no_reading' },
+  );
+}
+
 /** What is in the box, as the box itself last worked it out. */
 function levelSignals(checkIn: BoxCheckIn): DeviceSignal[] {
   const { deep_clean_due: due, deep_clean_days: interval } = checkIn;
@@ -399,15 +419,22 @@ function levelSignals(checkIn: BoxCheckIn): DeviceSignal[] {
     litterRemainingKg: checkIn.litter_kg ?? null,
     litterFullKg: capacity(checkIn.litter_full_kg),
     litterLevelPercent: null,
-    deepClean:
-      due == null
-        ? null
-        : {
-            daysRemaining: (due * 1000 - Date.now()) / DAY_MS,
-            intervalDays: interval ?? undefined,
-          },
+    deepClean: deepCleanOf(due, interval),
     visitsSinceClean: checkIn.visits_since_clean ?? null,
   });
+}
+
+function deepCleanOf(
+  due: number | null | undefined,
+  interval: number | null | undefined,
+): BoxLevels['deepClean'] {
+  if (due != null) {
+    return {
+      daysRemaining: (due * 1000 - Date.now()) / DAY_MS,
+      intervalDays: interval ?? undefined,
+    };
+  }
+  return interval != null ? 'not_yet' : null;
 }
 
 /** The hardware readings a check-in carries; a box leaves out what it lacks. */

@@ -46,6 +46,13 @@ export const BoxCheckInSchema = Type.Object({
   checks: Type.Optional(orNull(Type.Number())),
   visit_wakes: Type.Optional(orNull(Type.Number())),
   false_wakes: Type.Optional(orNull(Type.Number())),
+  /** Of the checks, those with no usable scale reading. */
+  timeouts: Type.Optional(orNull(Type.Number())),
+  /**
+   * The sensors that did not answer at the last of those, a bit each, or 0
+   * when all did. It is not cleared when they answer again.
+   */
+  missing_cells_mask: Type.Optional(orNull(Type.Integer())),
   full_awake_s: Type.Optional(orNull(Type.Number())),
   /** What is in the box. Firmware before 23 December 2026 sends none of it. */
   waste_g: Type.Optional(orNull(Type.Number())),

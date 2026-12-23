@@ -31,11 +31,12 @@ export const SignalValue: React.FC<SignalValueProps> = ({
   const { t } = useTranslation();
   const { formatNumber, dateFnsLocale } = useFormatters();
 
-  if (stale || value.kind === 'none') {
-    return <>{'—'}</>;
-  }
+  if (stale) return <>{'—'}</>;
 
   switch (value.kind) {
+    case 'none':
+      return <>{value.key ? t(value.key) : '—'}</>;
+
     case 'percent':
       return <>{t('devices.signals.units.percent', { value: value.value })}</>;
 
@@ -44,14 +45,19 @@ export const SignalValue: React.FC<SignalValueProps> = ({
         minimumFractionDigits: value.decimals,
         maximumFractionDigits: value.decimals,
       });
+      const reading = value.unit
+        ? t('devices.signals.units.with_unit', {
+            value: formatted,
+            unit: value.unit,
+          })
+        : formatted;
+      if (value.percent === undefined) return <>{reading}</>;
       return (
         <>
-          {value.unit
-            ? t('devices.signals.units.with_unit', {
-                value: formatted,
-                unit: value.unit,
-              })
-            : formatted}
+          {t('devices.signals.units.with_percent', {
+            reading,
+            percent: formatNumber(value.percent, { maximumFractionDigits: 0 }),
+          })}
         </>
       );
     }
@@ -87,6 +93,7 @@ export const SignalValue: React.FC<SignalValueProps> = ({
       return <>{t(value.key, value.params)}</>;
 
     case 'flag':
+      if (value.key) return <>{t(value.key, value.params)}</>;
       return (
         <>
           {t(value.on ? 'devices.signals.flag.on' : 'devices.signals.flag.off')}

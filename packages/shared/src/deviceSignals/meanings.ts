@@ -70,5 +70,6 @@ export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
   door_fault: { role: 'fault' },
   food_jam: { role: 'fault' },
   bin_missing: { role: 'fault' },
+  scale_fault: { role: 'fault' },
   video_fault: { role: 'fault' },
 };

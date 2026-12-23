@@ -61,6 +61,9 @@ export const SIGNAL_VALUE_WORDS = [
   'litter_sufficient',
   'litter_low',
   'firmware_build',
+  'none_recorded',
+  'check_sensors',
+  'scale_no_reading',
 ] as const;
 export type SignalValueWord = (typeof SIGNAL_VALUE_WORDS)[number];
 
@@ -115,6 +118,8 @@ export const SignalValueSchema = Type.Union([
     /** Rendered verbatim after the number, e.g. `g`, `kg`, `ml`. */
     unit: Type.Optional(Type.String()),
     decimals: Type.Optional(Type.Number()),
+    /** The same reading as a share of a full one, 0..100. */
+    percent: Type.Optional(Type.Number()),
   }),
   Type.Object({ kind: Type.Literal('percent'), value: Type.Number() }),
   /** Negative means overdue. */
@@ -127,11 +132,22 @@ export const SignalValueSchema = Type.Union([
   }),
   /**
    * On or off: a fault happening, a pet at the device. The signal's key names
-   * what is on, so the value carries no word of its own.
+   * what is on; `key` says more where the device does, such as which sensor.
    */
-  Type.Object({ kind: Type.Literal('flag'), on: Type.Boolean() }),
-  /** Nothing to say — renders as an em dash. Offline devices use this. */
-  Type.Object({ kind: Type.Literal('none') }),
+  Type.Object({
+    kind: Type.Literal('flag'),
+    on: Type.Boolean(),
+    key: Type.Optional(SignalTextKeySchema),
+    params: Type.Optional(Type.Record(Type.String(), Type.String())),
+  }),
+  /**
+   * Nothing to say — renders as an em dash, or as `key` where the reason is
+   * known. Offline devices use this.
+   */
+  Type.Object({
+    kind: Type.Literal('none'),
+    key: Type.Optional(SignalTextKeySchema),
+  }),
 ]);
 export type SignalValue = Static<typeof SignalValueSchema>;
 

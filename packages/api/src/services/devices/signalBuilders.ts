@@ -89,16 +89,15 @@ export function countdownSignal(
  * never had one. Carries no severity, because an unknown is not an alarm — the
  * signal that explains the gap (a missing bowl, a fault) is what scores.
  */
-export function unknownSignal({
-  key,
-  icon,
-  labelKey,
-  category = 'primary',
-}: SignalBase): DeviceSignal {
+export function unknownSignal(
+  { key, icon, labelKey, category = 'primary' }: SignalBase,
+  /** Why there is no reading, where the device says. */
+  reasonKey?: SignalTextKey,
+): DeviceSignal {
   return {
     key,
     label_key: labelKeyFor(key, labelKey),
-    value: { kind: 'none' },
+    value: { kind: 'none', ...(reasonKey ? { key: reasonKey } : {}) },
     display: { kind: 'none' },
     icon,
     category,
@@ -121,15 +120,23 @@ export function measureSignal(
      * rounded reading would only disagree with it.
      */
     fill?: number;
+    /** The reading as a share of a full one, 0..100, shown beside it. */
+    percent?: number;
     severity?: DeviceSignal['severity'];
   } = {},
 ): DeviceSignal {
-  const { unit, decimals, full, fill, severity } = options;
+  const { unit, decimals, full, fill, percent, severity } = options;
   const fraction = fill ?? (full && full > 0 ? value / full : undefined);
   return {
     key,
     label_key: labelKeyFor(key, labelKey),
-    value: { kind: 'number', value, unit, decimals },
+    value: {
+      kind: 'number',
+      value,
+      unit,
+      decimals,
+      ...(percent !== undefined ? { percent } : {}),
+    },
     display:
       fraction !== undefined
         ? { kind: 'bar', fill: clampFill(fraction) }
@@ -207,16 +214,18 @@ export function steppedLevel(
 
 /**
  * Something on or off, such as a fault or a pet at the device. Its key names
- * it, so it carries no word of its own; whether it alarms is the key's rule.
+ * it; `detail` says more where the device does. Whether it alarms is the
+ * key's rule.
  */
 export function flagSignal(
   { key, icon, labelKey, category = 'primary' }: SignalBase,
   on: boolean,
+  detail?: { key: SignalTextKey; params?: Record<string, string> },
 ): DeviceSignal {
   return {
     key,
     label_key: labelKeyFor(key, labelKey),
-    value: { kind: 'flag', on },
+    value: { kind: 'flag', on, ...detail },
     display: { kind: 'none' },
     icon,
     category,

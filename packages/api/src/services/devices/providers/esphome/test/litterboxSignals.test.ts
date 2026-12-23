@@ -114,7 +114,7 @@ describe('LitterboxController signals', () => {
       );
     });
 
-    it('reads the litter left in kilograms', async () => {
+    it('reads the litter left in kilograms, with its share of a full box', async () => {
       const controller = await connectedBox({
         states: [
           [REMAINING, 2.5],
@@ -127,6 +127,7 @@ describe('LitterboxController signals', () => {
         value: 2.5,
         unit: 'kg',
         decimals: 1,
+        percent: 62.5,
       });
     });
 

@@ -750,6 +750,8 @@ describe('battery litter box over MQTT', () => {
       assert.equal(waste.value.value, 146);
       assert.ok(litter.display.kind === 'bar');
       assert.equal(Math.round(litter.display.fill * 100), 75);
+      assert.ok(litter.value.kind === 'number');
+      assert.equal(Math.round(litter.value.percent ?? 0), 75);
       assert.ok(deepClean.value.kind === 'days');
       assert.equal(Math.round(deepClean.value.value), 15);
       assert.ok(visitCount.value.kind === 'number');
@@ -765,7 +767,7 @@ describe('battery litter box over MQTT', () => {
           litter_full_kg: null,
           visits_since_clean: null,
           deep_clean_due: null,
-          deep_clean_days: 30,
+          deep_clean_days: null,
         }),
       );
 
@@ -773,6 +775,45 @@ describe('battery litter box over MQTT', () => {
         (await signals()).filter((entry) => entry.category === 'primary'),
         [],
       );
+    });
+
+    it('says a deep clean is still to be recorded, once the box keeps count', async () => {
+      await say(
+        `${NODE}/stats`,
+        checkIn({ deep_clean_due: null, deep_clean_days: 30 }),
+      );
+
+      const deepClean = (await signals()).find(
+        (entry) => entry.key === 'deep_clean',
+      );
+      assert.deepEqual(deepClean?.value, {
+        kind: 'none',
+        key: 'devices.signals.values.none_recorded',
+      });
+      assert.equal(deviceAttentionTone(await signals()), null);
+    });
+
+    it('asks for attention while a sensor under the box misses readings', async () => {
+      const at = secondsAt(Date.now());
+      await say(
+        `${NODE}/stats`,
+        checkIn({ at: at - 3600, checks: 1000, timeouts: 0 }),
+      );
+      await say(
+        `${NODE}/stats`,
+        checkIn({ at, checks: 2250, timeouts: 1250, missing_cells_mask: 2 }),
+      );
+
+      const fault = (await signals()).find(
+        (entry) => entry.key === 'scale_fault',
+      );
+      assert.deepEqual(fault?.value, {
+        kind: 'flag',
+        on: true,
+        key: 'devices.signals.values.check_sensors',
+        params: { sensors: '2' },
+      });
+      assert.equal(deviceAttentionTone(await signals()), 'now');
     });
 
     it('leaves out the readings a box does not have', async () => {
