@@ -30,4 +30,51 @@
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
   }
+
+  .time-line-chart-estimate path {
+    stroke-dasharray: 0.1 6;
+  }
+
+  .time-line-chart-mark {
+    position: absolute;
+    inset-block: 0;
+    border-left: 1px dashed var(--color-text-muted);
+
+    svg {
+      inset: auto auto 0 0;
+      width: var(--text-sm);
+      height: var(--text-sm);
+      transform: translateX(-50%);
+      background: var(--color-surface);
+      color: var(--color-text-light);
+    }
+
+    path {
+      stroke: currentColor;
+      vector-effect: none;
+    }
+  }
+
+  .time-line-chart-reader {
+    position: absolute;
+    inset: 0;
+    cursor: crosshair;
+    touch-action: pan-y;
+  }
+
+  .time-line-chart-crosshair {
+    position: absolute;
+    inset-block: 0;
+    border-left: 1px solid var(--color-text-light);
+  }
+
+  .time-line-chart-dot {
+    position: absolute;
+    width: var(--space-sm);
+    height: var(--space-sm);
+    transform: translate(-50%, 50%);
+    border: 2px solid var(--color-surface);
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+  }
 }

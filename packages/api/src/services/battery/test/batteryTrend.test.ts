@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  chargesIn,
   daysLeft,
   gapFor,
   thinned,
@@ -134,5 +135,44 @@ describe('thinned', () => {
     // Only a group at the very edge can hold nothing but an empty reading.
     assert.ok(levels.filter((level) => level === null).length <= 2);
     assert.ok(levels.every((level) => level === null || level === 50));
+  });
+});
+
+describe('chargesIn', () => {
+  const drain = (hour: number) => 80 - hour / 24;
+
+  it('marks a charge where the battery was at its fullest', () => {
+    const charges = chargesIn(
+      hourly(480, (hour) =>
+        hour < 200 ? drain(hour) : drain(hour - 200) + 15,
+      ),
+    );
+    assert.equal(charges.length, 1);
+    near(charges[0] / HOUR, 200, 2);
+  });
+
+  it('marks one that took hours, or paused, once', () => {
+    const charges = chargesIn(
+      hourly(300, (hour) => {
+        if (hour < 100) return 60;
+        if (hour < 105) return 60 + (hour - 100) * 5;
+        if (hour < 108) return 79;
+        return hour < 112 ? 85 : 95 - (hour - 112) / 24;
+      }),
+    );
+    assert.equal(charges.length, 1);
+    near(charges[0] / HOUR, 112, 2);
+  });
+
+  it('is not fooled by wobble, or by a single wrong reading', () => {
+    assert.deepEqual(
+      chargesIn(
+        hourly(480, (hour) => {
+          if (hour === 200) return 100;
+          return drain(hour) + (hour % 2 ? 1 : -1);
+        }),
+      ),
+      [],
+    );
   });
 });

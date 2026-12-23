@@ -24,6 +24,9 @@ const history = (
   gapMs: 10_800_000,
   silentSince: null,
   daysLeft: 35.9,
+  reservePercent: 10,
+  latest: { at: '2026-12-21T10:00:00.000Z', volts: 3.85, percent: 61 },
+  charges: [],
   ...overrides,
 });
 
@@ -62,14 +65,45 @@ afterEach(() => {
 });
 
 describe('BatteryHistoryCard', () => {
-  it('draws the level and the voltage, and says how long is left', async () => {
+  it('leads with the level now, and how long is left', async () => {
     show(history());
 
     await screen.findByText('Needs charging in about 36 days at this pace');
-    const charts = screen.getAllByRole('img').map((chart) => chart.ariaLabel);
-    assert.equal(charts.length, 2);
-    assert.match(charts[0] ?? '', /95% to 61%$/);
-    assert.match(charts[1] ?? '', /4\.10 V to 3\.85 V$/);
+    assert.ok(screen.getByText('61%', { selector: 'strong' }));
+    assert.match(
+      screen.getByRole('img', { name: /^Level/ }).ariaLabel ?? '',
+      /95% to 61%$/,
+    );
+  });
+
+  it('keeps the voltage under the details', async () => {
+    show(history());
+
+    const details = (await screen.findByText('Details')).closest('details');
+    assert.equal(details?.open, false);
+    assert.ok(details?.querySelector('[aria-label$="4.10 V to 3.85 V"]'));
+  });
+
+  it('reads out the point the arrow keys land on', async () => {
+    show(history());
+
+    const reader = await screen.findByRole('slider');
+    fireEvent.keyDown(reader, { key: 'Home' });
+    assert.ok(screen.getByText(/Dec 1.* · 95% · 4\.10 V$/));
+  });
+
+  it('says when it was last charged', async () => {
+    show(history({ charges: ['2026-12-05T10:00:00.000Z'] }));
+
+    await screen.findByText(/^Last charged .*Dec 5/);
+    assert.ok(screen.getByText('Charged'));
+  });
+
+  it('draws no estimate before there is a pace', async () => {
+    show(history({ daysLeft: null }));
+
+    await screen.findByText('61%', { selector: 'strong' });
+    assert.equal(screen.queryByText(/^Estimate/), null);
   });
 
   it('promises no number of days before there is a pace', async () => {
@@ -94,7 +128,7 @@ describe('BatteryHistoryCard', () => {
 
     await screen.findByText('Needs charging in about 36 days at this pace');
     assert.match(
-      screen.getAllByRole('img')[0].ariaLabel ?? '',
+      screen.getByRole('img', { name: /^Level/ }).ariaLabel ?? '',
       /from Dec 21, \d.* to Dec 21, \d/,
     );
   });

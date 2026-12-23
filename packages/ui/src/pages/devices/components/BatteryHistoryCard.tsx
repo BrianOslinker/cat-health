@@ -5,21 +5,34 @@ import {
   type BatteryHistoryDays,
   type GetBatteryHistoryResponseDTO,
 } from 'shared';
+import { Zap } from 'lucide-react';
+import {
+  ChartLegend,
+  type ChartLegendItem,
+} from '@/components/charts/ChartLegend';
 import { TimeLineChart } from '@/components/charts/TimeLineChart';
+import {
+  TimeLineEstimate,
+  TimeLineMarks,
+  TimeLineReader,
+} from '@/components/charts/TimeLineLayers';
 import type { TimePoint } from '@/components/charts/timePath';
 import { Card, CardContent } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useBatteryHistory } from '@/hooks/queries/batteryQueries';
+import { batteryEstimate } from './batteryEstimate';
 import './BatteryHistoryCard.css';
 
 const TIMES_BELOW_MS = 2 * 86_400_000;
 const PERCENT_TICKS = [0, 50, 100];
 /** From where a lithium cell is empty to where it is full. */
 const VOLT_TICKS = [3, 3.6, 4.2];
+const NOW_LABEL_MAX_SHARE = 0.8;
+const CHARGE_ICON = <Zap size={14} aria-hidden="true" />;
 
-/** A battery box's level and voltage over time, and how long it may last. */
+/** A battery box's level over time, and how long it may last. */
 export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
   deviceId,
 }) => {
@@ -27,6 +40,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
   const { formatDateTime, formatDayMonth, formatNumber, formatTime } =
     useFormatters();
   const [days, setDays] = React.useState<BatteryHistoryDays>(30);
+  const [readAt, setReadAt] = React.useState<number | null>(null);
   const { data, isError } = useBatteryHistory(deviceId, days);
 
   const percent = (value: number) =>
@@ -54,6 +68,13 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
       : t('battery_history.days_left', { count });
   };
 
+  const latestLevel = ({ latest }: GetBatteryHistoryResponseDTO) => {
+    if (latest === null) return null;
+    return latest.percent === null
+      ? volts(latest.volts, 2)
+      : percent(latest.percent);
+  };
+
   const content = () => {
     if (!data) {
       return (
@@ -71,15 +92,13 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     }
 
     const from = Date.parse(data.from);
-    const to = Date.parse(data.to);
-    // In a short span both ends can fall on one day, so the time tells more.
+    const now = Date.parse(data.to);
     const edge = (at: number) => {
       const date = new Date(at);
       const day = formatDayMonth(date);
-      return to - from < TIMES_BELOW_MS ? `${day}, ${formatTime(date)}` : day;
+      // In a short span both ends can fall on one day, so the time tells more.
+      return now - from < TIMES_BELOW_MS ? `${day}, ${formatTime(date)}` : day;
     };
-    const start = edge(from);
-    const end = edge(to);
     const levels = data.points.flatMap((point): TimePoint[] =>
       point.percent === null
         ? []
@@ -88,58 +107,125 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     const voltages = data.points.map(
       (point): TimePoint => ({ at: Date.parse(point.at), value: point.volts }),
     );
-
-    const chart = (
+    const spoken = (
       name: string,
-      points: TimePoint[],
-      ticks: number[],
-      tickLabel: (value: number) => string,
-      spokenValue: (value: number) => string,
-    ) => {
-      const last = points.at(-1);
-      if (!last) return null;
-      return (
-        <div className="battery-history-card-chart">
-          <h3>{name}</h3>
-          <TimeLineChart
-            points={points}
-            from={from}
-            to={to}
-            ticks={ticks.map((value) => ({ value, label: tickLabel(value) }))}
-            gapMs={data.gapMs}
-            spoken={t('battery_history.spoken', {
-              name,
-              from: start,
-              to: end,
-              first: spokenValue(points[0].value),
-              last: spokenValue(last.value),
-            })}
-          />
-          <div className="battery-history-card-axis" aria-hidden="true">
-            <span>{start}</span>
-            <span>{end}</span>
-          </div>
-        </div>
-      );
-    };
+      points: readonly TimePoint[],
+      say: (value: number) => string,
+    ) =>
+      t('battery_history.spoken', {
+        name,
+        from: edge(from),
+        to: edge(now),
+        first: say(points[0].value),
+        last: say(points[points.length - 1].value),
+      });
+
+    const estimate = batteryEstimate(data);
+    const end = estimate?.at(-1)?.at ?? now;
+    const charges = data.charges.map((at) => Date.parse(at));
+    const lastCharge = data.charges.at(-1);
+    const read = data.points.find(({ at }) => Date.parse(at) === readAt);
+    const reading = read
+      ? t('battery_history.point', {
+          time: formatDateTime(new Date(read.at)),
+          percent: percent(read.percent ?? 0),
+          volts: volts(read.volts, 2),
+        })
+      : t('battery_history.hint');
+    const legend: ChartLegendItem[] = [
+      ...(charges.length > 0
+        ? [{ label: t('battery_history.charged'), swatch: CHARGE_ICON }]
+        : []),
+      ...(estimate
+        ? [
+            {
+              label: t('battery_history.estimate', {
+                percent: formatNumber(data.reservePercent),
+              }),
+              swatch: <span className="battery-history-card-dots" />,
+            },
+          ]
+        : []),
+    ];
 
     return (
       <>
-        <p className="battery-history-card-note">{outlook(data)}</p>
-        {chart(
-          t('battery_history.level'),
-          levels,
-          PERCENT_TICKS,
-          percent,
-          percent,
+        <p className="battery-history-card-headline">
+          <strong>{latestLevel(data)}</strong>
+          <span>{outlook(data)}</span>
+        </p>
+        {levels.length > 0 && (
+          <div className="battery-history-card-chart">
+            <p className="battery-history-card-reading">{reading}</p>
+            <TimeLineChart
+              points={levels}
+              from={from}
+              to={end}
+              ticks={PERCENT_TICKS.map((value) => ({
+                value,
+                label: percent(value),
+              }))}
+              gapMs={data.gapMs}
+              spoken={spoken(t('battery_history.level'), levels, percent)}
+            >
+              <TimeLineMarks times={charges} icon={CHARGE_ICON} />
+              {estimate && <TimeLineEstimate line={estimate} />}
+              <TimeLineReader
+                at={readAt}
+                onRead={setReadAt}
+                label={t('battery_history.reading')}
+                valueText={reading}
+              />
+            </TimeLineChart>
+            <div className="battery-history-card-axis" aria-hidden="true">
+              <span>{edge(from)}</span>
+              {/* Close to the end the two labels would run together. */}
+              {(now - from) / (end - from) < NOW_LABEL_MAX_SHARE && (
+                <span
+                  className="battery-history-card-now"
+                  style={{ left: `${((now - from) / (end - from)) * 100}%` }}
+                >
+                  {t('battery_history.now')}
+                </span>
+              )}
+              <span>{edge(end)}</span>
+            </div>
+            {legend.length > 0 && (
+              <ChartLegend items={legend} variant="inline" />
+            )}
+            {lastCharge && (
+              <p className="battery-history-card-note">
+                {t('battery_history.last_charged', {
+                  time: formatDateTime(new Date(lastCharge)),
+                })}
+              </p>
+            )}
+          </div>
         )}
-        {chart(
-          t('battery_history.voltage'),
-          voltages,
-          VOLT_TICKS,
-          (value) => volts(value, 1),
-          (value) => volts(value, 2),
-        )}
+        <details
+          className="battery-history-card-details"
+          open={levels.length === 0}
+        >
+          <summary>{t('battery_history.details')}</summary>
+          <h3>{t('battery_history.voltage')}</h3>
+          <TimeLineChart
+            points={voltages}
+            from={from}
+            to={now}
+            ticks={VOLT_TICKS.map((value) => ({
+              value,
+              label: volts(value, 1),
+            }))}
+            gapMs={data.gapMs}
+            spoken={spoken(t('battery_history.voltage'), voltages, (value) =>
+              volts(value, 2),
+            )}
+          />
+          <div className="battery-history-card-axis" aria-hidden="true">
+            <span>{edge(from)}</span>
+            <span>{edge(now)}</span>
+          </div>
+        </details>
       </>
     );
   };

@@ -7,20 +7,68 @@
     margin: var(--space-md) 0;
   }
 
+  .battery-history-card-headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2xs) var(--space-sm);
+    margin: var(--space-md) 0;
+
+    strong {
+      font-size: var(--text-3xl);
+      line-height: 1;
+    }
+  }
+
+  .battery-history-card-reading {
+    margin: 0 0 var(--space-md);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-light);
+  }
+
   .battery-history-card-chart {
+    .chart-legend {
+      margin-top: var(--space-sm);
+    }
+
+    .battery-history-card-note {
+      margin: var(--space-sm) 0 0;
+      font-size: var(--text-sm);
+    }
+  }
+
+  .battery-history-card-dots {
+    width: var(--space-md);
+    border-top: 3px dotted var(--color-primary);
+  }
+
+  .battery-history-card-details {
     margin-top: var(--space-md);
 
+    summary {
+      cursor: pointer;
+      font-size: var(--text-sm);
+      color: var(--color-text-light);
+    }
+
     h3 {
-      margin: 0 0 var(--space-md);
+      margin: var(--space-md) 0;
       font-size: var(--text-sm);
     }
   }
 
   .battery-history-card-axis {
+    position: relative;
     display: flex;
     justify-content: space-between;
     margin: var(--space-sm) 0 0 var(--time-line-chart-gutter);
     font-size: var(--text-xs);
     color: var(--color-text-light);
+  }
+
+  .battery-history-card-now {
+    position: absolute;
+    transform: translateX(-50%);
   }
 }

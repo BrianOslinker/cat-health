@@ -2,7 +2,14 @@ import type { Kysely } from 'kysely';
 import type { BoxCheckIn, GetBatteryHistoryResponseDTO } from 'shared';
 import type { Database } from '../../database/index.ts';
 import { offlineAtMs } from '../devices/providers/mqtt/boxContact.ts';
-import { daysLeft, gapFor, thinned } from './batteryTrend.ts';
+import {
+  chargesIn,
+  daysLeft,
+  gapFor,
+  RESERVE_PERCENT,
+  thinned,
+  type BatteryReading,
+} from './batteryTrend.ts';
 
 const DAY_MS = 86_400_000;
 /** Below what a protected cell can show: the gauge has no battery to read. */
@@ -67,11 +74,7 @@ export async function getBatteryHistory(
   return {
     from: new Date(from).toISOString(),
     to: new Date(nowMs).toISOString(),
-    points: thinned(shown, spanMs).map(({ at, volts, percent }) => ({
-      at: new Date(at).toISOString(),
-      volts,
-      percent,
-    })),
+    points: thinned(shown, spanMs).map(toPoint),
     gapMs: gapFor(spanMs, longestBeat),
     silentSince: silent ? new Date(last.at).toISOString() : null,
     daysLeft: silent
@@ -80,5 +83,16 @@ export async function getBatteryHistory(
           readings.filter(({ at }) => at >= nowMs - PACE_DAYS * DAY_MS),
           nowMs,
         ),
+    reservePercent: RESERVE_PERCENT,
+    latest: last ? toPoint(last) : null,
+    charges: chargesIn(readings)
+      .filter((at) => at >= from)
+      .map((at) => new Date(at).toISOString()),
   };
 }
+
+const toPoint = ({ at, volts, percent }: BatteryReading) => ({
+  at: new Date(at).toISOString(),
+  volts,
+  percent,
+});

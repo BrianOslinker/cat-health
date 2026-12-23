@@ -18,7 +18,7 @@ const RECENT_DAYS = [3, 7];
  * Where the box is taken to stop. Its firmware has no cutoff of its own and
  * where it dies has not been measured, so this is a guess on the safe side.
  */
-const RESERVE_PERCENT = 10;
+export const RESERVE_PERCENT = 10;
 
 export interface BatteryReading {
   at: number;
@@ -70,14 +70,17 @@ function middle<T>(values: readonly T[], of: (value: T) => number): T {
 }
 
 /**
- * The level every few hours, without single wrong readings: the middle reading
- * of each step, then the middle one of each three steps.
+ * The level at each step, without single wrong readings: the middle reading of
+ * each step, then the middle one of each three steps.
  */
-function smoothed(readings: readonly BatteryReading[]): Level[] {
+function smoothed(
+  readings: readonly BatteryReading[],
+  stepMs = STEP_MS,
+): Level[] {
   const steps = new Map<number, Level[]>();
   for (const { at, percent } of readings) {
     if (percent === null) continue;
-    const step = Math.floor(at / STEP_MS);
+    const step = Math.floor(at / stepMs);
     const levels = steps.get(step);
     if (levels) levels.push({ at, percent });
     else steps.set(step, [{ at, percent }]);
@@ -90,6 +93,35 @@ function smoothed(readings: readonly BatteryReading[]): Level[] {
     at,
     percent: middle(levels.slice(i, i + 3), ({ percent }) => percent).percent,
   }));
+}
+
+/**
+ * When each charge was at its fullest, oldest first. `readings` run oldest
+ * first; the newest charge shows once a reading or two has followed it.
+ */
+export function chargesIn(readings: readonly BatteryReading[]): number[] {
+  const charges: number[] = [];
+  let low = Infinity;
+  let top: Level | null = null;
+  const finish = ({ at }: Level) => {
+    const last = charges.at(-1);
+    // A charge can pause; what follows within a day is the same one.
+    if (last !== undefined && at - last < SETTLE_MS) charges.pop();
+    charges.push(at);
+  };
+  for (const level of smoothed(readings, HOUR_MS)) {
+    if (top && level.percent < top.percent) {
+      finish(top);
+      top = null;
+      low = level.percent;
+    } else if (top || level.percent > low + CHARGED_PERCENT) {
+      top = level;
+    } else {
+      low = Math.min(low, level.percent);
+    }
+  }
+  if (top) finish(top);
+  return charges;
 }
 
 /** The levels since the last charge, or all of them if there was none. */

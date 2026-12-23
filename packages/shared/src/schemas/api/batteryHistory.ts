@@ -29,6 +29,12 @@ export const GetBatteryHistoryResponseSchema = Type.Object({
   silentSince: Type.Union([Timestamp, Type.Null()]),
   /** Until it needs charging; null while there is no telling. */
   daysLeft: Type.Union([Type.Number(), Type.Null()]),
+  /** The level `daysLeft` counts down to. */
+  reservePercent: Type.Number(),
+  /** The last reading as it came, whatever span is drawn. */
+  latest: Type.Union([BatteryPointSchema, Type.Null()]),
+  /** When each charge in the span was at its fullest, oldest first. */
+  charges: Type.Array(Timestamp),
 });
 export type GetBatteryHistoryResponseDTO = Static<
   typeof GetBatteryHistoryResponseSchema
