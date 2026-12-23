@@ -53,6 +53,7 @@ function summaryOf(
     recent_pees: 11,
     usual_pees: { min: 8, max: 14 },
     today_incomplete: false,
+    long_pee_gap: null,
     last_pee: null,
     last_poop: null,
     boxes: [BOX, { ...BOX, device_id: 2, name: 'Attic box', sleeps: true }],
@@ -64,6 +65,7 @@ function summaryOf(
       poops: 1,
     })),
     pees: [],
+    small_pees: [],
     totals: {
       days: 13,
       pees: 26,
@@ -145,10 +147,10 @@ const renderPage = () => renderLitter(<LitterSummarySections pet={MILO} />);
 describe('LitterBoxCard', () => {
   it('gives the count beside the usual range', async () => {
     await renderCard();
-    assert.ok(await screen.findByText('About the usual'));
+    assert.ok(await screen.findByText('No clear change in the number of pees'));
     assert.ok(
       screen.getByText(
-        '11 pees in the last 7 full days. The usual for Milo is 8 to 14.',
+        '11 pees in the last 7 full days. Expected for Milo: 8 to 14.',
       ),
     );
   });
@@ -167,14 +169,14 @@ describe('LitterBoxCard', () => {
   it('calls an early range an estimate', async () => {
     summary = summaryOf({ good_days: 20 });
     await renderCard();
-    assert.ok(await screen.findByText('Close to the early estimate'));
+    assert.ok(await screen.findByText('No clear change so far'));
   });
 
   it('says to look at the cat when there are fewer pees', async () => {
     summary = summaryOf({ verdict: 'fewer', recent_pees: 3 });
     await renderCard();
     assert.ok(await screen.findByText('Fewer pees than usual'));
-    assert.ok(screen.getByText(/See how Milo is/));
+    assert.ok(screen.getByText(/look for pee outside the boxes/));
   });
 
   it('puts an offline box ahead of a usual count', async () => {
@@ -185,6 +187,46 @@ describe('LitterBoxCard', () => {
     await renderCard();
     assert.ok(await screen.findByText('Today is incomplete'));
     assert.ok(screen.getByText(/Hall box offline since/));
+  });
+
+  it('puts a long time without a pee ahead of a usual count', async () => {
+    summary = summaryOf({ long_pee_gap: { hours: 75 } });
+    await renderCard();
+    assert.ok(await screen.findByText('No pee recorded for 3 days'));
+    assert.ok(screen.getByText(/call a vet today/));
+    assert.equal(screen.queryByText(/No clear change/), null);
+  });
+
+  it('puts a long time without a pee ahead of an offline box', async () => {
+    summary = summaryOf({
+      long_pee_gap: { hours: 100 },
+      today_incomplete: true,
+      boxes: [{ ...BOX, working: false }],
+    });
+    await renderCard();
+    assert.ok(await screen.findByText('No pee recorded for 4 days'));
+    assert.ok(screen.getByText(/Some visits may be missing/));
+    assert.ok(screen.getByText(/Hall box offline since/));
+  });
+
+  it('says so when a cat has no pee on record', async () => {
+    summary = summaryOf({ long_pee_gap: { hours: null } });
+    await renderCard();
+    assert.ok(await screen.findByText('No pee recorded yet'));
+  });
+
+  it('mentions recent visits that left next to nothing', async () => {
+    summary = summaryOf({
+      small_pees: [subDays(NOW, 5), subDays(NOW, 1), NOW].map((at) =>
+        at.toISOString(),
+      ),
+    });
+    await renderCard();
+    assert.ok(
+      await screen.findByText(
+        /2 visits in the last 2 days left little or no pee/,
+      ),
+    );
   });
 
   it('does not let an offline box hide a count that is off', async () => {
@@ -237,7 +279,7 @@ describe('LitterSummarySections', () => {
   it('leaves the fountain out of a house that has none', async () => {
     fountain = { has_readings: false, yesterday_ml: null, usual_ml: null };
     await renderPage();
-    await screen.findByText('About the usual');
+    await screen.findByText('No clear change in the number of pees');
     assert.equal(screen.queryByText('Fountain, all cats'), null);
   });
 });

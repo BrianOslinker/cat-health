@@ -28,6 +28,9 @@ const COMPARED_TITLES = {
   more: 'litter_box.more_title',
 } as const satisfies Record<string, TranslationKey>;
 
+/** How far back a visit that left next to nothing is worth a mention. */
+const SMALL_PEE_HOURS = 48;
+
 /** The words the litter box card and its page share. */
 export function useLitterWording(petName: string) {
   const { t } = useTranslation();
@@ -95,22 +98,56 @@ export function useLitterWording(petName: string) {
       text: [
         t('litter_box.recent', { count: recent_pees }),
         range,
-        ...(isOutside
-          ? [t('litter_box.outside_advice', { pet: petName })]
-          : []),
+        ...(verdict === 'usual'
+          ? []
+          : [t(`litter_box.${verdict}_advice`, { pet: petName })]),
       ].join(' '),
       isOutside,
     };
   };
 
-  /** A missed part of today outranks everything but a count that is off. */
+  const smallPees = ({ small_pees }: LitterSummaryResponseDTO) => {
+    const now = new Date();
+    const count = small_pees.filter(
+      (timestamp) => differenceInHours(now, timestamp) < SMALL_PEE_HOURS,
+    ).length;
+    return count === 0 ? [] : [t('litter_box.small_pees', { count })];
+  };
+
+  const longGap = (
+    { hours }: { hours: number | null },
+    isIncomplete: boolean,
+  ): LitterVerdict => ({
+    title:
+      hours === null
+        ? t('litter_box.never_title')
+        : t('litter_box.long_gap_title', { count: Math.floor(hours / 24) }),
+    text: [
+      ...(isIncomplete ? [t('litter_box.long_gap_incomplete')] : []),
+      t('litter_box.long_gap_advice', { pet: petName }),
+    ].join(' '),
+    isOutside: true,
+  });
+
   const verdict = (summary: LitterSummaryResponseDTO): LitterVerdict => {
+    const main = mainVerdict(summary);
+    return { ...main, text: [main.text, ...smallPees(summary)].join(' ') };
+  };
+
+  /**
+   * A long time without a pee outranks everything, a dark box included. Then
+   * a count that is off, then a missed part of today.
+   */
+  const mainVerdict = (summary: LitterSummaryResponseDTO): LitterVerdict => {
     if (summary.boxes.length === 0) {
       return {
         title: t('litter_box.no_boxes_title'),
         text: t('litter_box.no_boxes_text'),
         isOutside: false,
       };
+    }
+    if (summary.long_pee_gap) {
+      return longGap(summary.long_pee_gap, summary.today_incomplete);
     }
     const compared = comparison(summary);
     if (compared.isOutside || !summary.today_incomplete) return compared;

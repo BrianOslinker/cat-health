@@ -99,7 +99,7 @@ function Standing({ summary, wording }: SectionProps) {
           text={verdict.text}
           isOutside={verdict.isOutside}
         />
-        {summary.boxes.length > 0 && verdict.text !== compared.text && (
+        {summary.boxes.length > 0 && verdict.title !== compared.title && (
           <p className="litter-summary-note">{compared.text}</p>
         )}
         {summary.first_estimate_on !== null && (
@@ -271,7 +271,7 @@ function AmountCard({ summary, wording }: SectionProps) {
   const span = days.length * DAY_MS;
   const positionOf = (time: number) =>
     Math.min(1, Math.max(0, (time - start) / span));
-  const measured = summary.pees.flatMap(({ timestamp, ml, uncertain }) =>
+  const measured = summary.pees.flatMap(({ timestamp, ml, counted }) =>
     ml === null
       ? []
       : [
@@ -279,7 +279,7 @@ function AmountCard({ summary, wording }: SectionProps) {
             key: timestamp,
             position: positionOf(new Date(timestamp).getTime()),
             ml,
-            uncertain,
+            uncertain: !counted,
           },
         ],
   );

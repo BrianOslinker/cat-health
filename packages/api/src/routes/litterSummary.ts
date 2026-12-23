@@ -64,7 +64,8 @@ function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
     recent_pees: comparison.recentPees,
     usual_pees: comparison.usualPees,
     today_incomplete: summary.todayIncomplete,
-    last_pee: summary.lastPee,
+    long_pee_gap: summary.longPeeGap,
+    last_pee: summary.lastPee?.toISOString() ?? null,
     last_poop: summary.lastPoop,
     boxes: summary.boxes.map((box) => ({
       device_id: box.deviceId,
@@ -81,6 +82,7 @@ function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
       poops,
     })),
     pees: summary.pees,
+    small_pees: summary.smallPees,
     totals: {
       days: totals.days,
       pees: totals.pees,

@@ -29,8 +29,8 @@ export const LitterPeeSchema = Type.Object({
   timestamp: Type.String({ format: 'date-time' }),
   /** Estimated from the weight left behind; null when a poop shares it. */
   ml: orNull(Type.Number()),
-  /** Too light for the scale to be sure of. */
-  uncertain: Type.Boolean(),
+  /** False when it left next to nothing, so it may not have been a pee. */
+  counted: Type.Boolean(),
 });
 export type LitterPeeDTO = Static<typeof LitterPeeSchema>;
 
@@ -59,6 +59,14 @@ export const LitterSummaryResponseSchema = Type.Object({
   usual_pees: orNull(Type.Object({ min: Type.Integer(), max: Type.Integer() })),
   /** A box is out of contact or part of today was missed. */
   today_incomplete: Type.Boolean(),
+  /** Set when she has gone longer without a pee than is ordinary for her. */
+  long_pee_gap: orNull(
+    Type.Object({
+      /** Hours at home since the last one; null when none was ever recorded. */
+      hours: orNull(Type.Number()),
+    }),
+  ),
+  /** Leaves out those that left next to nothing. */
   last_pee: orNull(Type.String({ format: 'date-time' })),
   last_poop: orNull(Type.String({ format: 'date-time' })),
   boxes: Type.Array(LitterBoxStateSchema),
@@ -67,6 +75,8 @@ export const LitterSummaryResponseSchema = Type.Object({
   /** The last fourteen days, oldest first, today last. */
   days: Type.Array(LitterDaySchema),
   pees: Type.Array(LitterPeeSchema),
+  /** Pees in `days` that left next to nothing and are not counted, oldest first. */
+  small_pees: Type.Array(Type.String({ format: 'date-time' })),
   /** The good days among `days`, added up. */
   totals: Type.Object({
     days: Type.Integer(),

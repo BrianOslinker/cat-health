@@ -9,6 +9,7 @@ import { migrateToLatest } from './database/migrate.ts';
 import { getMediaPath, getMediaTempPath } from './mediaPaths.ts';
 import { buildApp, registerProductionSpa } from './app.ts';
 
+import { startAppHeartbeat } from './services/analytics/appUptime.ts';
 import { EventBus } from './services/devices/EventBus.ts';
 import { IntegrationManager } from './services/devices/IntegrationManager.ts';
 import { loadAccountOverrides } from './services/devices/accountOverrides.ts';
@@ -28,6 +29,7 @@ await fs.mkdir(getMediaTempPath(), { recursive: true });
 const db = createDb();
 await migrateToLatest(db);
 await clearStrayFirmware(db, console);
+await startAppHeartbeat(db, console);
 
 const eventBus = new EventBus();
 const accountOverrides = loadAccountOverrides();

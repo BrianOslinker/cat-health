@@ -1,4 +1,4 @@
-import { addDays, format, parseISO } from 'date-fns';
+import { addDays, format, parseISO, subDays } from 'date-fns';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import type { Kysely } from 'kysely';
 import type { LitterVerdictDTO } from 'shared';
@@ -6,10 +6,16 @@ import type { LitterVerdictDTO } from 'shared';
 import type { Database } from '../../database/index.ts';
 import { parseStoredEventData } from '../../database/types/storedEventData.ts';
 import {
+  buildPetAwayIntervals,
+  type TimeInterval,
+} from '../analytics/analyticsCoverage.ts';
+import { loadAppOffIntervals } from '../analytics/appUptime.ts';
+import {
   hasDefecation,
   hasUrination,
   loadLitterboxTrends,
   type LitterboxTrendDay,
+  type LitterboxTrendEvent,
 } from './litterboxAnalytics.ts';
 
 export const EARLY_AFTER_DAYS = 14;
@@ -25,6 +31,15 @@ const SHOWN_DAYS = 14;
 /** Far enough back for a full baseline with some days missed. */
 const HISTORY_DAYS = 90;
 const URINE_G_PER_ML = 1.05;
+const HOUR_MS = 3_600_000;
+/** No gap this short is long; past the most, none is ordinary, whatever her own were. */
+const LONG_GAP_HOURS = { least: 48, most: 72 } as const;
+/** Time the app was off in a day, added up, that may have cost it a visit. */
+const APP_OFF_MAX_HOURS = 1;
+/** How far back her own gaps say what is ordinary. */
+const GAP_HISTORY_DAYS = 28;
+/** Good days without one pee before that is worth saying of a cat with no record. */
+const NEVER_SEEN_AFTER_DAYS = 3;
 
 export interface PeeComparison {
   verdict: LitterVerdictDTO;
@@ -76,6 +91,59 @@ export function comparePees(
   };
 }
 
+/**
+ * Hours since the last of `pees` when that is longer than is ordinary for her,
+ * or null. `pees` is oldest first; time `away` does not count.
+ */
+export function longPeeGapHours(
+  pees: readonly Date[],
+  now: Date,
+  away: readonly TimeInterval[],
+): number | null {
+  const last = pees.at(-1);
+  if (!last) return null;
+  const from = subDays(now, GAP_HISTORY_DAYS);
+  const ownGaps = pees
+    .slice(1)
+    .map((pee, index) => ({ pee, hours: hoursAtHome(pees[index], pee, away) }))
+    .filter(({ pee }) => pee >= from)
+    .map(({ hours }) => hours);
+  const ordinary = Math.min(
+    LONG_GAP_HOURS.most,
+    Math.max(LONG_GAP_HOURS.least, ...ownGaps),
+  );
+  const current = hoursAtHome(last, now, away);
+  return current >= ordinary ? current : null;
+}
+
+function hoursAtHome(
+  start: Date,
+  end: Date,
+  away: readonly TimeInterval[],
+): number {
+  return (
+    (end.getTime() - start.getTime()) / HOUR_MS - hoursWithin(start, end, away)
+  );
+}
+
+/** How much of `start` to `end` the intervals cover; they do not overlap. */
+function hoursWithin(
+  start: Date,
+  end: Date,
+  intervals: readonly TimeInterval[],
+): number {
+  const ms = sum(
+    intervals.map((interval) =>
+      Math.max(
+        0,
+        Math.min(interval.end.getTime(), end.getTime()) -
+          Math.max(interval.start.getTime(), start.getTime()),
+      ),
+    ),
+  );
+  return ms / HOUR_MS;
+}
+
 function verdictOf(
   recentPees: number,
   usual: { min: number; max: number },
@@ -121,10 +189,12 @@ export async function loadLitterSummary(
   const firstShown = shiftDate(today, 1 - SHOWN_DAYS);
   const startOf = (date: string) => fromZonedTime(`${date}T00:00:00`, timezone);
 
-  const [trends, devices, unassigned] = await Promise.all([
+  const historyStart = startOf(shiftDate(today, -HISTORY_DAYS));
+
+  const [trends, devices, unassigned, away, appOff] = await Promise.all([
     loadLitterboxTrends(db, {
       petId,
-      startTime: startOf(shiftDate(today, -HISTORY_DAYS)),
+      startTime: historyStart,
       endTime: now,
       timezone,
       includeDetails: true,
@@ -160,6 +230,8 @@ export async function loadLitterSummary(
       .where('event.timestamp', '<=', now)
       .orderBy('event.timestamp', 'desc')
       .execute(),
+    buildPetAwayIntervals(db, petId, { start: historyStart, end: now }),
+    loadAppOffIntervals(db, { start: historyStart, end: now }),
   ]);
 
   const newestBoxOn =
@@ -170,9 +242,14 @@ export async function loadLitterSummary(
           timezone,
           'yyyy-MM-dd',
         );
+  const appOffHours = (date: string) =>
+    hoursWithin(startOf(date), startOf(shiftDate(date, 1)), appOff);
   const days = trends.days.map((day) => ({
     ...countDay(day),
-    tracked: day.tracked && !(devices.length > 1 && day.date === newestBoxOn),
+    tracked:
+      day.tracked &&
+      appOffHours(day.date) < APP_OFF_MAX_HOURS &&
+      !(devices.length > 1 && day.date === newestBoxOn),
     events: day.events,
   }));
   const goodDays = days.filter(
@@ -183,6 +260,19 @@ export async function loadLitterSummary(
       day.date > newestBoxOn,
   );
   const comparison = comparePees(goodDays, today);
+
+  const allPees = days.flatMap((day) =>
+    day.events.filter(countsAsPee).map((event) => new Date(event.timestamp)),
+  );
+  const lastPee = allPees.at(-1) ?? null;
+  /* Gaps from before a box was added also hold the visits it did not see. */
+  const ownPees = allPees.filter(
+    (pee) =>
+      pee === lastPee ||
+      (newestBoxOn !== null && pee >= startOf(shiftDate(newestBoxOn, 1))),
+  );
+  const isUnseen = lastPee === null && goodDays.length >= NEVER_SEEN_AFTER_DAYS;
+  const longGapHours = longPeeGapHours(ownPees, now, away);
 
   const boxes = devices.map((device) => ({
     deviceId: device.id,
@@ -202,12 +292,20 @@ export async function loadLitterSummary(
         ? shiftDate(today, EARLY_AFTER_DAYS - comparison.goodDays)
         : null,
     todayIncomplete: !todayTracked || boxes.some((box) => !box.working),
-    lastPee: trends.lastPee,
+    lastPee,
+    longPeeGap:
+      devices.length > 0 && (isUnseen || longGapHours !== null)
+        ? { hours: longGapHours }
+        : null,
     lastPoop: trends.lastPoop,
     boxes,
     boxAddedOn: devices.length > 1 ? newestBoxOn : null,
     days: shown,
     pees: shown.flatMap(peesOf),
+    smallPees: shown
+      .flatMap(({ events }) => events)
+      .filter((event) => hasUrination(event.type) && event.straining)
+      .map((event) => event.timestamp),
     totals: totalsOf(goodDays.filter((day) => day.date >= firstShown)),
     unassigned: unassigned.filter((visit) => leftSomething(visit.data)),
   };
@@ -223,10 +321,18 @@ function leftSomething(stored: unknown): boolean {
   return hasUrination(type) || hasDefecation(type);
 }
 
+/**
+ * Whether an event is a pee that says she can. A squat that left next to
+ * nothing may be one that failed, so it is told apart rather than counted.
+ */
+function countsAsPee(event: LitterboxTrendEvent): boolean {
+  return hasUrination(event.type) && !event.straining;
+}
+
 function countDay({ date, events }: LitterboxTrendDay) {
   return {
     date,
-    pees: events.filter((event) => hasUrination(event.type)).length,
+    pees: events.filter(countsAsPee).length,
     poops: events.filter((event) => hasDefecation(event.type)).length,
   };
 }
@@ -240,7 +346,7 @@ function peesOf({ events }: Pick<LitterboxTrendDay, 'events'>) {
         event.type === 'urination' && event.elimination_weight !== undefined
           ? event.elimination_weight / URINE_G_PER_ML
           : null,
-      uncertain: event.straining ?? false,
+      counted: countsAsPee(event),
     }));
 }
 
@@ -250,7 +356,7 @@ function totalsOf(
 ) {
   const amounts = days
     .flatMap(peesOf)
-    .flatMap((pee) => (pee.ml === null ? [] : [pee.ml]))
+    .flatMap((pee) => (pee.ml === null || !pee.counted ? [] : [pee.ml]))
     .sort((a, b) => a - b);
   const middle = Math.floor(amounts.length / 2);
   const typical =

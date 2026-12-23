@@ -7,6 +7,8 @@ import type {
   LitterSummaryResponseDTO,
 } from 'shared';
 
+import { parseStoredEventData } from '../../src/database/types/storedEventData.ts';
+import { recordAppAlive } from '../../src/services/analytics/appUptime.ts';
 import {
   insertDevice,
   insertLitterboxEvent,
@@ -21,6 +23,12 @@ import {
 } from '../helpers/testDb.ts';
 
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function litterboxData(data: unknown) {
+  const parsed = parseStoredEventData(data);
+  assert.ok(parsed?.type === 'litterbox_use');
+  return parsed;
+}
 
 /** Noon, `days` ago, so the visit sits inside its day in any season. */
 function noon(days: number): Date {
@@ -131,6 +139,56 @@ describe('pet litter summary', () => {
       timestamp: noon(1),
     });
     assert.equal((await summary()).totals.typical_ml, 60);
+  });
+
+  it('tells apart a pee that left next to nothing', async () => {
+    await addBox('Only', 40);
+    const real = await insertLitterboxEvent(ctx.db, {
+      pet_id: petId,
+      timestamp: noon(2),
+    });
+    const small = await insertLitterboxEvent(ctx.db, {
+      pet_id: petId,
+      elimination_weight: 0,
+      timestamp: noon(1),
+    });
+    await ctx.db
+      .updateTable('event')
+      .set({ data: { ...litterboxData(small.data), straining: true } })
+      .where('id', '=', small.id)
+      .execute();
+    const { days, last_pee, small_pees } = await summary();
+    assert.equal(days[12].pees, 0);
+    assert.equal(last_pee, real.timestamp.toISOString());
+    assert.deepEqual(small_pees, [small.timestamp.toISOString()]);
+  });
+
+  it('says how long it has been once that is long', async () => {
+    await addBox('Only', 40, 'offline');
+    await insertLitterboxEvent(ctx.db, { pet_id: petId, timestamp: noon(4) });
+    const { long_pee_gap } = await summary();
+    assert.ok(long_pee_gap?.hours && long_pee_gap.hours > 72);
+  });
+
+  it('says so when no pee was ever recorded', async () => {
+    await addBox('Only', 10);
+    assert.deepEqual((await summary()).long_pee_gap, { hours: null });
+  });
+
+  it('gives a new house time before it says none was recorded', async () => {
+    await addBox('Only', 1);
+    assert.equal((await summary()).long_pee_gap, null);
+  });
+
+  it('does not take a day the app was off for a day with no pee', async () => {
+    await addBox('Only', 40);
+    await recordAppAlive(ctx.db, startOfDay(noon(3)));
+    await recordAppAlive(ctx.db, startOfDay(noon(2)));
+    const { days } = await summary();
+    assert.deepEqual(
+      days.slice(9, 13).map((day) => day.tracked),
+      [true, false, true, true],
+    );
   });
 
   it('leaves today out of the totals', async () => {
