@@ -55,6 +55,16 @@ describe('app uptime', () => {
     ]);
   });
 
+  it('keeps the moment to the millisecond', async () => {
+    await beatsAt('2026-06-10T00:00:00.123Z', '2026-06-12T00:00:00.456Z');
+    assert.deepEqual(await loadAppOffIntervals(ctx.db, JUNE), [
+      {
+        start: new Date('2026-06-10T00:00:00.123Z'),
+        end: new Date('2026-06-12T00:00:00.456Z'),
+      },
+    ]);
+  });
+
   it('leaves out time off outside the range', async () => {
     await beatsAt('2026-05-10T00:00:00Z', '2026-05-12T00:00:00Z');
     assert.deepEqual(await loadAppOffIntervals(ctx.db, JUNE), []);

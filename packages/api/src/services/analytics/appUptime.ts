@@ -4,6 +4,7 @@ import type { Database } from '../../database/index.ts';
 import { getAppSetting, setAppSetting } from '../settings/appSettings.ts';
 import type { TimeInterval, TimeRange } from './analyticsCoverage.ts';
 
+/* Times are epoch milliseconds: the database layer reads ISO text back as a `Date`. */
 const ALIVE_KEY = 'app_alive_at';
 /** One setting an absence: when it began in the key, when it ended in the value. */
 const OFF_PREFIX = 'app_off:';
@@ -22,15 +23,15 @@ export async function recordAppAlive(
   now: Date,
 ): Promise<void> {
   const last = await getAppSetting(db, ALIVE_KEY);
-  if (last !== null && now.getTime() - Date.parse(last) > OFF_AFTER_MS) {
-    await setAppSetting(db, `${OFF_PREFIX}${last}`, now.toISOString());
+  if (last !== null && now.getTime() - Number(last) > OFF_AFTER_MS) {
+    await setAppSetting(db, `${OFF_PREFIX}${last}`, String(now.getTime()));
     await db
       .deleteFrom('app_setting')
       .where('key', 'like', `${OFF_PREFIX}%`)
-      .where('value', '<', new Date(now.getTime() - KEPT_MS).toISOString())
+      .where('value', '<', String(now.getTime() - KEPT_MS))
       .execute();
   }
-  await setAppSetting(db, ALIVE_KEY, now.toISOString());
+  await setAppSetting(db, ALIVE_KEY, String(now.getTime()));
 }
 
 /** Keeps noting that the app runs, for as long as it does. */
@@ -59,8 +60,8 @@ export async function loadAppOffIntervals(
     .execute();
   return rows
     .map((row) => ({
-      start: new Date(row.key.slice(OFF_PREFIX.length)),
-      end: new Date(row.value),
+      start: new Date(Number(row.key.slice(OFF_PREFIX.length))),
+      end: new Date(Number(row.value)),
     }))
     .filter(({ start, end }) => start < range.end && end > range.start);
 }
