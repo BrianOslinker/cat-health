@@ -2,6 +2,7 @@ import {
   DEVICE_SIGNAL_KEYS,
   scoreDeviceSignal,
   type DeviceSignal,
+  type DeviceType,
   type SignalTone,
 } from 'shared';
 
@@ -11,7 +12,7 @@ import {
  * A card has one gauge and two meta lines regardless of how many counters a
  * device exposes, and one more line while the device sleeps. The highest-scoring signal takes the gauge and the next two
  * take the meta lines, so a slot always holds the most useful thing that device
- * currently has to say. A signal shown in the gauge never repeats in meta.
+ * currently has to say. A litter box's readings have fixed places instead. A signal shown in the gauge never repeats in meta.
  *
  * An unclaimed meta line stays empty. A calm diagnostic could fill it, but it
  * already has a glyph in the drawer a few pixels away, and a card stating the
@@ -21,6 +22,17 @@ import {
 const TONE_RANK: Record<SignalTone, number> = { calm: 0, soon: 1, now: 2 };
 
 const META_SLOTS = 2;
+
+/**
+ * A litter box's readings keep these places, so that two boxes side by side
+ * read the same way whatever is in them. Colour says which one is due.
+ */
+const LITTERBOX_ORDER: readonly string[] = [
+  DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP,
+  DEVICE_SIGNAL_KEYS.LITTER_REMAINING,
+  DEVICE_SIGNAL_KEYS.DEEP_CLEAN,
+  DEVICE_SIGNAL_KEYS.VISITS_SINCE_CLEAN,
+];
 
 const RANKABLE = new Set(['primary', 'drawer_ranked']);
 const DRAWER = new Set(['drawer', 'drawer_ranked']);
@@ -79,6 +91,16 @@ function compareRanked(a: RankedSignal, b: RankedSignal): number {
   return b.urgency - a.urgency;
 }
 
+/** An alarm without a place of its own, then the places, then the rest. */
+function litterboxGroup({ signal, tone }: RankedSignal): number {
+  const place = LITTERBOX_ORDER.indexOf(signal.key);
+  if (place >= 0) return place;
+  return tone === 'calm' ? LITTERBOX_ORDER.length : -1;
+}
+
+const compareInLitterbox = (a: RankedSignal, b: RankedSignal): number =>
+  litterboxGroup(a) - litterboxGroup(b) || compareRanked(a, b);
+
 /**
  * Diagnostics earn a slot only when something is wrong with them.
  *
@@ -100,7 +122,10 @@ export const isOffline = (signals: readonly DeviceSignal[]): boolean =>
 
 export function rankDeviceSignals(
   signals: readonly DeviceSignal[] = [],
+  deviceType?: DeviceType,
 ): DeviceSlots {
+  const isLitterbox = deviceType === 'litterbox';
+  const metaSlots = isLitterbox ? LITTERBOX_ORDER.length - 1 : META_SLOTS;
   const drawer = signals.filter(
     (signal) => DRAWER.has(signal.category) && !PAGE_ONLY.has(signal.key),
   );
@@ -112,7 +137,7 @@ export function rankDeviceSignals(
       return { signal, tone, urgency, measured };
     })
     .filter((entry) => competesForSlot(entry.signal, entry.tone))
-    .sort(compareRanked);
+    .sort(isLitterbox ? compareInLitterbox : compareRanked);
 
   const attention = ranked.some((entry) => entry.tone === 'now')
     ? 'now'
@@ -136,7 +161,7 @@ export function rankDeviceSignals(
   const gauge = rest[0] ?? null;
   const meta = [
     ...(sleep ? [sleep] : []),
-    ...[...(offline ? [offline] : []), ...rest.slice(1)].slice(0, META_SLOTS),
+    ...[...(offline ? [offline] : []), ...rest.slice(1)].slice(0, metaSlots),
   ];
 
   return {

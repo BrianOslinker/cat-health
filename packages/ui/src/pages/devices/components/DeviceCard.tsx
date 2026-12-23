@@ -63,6 +63,7 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
   const { t } = useTranslation();
   const { gauge, meta, drawer, attention, stale } = useDeviceSlots(
     device.signals,
+    device.type,
   );
 
   const model = deviceMakeAndModel(device, t);

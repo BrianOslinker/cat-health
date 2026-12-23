@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { DeviceSignal } from 'shared';
+import type { DeviceSignal, DeviceType } from 'shared';
 import {
   deviceSlotSignature,
   projectDeviceSlots,
@@ -17,13 +17,14 @@ import {
  */
 export function useDeviceSlots(
   signals: readonly DeviceSignal[] | undefined,
+  deviceType: DeviceType,
 ): DeviceSlots {
   const signature = deviceSlotSignature(signals);
 
   const assignment = React.useMemo(
-    () => rankDeviceSignals(signals),
+    () => rankDeviceSignals(signals, deviceType),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the signature standing in for the signals is the point.
-    [signature],
+    [signature, deviceType],
   );
 
   return React.useMemo(

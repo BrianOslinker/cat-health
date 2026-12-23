@@ -408,3 +408,64 @@ describe('rankDeviceSignals of a box that sleeps', () => {
     );
   });
 });
+
+describe('rankDeviceSignals of a litter box', () => {
+  const WASTE = DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP;
+  const LITTER = DEVICE_SIGNAL_KEYS.LITTER_REMAINING;
+  const DEEP_CLEAN = DEVICE_SIGNAL_KEYS.DEEP_CLEAN;
+  const VISITS = DEVICE_SIGNAL_KEYS.VISITS_SINCE_CLEAN;
+
+  const waste = (value: number) =>
+    signal(WASTE, { value: { kind: 'number', value, unit: 'g' } });
+
+  const shown = (...signals: DeviceSignal[]) => {
+    const { gauge, meta } = rankDeviceSignals(signals, 'litterbox');
+    return [gauge, ...meta].map((entry) => entry?.signal.key);
+  };
+
+  it('keeps every reading in its place, whatever is in the box', () => {
+    const places = [WASTE, LITTER, DEEP_CLEAN, VISITS];
+
+    assert.deepEqual(
+      shown(
+        waste(0),
+        percent(LITTER, 23),
+        days(DEEP_CLEAN, 29),
+        signal(VISITS),
+      ),
+      places,
+    );
+    assert.deepEqual(
+      shown(
+        waste(112),
+        percent(LITTER, 66),
+        signal(DEEP_CLEAN),
+        signal(VISITS),
+      ),
+      places,
+    );
+  });
+
+  it('puts a fault first, and gives up only the last place for it', () => {
+    assert.deepEqual(
+      shown(
+        waste(51),
+        percent(LITTER, 66),
+        signal(DEEP_CLEAN),
+        signal(VISITS),
+        signal(DEVICE_SIGNAL_KEYS.SCALE_FAULT, {
+          severity: { kind: 'flag', value: 1 },
+        }),
+      ),
+      [DEVICE_SIGNAL_KEYS.SCALE_FAULT, WASTE, LITTER, DEEP_CLEAN],
+    );
+  });
+
+  it('still asks for attention for a reading that is due', () => {
+    const { attention } = rankDeviceSignals(
+      [waste(0), percent(LITTER, 23)],
+      'litterbox',
+    );
+    assert.equal(attention, 'soon');
+  });
+});

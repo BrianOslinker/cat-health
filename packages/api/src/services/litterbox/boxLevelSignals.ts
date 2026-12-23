@@ -92,7 +92,14 @@ export function boxLevelSignals(levels: BoxLevels): DeviceSignal[] {
 
   /* The interval gives the countdown a bar to be drawn against. */
   const { deepClean } = levels;
-  if (deepClean && deepClean !== 'not_yet') {
+  if (deepClean === 'not_yet') {
+    signals.push(
+      unknownSignal(
+        { key: DEVICE_SIGNAL_KEYS.DEEP_CLEAN, icon: 'clean' },
+        'devices.signals.values.none_recorded',
+      ),
+    );
+  } else if (deepClean) {
     signals.push(
       countdownSignal(
         { key: DEVICE_SIGNAL_KEYS.DEEP_CLEAN, icon: 'clean' },
@@ -107,16 +114,6 @@ export function boxLevelSignals(levels: BoxLevels): DeviceSignal[] {
       measureSignal(
         { key: DEVICE_SIGNAL_KEYS.VISITS_SINCE_CLEAN, icon: 'scoop' },
         levels.visitsSinceClean,
-      ),
-    );
-  }
-
-  /* Last, so that on a card it gives way to every reading there is. */
-  if (deepClean === 'not_yet') {
-    signals.push(
-      unknownSignal(
-        { key: DEVICE_SIGNAL_KEYS.DEEP_CLEAN, icon: 'clean' },
-        'devices.signals.values.none_recorded',
       ),
     );
   }
