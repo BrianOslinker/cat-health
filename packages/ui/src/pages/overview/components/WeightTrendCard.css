@@ -17,17 +17,18 @@
   }
 
   .trend-icon {
+    color: var(--color-text-light);
     &.gaining {
-      color: var(--color-success);
       transform: rotate(-45deg);
     }
     &.losing {
-      color: var(--color-warning);
       transform: rotate(45deg);
     }
-    &.stable {
-      color: var(--color-text-light);
-      transform: rotate(0deg);
+    &.good {
+      color: var(--color-success);
+    }
+    &.bad {
+      color: var(--color-warning);
     }
     transition:
       color var(--transition-fast),

@@ -3,8 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Scale } from 'lucide-react';
 import type { WeightStatusDTO } from 'shared';
 
-import { Button } from '@/components/ui/Button';
-import { Callout } from '@/components/ui/Callout';
 import { DialogTitle } from '@/components/ui/Dialog';
 import { FormActions } from '@/components/ui/form/FormActions';
 import { FormError } from '@/components/ui/form/FormError';
@@ -14,14 +12,9 @@ import { Input } from '@/components/ui/form/Input';
 import { Sheet } from '@/components/ui/Sheet';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useDraftForm } from '@/hooks/form';
-import {
-  useDismissSlowWeightLoss,
-  useDismissWeightAlert,
-  useSavePetDietaryNeeds,
-} from '@/hooks/queries/petQueries';
+import { useSavePetDietaryNeeds } from '@/hooks/queries/petQueries';
 import { parseTargetWeight } from '@/pages/health/dietaryNeedsModel';
 
-import { parseCalendarDate } from '@/lib/utils';
 import { toShownGrams } from '../weightGoalModel';
 import './WeightGoalSheet.css';
 
@@ -31,17 +24,15 @@ interface WeightGoalSheetProps {
   status: WeightStatusDTO;
 }
 
-/** Where a pet's goal weight is set or cleared, and a loss is read about and dismissed. */
+/** Where a pet's goal weight is set or cleared. */
 const WeightGoalSheet: React.FC<WeightGoalSheetProps> = ({
   open,
   onClose,
   status,
 }) => {
   const { t } = useTranslation();
-  const { formatDayMonth, formatNumber, timezone } = useFormatters();
+  const { formatNumber } = useFormatters();
   const save = useSavePetDietaryNeeds(status.pet_id);
-  const dismiss = useDismissWeightAlert(status.pet_id);
-  const dismissNote = useDismissSlowWeightLoss(status.pet_id);
   const field = useFormFieldA11y(undefined, true);
 
   const saved = status.goal_g === null ? '' : String(status.goal_g / 1000);
@@ -50,13 +41,8 @@ const WeightGoalSheet: React.FC<WeightGoalSheetProps> = ({
   const goalKg = parseTargetWeight(draft);
   const isInvalid = goalKg === 'invalid';
 
-  const formatDay = (date: string) =>
-    formatDayMonth(parseCalendarDate(date, timezone));
-
   const close = () => {
     save.reset();
-    dismiss.reset();
-    dismissNote.reset();
     onClose();
   };
 
@@ -102,58 +88,6 @@ const WeightGoalSheet: React.FC<WeightGoalSheetProps> = ({
         <Scale />
         {t('weight_goal.field_label_goal')}
       </DialogTitle>
-
-      {status.alert && (
-        <Callout
-          tone="warning"
-          actions={
-            <Button
-              variant="neutral"
-              size="sm"
-              disabled={dismiss.isPending}
-              onClick={() => dismiss.mutate()}
-            >
-              {t('weight_goal.dismiss_alert')}
-            </Button>
-          }
-        >
-          <strong>{t('weight_goal.alert_not_eating')}</strong>{' '}
-          {t('weight_goal.alert_not_eating_action')}
-        </Callout>
-      )}
-      <FormError
-        message={dismiss.isError ? t('weight_goal.dismiss_error') : null}
-      />
-      {status.slow_loss && (
-        <Callout
-          tone="info"
-          actions={
-            <Button
-              variant="neutral"
-              size="sm"
-              disabled={dismissNote.isPending}
-              onClick={() => dismissNote.mutate()}
-            >
-              {t('weight_goal.dismiss_note')}
-            </Button>
-          }
-        >
-          <strong>
-            {t('weight_goal.slow_loss', {
-              grams: formatNumber(toShownGrams(status.slow_loss.loss_g)),
-              percent: formatNumber(status.slow_loss.loss_percent),
-              from: formatDay(status.slow_loss.before_from),
-              to: formatDay(status.slow_loss.before_to),
-            })}
-          </strong>{' '}
-          {t('weight_goal.slow_cause')}
-        </Callout>
-      )}
-      <FormError
-        message={
-          dismissNote.isError ? t('weight_goal.dismiss_note_error') : null
-        }
-      />
 
       <FormField
         label={t('weight_goal.field_label_goal')}

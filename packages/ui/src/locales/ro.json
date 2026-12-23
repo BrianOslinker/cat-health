@@ -1451,5 +1451,26 @@
     "save_error": "Greutatea țintă nu a putut fi salvată. Încearcă din nou.",
     "pet_has_alert": "{{pet}}, a slăbit rapid",
     "slow_loss_brief": "Cu {{grams}} g ({{percent}}%) mai puțin decât în jur de {{date}}. Merită să-i spui veterinarului."
+  },
+  "weight_page": {
+    "title": "Greutate",
+    "change_goal": "Schimbă ținta",
+    "history": "Istoric",
+    "range": "Perioada afișată",
+    "days_one": "{{count}} zi",
+    "days_few": "{{count}} zile",
+    "days_other": "{{count}} de zile",
+    "all": "Tot",
+    "reading": "Măsurătoarea din grafic",
+    "hint": "Atinge graficul ca să citești o zi.",
+    "reading_value": "{{date}}: {{weight}}",
+    "spoken": "Greutatea din {{from}} până în {{to}}: de la {{first}} la {{last}}",
+    "goal_line": "Țintă {{weight}}",
+    "typed_in": "Introdusă manual",
+    "weigh_ins": "Cântăriri",
+    "boxes_differ": "Cutiile pot diferi cu aproximativ 1%, așa că vezi care cutie a luat fiecare greutate.",
+    "show_earlier": "Arată zilele anterioare",
+    "empty": "Nicio cântărire în această perioadă.",
+    "error": "Cântăririle nu au putut fi încărcate."
   }
 }

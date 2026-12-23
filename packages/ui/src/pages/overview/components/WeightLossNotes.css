@@ -1,0 +1,9 @@
+.weight-loss-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+
+  p {
+    margin: var(--space-2xs) 0 0;
+  }
+}

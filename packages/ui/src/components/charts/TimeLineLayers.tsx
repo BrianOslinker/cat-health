@@ -122,3 +122,47 @@ function nearest(points: readonly TimePoint[], time: number): number | null {
   }
   return best;
 }
+
+/** A dot at each reading, beside the line drawn through the chart's points. */
+export function TimeLineDots({
+  points,
+  color,
+}: {
+  points: readonly TimePoint[];
+  /** A CSS colour; the line's own when left out. */
+  color?: string;
+}) {
+  const { pathOf, viewBox } = useTimeLineScale();
+  return (
+    <svg
+      className="time-line-chart-dots"
+      style={{ color }}
+      viewBox={viewBox}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {/* No two points are within a gap below zero, so none are joined. */}
+      <path d={pathOf(points, -1)} />
+    </svg>
+  );
+}
+
+/** A level across the chart, such as a target, with its name. */
+export function TimeLineLevel({
+  value,
+  label,
+}: {
+  value: number;
+  label: string;
+}) {
+  const { bottomOf } = useTimeLineScale();
+  return (
+    <span
+      className="time-line-chart-level"
+      style={{ bottom: bottomOf(value) }}
+      aria-hidden="true"
+    >
+      <span>{label}</span>
+    </span>
+  );
+}

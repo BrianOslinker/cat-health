@@ -5,9 +5,8 @@ import { cn } from '@/lib/utils';
 import UntrackedRegionOverlay from '@/components/charts/UntrackedRegionOverlay';
 import type { UntrackedIntervalDTO, WeightTrendPointDTO } from 'shared';
 
+import type { TrendTone, WeightTrend } from '../weightGoalModel';
 import './WeightTrendCard.css';
-
-export type WeightTrend = 'gaining' | 'stable' | 'losing';
 
 export type WeightTrendCardState =
   | { status: 'loading' }
@@ -19,7 +18,7 @@ export type WeightTrendCardState =
       rangeEnd: number;
       untrackedIntervals: UntrackedIntervalDTO[];
       /** The arrow beside the weight; null leaves it out. */
-      trend: WeightTrend | null;
+      trend: { direction: WeightTrend; tone: TrendTone } | null;
       /** Preformatted header weight (e.g. "4.20 kg"), or null when untracked. */
       headerWeightLabel: string | null;
       /** Preformatted relative/short timestamp for the header weight. */
@@ -328,7 +327,11 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
       <CardHeader>
         <Scale style={{ marginRight: 'auto' }} />
         <div className="weight-trend-info">
-          {trend && <ArrowRight className={cn('trend-icon', trend)} />}
+          {trend && (
+            <ArrowRight
+              className={cn('trend-icon', trend.direction, trend.tone)}
+            />
+          )}
           <div
             className={cn('weight-value', {
               'weight-value--untracked': headerWeightLabel == null,

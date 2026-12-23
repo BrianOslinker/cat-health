@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { subDays } from 'date-fns';
 import type { FastifyInstance } from 'fastify';
-import type { WeightStatusDTO } from 'shared';
+import type { GetWeighInsResponseDTO, WeightStatusDTO } from 'shared';
 
 import {
+  insertDevice,
   insertPet,
+  insertProviderAccount,
   insertWeightMeasurementEvent,
 } from '../helpers/fixtures.ts';
 import {
@@ -169,6 +171,55 @@ describe('pet weight status', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/pets/999999/weight-alert/dismiss',
+    });
+    assert.equal(res.statusCode, 404);
+  });
+
+  it('lists weigh-ins, newest first, with the box that took each', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Weighed' });
+    const account = await insertProviderAccount(ctx.db);
+    const box = await insertDevice(ctx.db, {
+      provider_account_id: account.id,
+      name: 'Hall box',
+    });
+    await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: pet.id,
+      weight: 4000,
+      timestamp: subDays(new Date(), 40),
+    });
+    await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: pet.id,
+      weight: 4100,
+      device_id: box.id,
+    });
+    const weighIns = async (query: string) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/pets/${pet.id}/weigh-ins${query}`,
+      });
+      assert.equal(res.statusCode, 200, res.body);
+      return res.json<GetWeighInsResponseDTO>();
+    };
+
+    const all = await weighIns('');
+    assert.deepEqual(
+      all.map(({ weight_g, device_id, device_name }) => ({
+        weight_g,
+        device_id,
+        device_name,
+      })),
+      [
+        { weight_g: 4100, device_id: box.id, device_name: 'Hall box' },
+        { weight_g: 4000, device_id: null, device_name: null },
+      ],
+    );
+    assert.equal((await weighIns('?days=30')).length, 1);
+  });
+
+  it('knows no weigh-ins for a pet that is not there', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/pets/99999/weigh-ins',
     });
     assert.equal(res.statusCode, 404);
   });

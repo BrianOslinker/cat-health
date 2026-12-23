@@ -26,6 +26,7 @@ import type {
   EventType,
   GetDietaryNeedsResponse,
   GetWeightStatusesResponseDTO,
+  GetWeighInsResponseDTO,
   LitterSummaryResponseDTO,
   PutDietaryNeedsRequest,
 } from 'shared';
@@ -316,6 +317,18 @@ export async function getWeightStatuses(timezone: string) {
   const { data } = await apiClient.get<GetWeightStatusesResponseDTO>(
     '/pets/weight-status',
     { params: { timezone } },
+  );
+  return data;
+}
+
+/** A pet's weigh-ins, newest first; everything when `days` is left out. */
+export async function getPetWeighIns(
+  petId: number,
+  params: { days?: number; timezone: string },
+) {
+  const { data } = await apiClient.get<GetWeighInsResponseDTO>(
+    `/pets/${petId}/weigh-ins`,
+    { params },
   );
   return data;
 }

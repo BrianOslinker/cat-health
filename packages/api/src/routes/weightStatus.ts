@@ -3,7 +3,9 @@ import {
   type FastifyPluginAsyncTypebox,
 } from '@fastify/type-provider-typebox';
 import {
+  GetWeighInsResponseSchema,
   GetWeightStatusesResponseSchema,
+  WeighInsQuerySchema,
   WeightAlertParamsSchema,
   WeightStatusQuerySchema,
   type WeightStatusDTO,
@@ -14,6 +16,7 @@ import {
   loadWeightStatuses,
   type WeightStatus,
 } from '../services/pets/weightStatus.ts';
+import { loadPetWeighIns } from '../services/pets/weighIns.ts';
 import { Http404NotFoundSchema } from './httpErrorSchemas.ts';
 import { PET_NOT_FOUND } from './pets.ts';
 
@@ -47,6 +50,30 @@ export const weightStatusRoutes: FastifyPluginAsyncTypebox = async (
       },
     );
   }
+
+  fastify.get(
+    '/:id/weigh-ins',
+    {
+      schema: {
+        params: WeightAlertParamsSchema,
+        querystring: WeighInsQuerySchema,
+        response: {
+          '200': GetWeighInsResponseSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { days, timezone = 'UTC' } = request.query;
+      const pet = await db
+        .selectFrom('pet')
+        .select('id')
+        .where('id', '=', request.params.id)
+        .executeTakeFirst();
+      if (!pet) return reply.code(404).send(PET_NOT_FOUND);
+      return loadPetWeighIns(db, pet.id, { days, timezone });
+    },
+  );
 
   fastify.get(
     '/weight-status',

@@ -1,0 +1,48 @@
+.weigh-in-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+
+  h3 {
+    margin: 0 0 var(--space-2xs);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--color-text-light);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 4.5rem 5rem 1fr;
+    align-items: center;
+    gap: var(--space-sm);
+    padding-block: var(--space-2xs);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .weigh-in-list-time {
+    color: var(--color-text-light);
+  }
+
+  .weigh-in-list-swatch {
+    width: var(--space-sm);
+    height: var(--space-sm);
+    flex-shrink: 0;
+    border-radius: var(--radius-full);
+  }
+
+  .weigh-in-list-box {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-2xs);
+    min-width: 0;
+    text-align: right;
+  }
+}

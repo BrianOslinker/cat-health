@@ -49,4 +49,25 @@ export const WeightStatusQuerySchema = Type.Object({
   timezone: Type.Optional(Type.String()),
 });
 
+/** One weigh-in of a pet, with the box that took it. */
+export const WeighInSchema = Type.Object({
+  /** `yyyy-MM-dd` in the reader's timezone. */
+  date: Type.String(),
+  timestamp: Type.String({ format: 'date-time' }),
+  weight_g: Type.Number(),
+  /** Both null when the weight was typed in. */
+  device_id: Type.Union([Type.Integer(), Type.Null()]),
+  device_name: Type.Union([Type.String(), Type.Null()]),
+});
+export type WeighInDTO = Static<typeof WeighInSchema>;
+
+export const GetWeighInsResponseSchema = Type.Array(WeighInSchema);
+export type GetWeighInsResponseDTO = Static<typeof GetWeighInsResponseSchema>;
+
+export const WeighInsQuerySchema = Type.Object({
+  /** How far back to look; everything when left out. */
+  days: Type.Optional(Type.Integer({ minimum: 1, maximum: 3660 })),
+  timezone: Type.Optional(Type.String()),
+});
+
 export const WeightAlertParamsSchema = Type.Object({ id: Type.Number() });

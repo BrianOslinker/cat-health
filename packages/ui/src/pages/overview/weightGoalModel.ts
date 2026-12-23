@@ -33,3 +33,36 @@ export function barPosition(weightG: number, goalG: number): number {
   const share = (weightG - goalG) / (goalG * BAR_SPAN_SHARE);
   return 50 + 50 * Math.min(1, Math.max(-1, share));
 }
+
+export type WeightTrend = 'gaining' | 'stable' | 'losing';
+
+/** Whether a trend is welcome: it is judged by where the weight stands against the goal. */
+export type TrendTone = 'good' | 'bad' | 'neutral';
+
+export function trendTone(
+  trend: WeightTrend,
+  distance: GoalDistance | null,
+): TrendTone {
+  if (trend === 'stable' || distance?.kind === 'at_goal') return 'neutral';
+  /* Without a goal, gaining reads as well and losing as a thing to watch. */
+  const wanted = distance?.kind === 'above' ? 'losing' : 'gaining';
+  return trend === wanted ? 'good' : 'bad';
+}
+
+/** Steps a weight scale may be ruled in, in grams. */
+const TICK_STEPS_G = [100, 200, 500, 1000, 2000, 5000];
+const TICK_SPANS_MAX = 3;
+const TICK_PADDING_G = 50;
+
+/** Round weights ruling a chart that holds every one of `grams`, lowest first. */
+export function weightTicks(grams: readonly number[]): number[] {
+  const low = Math.min(...grams) - TICK_PADDING_G;
+  const high = Math.max(...grams) + TICK_PADDING_G;
+  for (const step of TICK_STEPS_G) {
+    const first = Math.floor(low / step) * step;
+    const spans = Math.ceil((high - first) / step);
+    if (spans > TICK_SPANS_MAX && step !== TICK_STEPS_G.at(-1)) continue;
+    return Array.from({ length: spans + 1 }, (_, i) => first + i * step);
+  }
+  return [];
+}

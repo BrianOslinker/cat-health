@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { cleanup, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { cleanup, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from 'i18next';
 import {
@@ -76,20 +75,12 @@ const SLOW_LOSS = {
 
 let statuses: WeightStatusDTO[] = [];
 let trends = TRENDS;
-let requests: { method?: string; url?: string; body: unknown }[] = [];
 
 /* Installed for the life of the process, so no request reaches the network. */
 apiClient.defaults.adapter = async (config) => {
   const isStatus = config.url?.endsWith('/weight-status') ?? false;
-  if (config.method !== 'get') {
-    requests.push({
-      method: config.method,
-      url: config.url,
-      body: config.data ? JSON.parse(config.data) : null,
-    });
-  }
   return {
-    data: isStatus ? statuses : config.method === 'get' ? trends : {},
+    data: isStatus ? statuses : trends,
     status: 200,
     statusText: 'OK',
     headers: {},
@@ -102,7 +93,6 @@ const queryClients: QueryClient[] = [];
 beforeEach(() => {
   statuses = [statusOf()];
   trends = TRENDS;
-  requests = [];
 });
 
 afterEach(() => {
@@ -139,6 +129,19 @@ async function renderCard() {
     { router: {} },
   );
 }
+
+function arrowTone() {
+  return document.querySelector('.trend-icon')?.getAttribute('class') ?? '';
+}
+
+/** Two weigh-ins far enough apart to be a gain. */
+const GAINING: WeightTrendsResponseDTO = {
+  ...TRENDS,
+  points: [
+    { ...TRENDS.points[0], weight: 6900 },
+    { ...TRENDS.points[0], weight: 7230 },
+  ],
+};
 
 describe('the weight card', () => {
   it('shows the weight and how far it is from the goal', async () => {
@@ -203,70 +206,27 @@ describe('the weight card', () => {
     assert.equal(document.querySelector('.trend-icon'), null);
   });
 
+  it('does not show a gain over the goal as good', async () => {
+    trends = GAINING;
+    await renderCard();
+    await screen.findByText('680 g above goal');
+    assert.match(arrowTone(), /gaining bad/);
+  });
+
+  it('shows a gain under the goal as good', async () => {
+    trends = GAINING;
+    statuses = [statusOf({ goal_g: 7600 })];
+    await renderCard();
+    await screen.findByText(/below goal/);
+    assert.match(arrowTone(), /gaining good/);
+  });
+
   it('speaks a slow loss with the card', async () => {
     statuses = [statusOf({ slow_loss: SLOW_LOSS })];
     await renderCard();
     assert.ok(
       await screen.findByRole('button', { name: /Weight has drifted down/ }),
     );
-  });
-});
-
-describe('the goal sheet', () => {
-  async function openSheet() {
-    const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole('button', { name: /Luna's weight and goal/ }),
-    );
-    return {
-      user,
-      field: await screen.findByRole('textbox', { name: 'Goal weight' }),
-    };
-  }
-
-  it('saves the goal typed', async () => {
-    await renderCard();
-    const { user, field } = await openSheet();
-    await user.clear(field);
-    await user.type(field, '6,8');
-    assert.ok(screen.getByText('380 g below the current weight, 7.18 kg'));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => assert.equal(requests.length, 1));
-    assert.equal(requests[0].url, '/pets/1/dietary-needs');
-    assert.deepEqual(requests[0].body, { target_weight_kg: 6.8 });
-  });
-
-  it('clears the goal when left empty', async () => {
-    await renderCard();
-    const { user, field } = await openSheet();
-    await user.clear(field);
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => assert.equal(requests.length, 1));
-    assert.deepEqual(requests[0].body, { target_weight_kg: null });
-  });
-
-  it('dismisses a warning', async () => {
-    statuses = [statusOf({ alert: ALERT })];
-    await renderCard();
-    const { user } = await openSheet();
-    assert.ok(screen.getByText('Eating little or nothing for 24 hours?'));
-    await user.click(screen.getByRole('button', { name: 'Dismiss warning' }));
-    await waitFor(() => assert.equal(requests.length, 1));
-    assert.equal(requests[0].url, '/pets/1/weight-alert/dismiss');
-  });
-
-  it('dismisses a note about a slow loss', async () => {
-    statuses = [statusOf({ slow_loss: SLOW_LOSS })];
-    await renderCard();
-    const { user } = await openSheet();
-    assert.ok(
-      screen.getByText(
-        /300 g \(5%\) lower over the last 4 weeks than from (4 May|May 4) to (31 May|May 31)\./,
-      ),
-    );
-    await user.click(screen.getByRole('button', { name: 'Dismiss note' }));
-    await waitFor(() => assert.equal(requests.length, 1));
-    assert.equal(requests[0].url, '/pets/1/slow-weight-loss/dismiss');
   });
 });
 

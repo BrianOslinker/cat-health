@@ -11,6 +11,7 @@ import {
   getRecentPetEventsByType,
   getPets,
   getPetWeightTrends,
+  getPetWeighIns,
   getPetWaterTrends,
   getPetFoodTrends,
   getPetLitterboxTrends,
@@ -132,6 +133,18 @@ export function usePetWeightTrends(petId: number, days: number) {
     queryKey: ['weightTrends', petId, days, timezone],
     queryFn: () => getPetWeightTrends(petId, { days, timezone }),
     enabled: petId > 0,
+  });
+}
+
+export function usePetWeighIns(petId: number, days: number | undefined) {
+  const { timezone } = useRegionalPreferences();
+  return useQuery({
+    /* Under `weightTrends`, so whatever refreshes those refreshes this. */
+    queryKey: ['weightTrends', petId, 'weighIns', days ?? 'all', timezone],
+    queryFn: () => getPetWeighIns(petId, { days, timezone }),
+    enabled: petId > 0,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === petId ? previous : undefined,
   });
 }
 

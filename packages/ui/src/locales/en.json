@@ -1512,5 +1512,25 @@
     "save_error": "Could not save the goal weight. Try again.",
     "pet_has_alert": "{{pet}}, lost weight quickly",
     "slow_loss_brief": "{{grams}} g ({{percent}}%) lower than around {{date}}. Worth mentioning to your vet."
+  },
+  "weight_page": {
+    "title": "Weight",
+    "change_goal": "Change goal",
+    "history": "History",
+    "range": "Time shown",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "all": "All",
+    "reading": "Reading on the chart",
+    "hint": "Tap the chart to read a day.",
+    "reading_value": "{{date}}: {{weight}}",
+    "spoken": "Weight from {{from}} to {{to}}: {{first}} to {{last}}",
+    "goal_line": "Goal {{weight}}",
+    "typed_in": "Typed in",
+    "weigh_ins": "Weigh-ins",
+    "boxes_differ": "The boxes can differ by about 1%, so check which box took each weight.",
+    "show_earlier": "Show earlier days",
+    "empty": "No weigh-ins in this time.",
+    "error": "Could not load the weigh-ins."
   }
 }

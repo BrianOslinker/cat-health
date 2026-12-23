@@ -9,6 +9,7 @@ import App from './App.tsx';
 
 import Overview from './pages/overview/Overview.tsx';
 import LitterboxDetails from './pages/overview/LitterboxDetails.tsx';
+import WeightDetails from './pages/overview/WeightDetails.tsx';
 import Health from './pages/health/Health.tsx';
 import Devices from './pages/devices/Devices.tsx';
 import DeviceDetails from './pages/devices/DeviceDetails.tsx';
@@ -38,6 +39,11 @@ const router = createBrowserRouter(
         {
           path: '/overview/litterbox',
           element: <LitterboxDetails />,
+          handle: petSelectorRouteHandle,
+        },
+        {
+          path: '/overview/weight',
+          element: <WeightDetails />,
           handle: petSelectorRouteHandle,
         },
         {
