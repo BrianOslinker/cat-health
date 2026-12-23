@@ -1294,6 +1294,22 @@
       "source_hint_link": "Citește sursa"
     }
   },
+  "battery_history": {
+    "title": "Baterie",
+    "range": "Zile afișate",
+    "days": "{{count}} zile",
+    "level": "Nivel",
+    "voltage": "Tensiune",
+    "percent": "{{value}}%",
+    "volts": "{{value}} V",
+    "spoken": "{{name}} din {{from}} până în {{to}}: de la {{first}} la {{last}}",
+    "days_left_one": "Aproximativ {{count}} zi rămasă în acest ritm",
+    "days_left_few": "Aproximativ {{count}} zile rămase în acest ritm",
+    "days_left_other": "Aproximativ {{count}} de zile rămase în acest ritm",
+    "days_left_unknown": "Zilele rămase vor apărea după câteva zile de utilizare",
+    "empty": "Nicio măsurătoare a bateriei încă",
+    "error": "Istoricul bateriei nu a putut fi încărcat"
+  },
   "device_firmware": {
     "title": "Firmware",
     "help": "Litiera testează o versiune nouă și revine singură la cea veche dacă testul eșuează. Fișierul nu este semnat, așa că încarcă doar fișiere compilate de tine.",

@@ -5,6 +5,7 @@ import {
   DEFAULT_LITTERBOX_BOX_RULES,
   deviceAttentionTone,
   type BoxCheckIn,
+  type GetBatteryHistoryResponseDTO,
   type GetDeviceResponseDTO,
   type GetDiscoveredDevicesResponseDTO,
 } from 'shared';
@@ -718,6 +719,61 @@ describe('battery litter box over MQTT', () => {
       );
     });
 
+    it('shows what is in the box, as the mains box does', async () => {
+      await say(
+        `${NODE}/stats`,
+        checkIn({
+          waste_g: 146,
+          litter_kg: 3.3,
+          litter_full_kg: 4.4,
+          visits_since_clean: 2,
+          deep_clean_due: secondsAt(Date.now() + 15 * 24 * HOUR),
+          deep_clean_days: 30,
+        }),
+      );
+      const shown = (await signals()).filter(
+        (entry) => entry.category === 'primary',
+      );
+
+      assert.deepEqual(
+        shown.map((entry) => entry.key),
+        [
+          'waste_since_scoop',
+          'litter_remaining',
+          'deep_clean',
+          'visits_since_clean',
+        ],
+      );
+      const [waste, litter, deepClean, visitCount] = shown;
+      assert.ok(waste.value.kind === 'number');
+      assert.equal(waste.value.value, 146);
+      assert.ok(litter.display.kind === 'bar');
+      assert.equal(Math.round(litter.display.fill * 100), 75);
+      assert.ok(deepClean.value.kind === 'days');
+      assert.equal(Math.round(deepClean.value.value), 15);
+      assert.ok(visitCount.value.kind === 'number');
+      assert.equal(visitCount.value.value, 2);
+    });
+
+    it('shows no level the box does not know', async () => {
+      await say(
+        `${NODE}/stats`,
+        checkIn({
+          waste_g: null,
+          litter_kg: 3.3,
+          litter_full_kg: null,
+          visits_since_clean: null,
+          deep_clean_due: null,
+          deep_clean_days: 30,
+        }),
+      );
+
+      assert.deepEqual(
+        (await signals()).filter((entry) => entry.category === 'primary'),
+        [],
+      );
+    });
+
     it('leaves out the readings a box does not have', async () => {
       await say(
         `${NODE}/stats`,
@@ -734,6 +790,94 @@ describe('battery litter box over MQTT', () => {
       await sleep();
 
       assert.equal(deviceAttentionTone(await signals()), null);
+    });
+  });
+
+  describe('battery history', () => {
+    beforeEach(async () => {
+      await startBroker();
+      await startApp();
+    });
+
+    const readings = () =>
+      ctx.db.selectFrom('battery_reading').selectAll().orderBy('at').execute();
+
+    it('keeps one reading for each check-in, however often it comes', async () => {
+      const at = secondsAt(Date.now() - HOUR);
+      const wakes = { checks: 720, false_wakes: 3, full_awake_s: 95 };
+      await say(`${NODE}/stats`, checkIn({ at, ...wakes }));
+      await say(`${NODE}/stats`, checkIn({ at, ...wakes }), true);
+      await say(`${NODE}/stats`, checkIn({ battery_v: 3.9 }));
+      await waitFor(async () => (await readings()).length > 1, 'the readings');
+
+      const [first, second, ...others] = await readings();
+      assert.equal(others.length, 0);
+      assert.deepEqual(
+        { ...first },
+        {
+          device_id: deviceId,
+          at: at * 1000,
+          volts: 3.912,
+          percent: 78.4,
+          checks: 720,
+          visit_wakes: null,
+          false_wakes: 3,
+          awake_s: 95,
+        },
+      );
+      assert.equal(second.volts, 3.9);
+    });
+
+    it('keeps nothing without a battery, or without a time to place it', async () => {
+      await say(`${NODE}/stats`, checkIn({ at: null }), true);
+      await say(`${NODE}/stats`, checkIn({ battery_v: null }));
+      await say(`${NODE}/stats`, checkIn({ battery_v: 0.02 }));
+      // A good one marks when the others have been dealt with.
+      await say(`${NODE}/stats`, checkIn({ battery_v: 4.01 }));
+      await waitFor(async () => (await readings()).length > 0, 'the reading');
+
+      assert.deepEqual(
+        (await readings()).map(({ volts }) => volts),
+        [4.01],
+      );
+    });
+
+    it('is served for the span asked for, and only for a device there is', async () => {
+      const app = await createTestApp(ctx, { integrationManager });
+      const now = Date.now();
+      await ctx.db
+        .insertInto('battery_reading')
+        .values(
+          // 2 % a day for 20 days, down to 60 %.
+          Array.from({ length: 21 }, (_, day) => ({
+            device_id: deviceId,
+            at: now - (20 - day) * 24 * HOUR - MINUTE,
+            volts: 4 - day / 100,
+            percent: 100 - 2 * day,
+            checks: null,
+            visit_wakes: null,
+            false_wakes: null,
+            awake_s: null,
+          })),
+        )
+        .execute();
+      const get = (id: number, days: number) =>
+        app.inject({
+          method: 'GET',
+          url: `/api/devices/${id}/battery?days=${days}`,
+        });
+
+      const week = (
+        await get(deviceId, 7)
+      ).json<GetBatteryHistoryResponseDTO>();
+      const missing = await get(deviceId + 1, 7);
+      await app.close();
+
+      assert.equal(week.points.length, 7);
+      assert.equal(week.from, week.points[0].at);
+      assert.equal(week.points.at(-1)?.percent, 60);
+      assert.equal(Math.round(week.daysLeft ?? 0), 30);
+      assert.equal(missing.statusCode, 404);
     });
   });
 

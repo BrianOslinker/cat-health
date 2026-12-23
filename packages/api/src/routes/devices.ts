@@ -38,6 +38,8 @@ import {
   LitterboxRulesDTOSchema,
   LitterboxRulesPreviewDTOSchema,
   litterboxRulesProblem,
+  GetBatteryHistoryQuerySchema,
+  GetBatteryHistoryResponseSchema,
   GetDeviceFirmwareResponseSchema,
   PostDeviceFirmwareResponseSchema,
   SendDeviceFirmwareParamsSchema,
@@ -66,6 +68,7 @@ import {
 import { previewLitterboxRules } from '../services/litterbox/previewLitterboxRules.ts';
 import { reidentifyLitterboxVisits } from '../services/litterbox/reidentifyLitterboxVisits.ts';
 import { exactBodyValidator } from '../schemaCompilers.ts';
+import { getBatteryHistory } from '../services/battery/batteryHistory.ts';
 import { attachLitterboxDeposits } from '../services/litterbox/depositsSignal.ts';
 import { collectDeviceSignals } from '../services/devices/deviceSignals.ts';
 import type {
@@ -1247,6 +1250,30 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     }
     return sendControllerFailure(reply, id, reason);
   }
+
+  fastify.get(
+    '/:id/battery',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        querystring: GetBatteryHistoryQuerySchema,
+        response: {
+          '200': GetBatteryHistoryResponseSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const device = await db
+        .selectFrom('device')
+        .select('id')
+        .where('id', '=', id)
+        .executeTakeFirst();
+      if (!device) return sendControllerFailure(reply, id, 'missing');
+      return getBatteryHistory(db, id, request.query.days ?? 30);
+    },
+  );
 
   fastify.get(
     '/:id/firmware',

@@ -9,7 +9,7 @@ import {
  * The device card's priority queue.
  *
  * A card has one gauge and two meta lines regardless of how many counters a
- * device exposes. The highest-scoring signal takes the gauge and the next two
+ * device exposes, and one more line while the device sleeps. The highest-scoring signal takes the gauge and the next two
  * take the meta lines, so a slot always holds the most useful thing that device
  * currently has to say. A signal shown in the gauge never repeats in meta.
  *
@@ -124,17 +124,20 @@ export function rankDeviceSignals(
    * Offline is pinned to the first meta line rather than taking the gauge. The
    * gauge still names the device's own top metric, which reads as "we cannot
    * tell you this any more" — more informative than a gauge labelled "Offline".
-   * Sleep is pinned too: it is a state of the device, with nothing to gauge.
+   * Sleep is pinned above it, on a line of its own: it is a state of the
+   * device, not a reading, so it takes no reading's place.
    */
   const offline = ranked.find((entry) => isOfflineSignal(entry.signal));
   const sleep = ranked.find(
     (entry) => entry.signal.key === DEVICE_SIGNAL_KEYS.SLEEP,
   );
-  const pinned = [offline, sleep].filter((entry) => entry !== undefined);
-  const rest = ranked.filter((entry) => !pinned.includes(entry));
+  const rest = ranked.filter((entry) => entry !== offline && entry !== sleep);
 
   const gauge = rest[0] ?? null;
-  const meta = [...pinned, ...rest.slice(1)].slice(0, META_SLOTS);
+  const meta = [
+    ...(sleep ? [sleep] : []),
+    ...[...(offline ? [offline] : []), ...rest.slice(1)].slice(0, META_SLOTS),
+  ];
 
   return {
     gauge,

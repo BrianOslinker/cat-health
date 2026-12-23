@@ -1359,6 +1359,21 @@
       "source_hint_link": "Read the source"
     }
   },
+  "battery_history": {
+    "title": "Battery",
+    "range": "Days shown",
+    "days": "{{count}} days",
+    "level": "Level",
+    "voltage": "Voltage",
+    "percent": "{{value}}%",
+    "volts": "{{value}} V",
+    "spoken": "{{name}} from {{from}} to {{to}}: {{first}} to {{last}}",
+    "days_left_one": "About {{count}} day left at this pace",
+    "days_left_other": "About {{count}} days left at this pace",
+    "days_left_unknown": "Days left will show after a few days of use",
+    "empty": "No battery readings yet",
+    "error": "Couldn't load the battery history"
+  },
   "device_firmware": {
     "title": "Firmware",
     "help": "The box tests a new version and goes back by itself if it fails. The file isn't signed, so only upload files you built yourself.",

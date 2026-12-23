@@ -1,0 +1,67 @@
+import type { Kysely } from 'kysely';
+import type { BoxCheckIn, GetBatteryHistoryResponseDTO } from 'shared';
+import type { Database } from '../../database/index.ts';
+import { daysLeft, gapFor, thinned } from './batteryTrend.ts';
+
+const DAY_MS = 86_400_000;
+/** Below what a protected cell can show: the gauge has no battery to read. */
+const NO_BATTERY_V = 2.5;
+/** How far back the pace is looked for, whatever span is drawn. */
+const PACE_DAYS = 90;
+
+/** Keeps what a check-in says of the battery, if it says anything. */
+export async function saveBatteryReading(
+  db: Kysely<Database>,
+  deviceId: number,
+  checkIn: BoxCheckIn,
+  atMs: number,
+): Promise<void> {
+  const { battery_v: volts, battery_pct: percent } = checkIn;
+  if (volts == null || volts <= NO_BATTERY_V) return;
+  await db
+    .insertInto('battery_reading')
+    .values({
+      device_id: deviceId,
+      at: atMs,
+      volts,
+      percent: percent == null ? null : Math.min(Math.max(percent, 0), 100),
+      checks: checkIn.checks ?? null,
+      visit_wakes: checkIn.visit_wakes ?? null,
+      false_wakes: checkIn.false_wakes ?? null,
+      awake_s: checkIn.full_awake_s ?? null,
+    })
+    .onConflict((conflict) => conflict.doNothing())
+    .execute();
+}
+
+export async function getBatteryHistory(
+  db: Kysely<Database>,
+  deviceId: number,
+  days: number,
+  nowMs = Date.now(),
+): Promise<GetBatteryHistoryResponseDTO> {
+  const readings = await db
+    .selectFrom('battery_reading')
+    .select(['at', 'volts', 'percent'])
+    .where('device_id', '=', deviceId)
+    .where('at', '>=', nowMs - Math.max(days, PACE_DAYS) * DAY_MS)
+    .orderBy('at')
+    .execute();
+
+  const spanMs = days * DAY_MS;
+  const shown = readings.filter(({ at }) => at >= nowMs - spanMs);
+  const from = shown[0]?.at ?? nowMs - spanMs;
+  return {
+    from: new Date(from).toISOString(),
+    to: new Date(nowMs).toISOString(),
+    points: thinned(shown, spanMs).map(({ at, volts, percent }) => ({
+      at: new Date(at).toISOString(),
+      volts,
+      percent,
+    })),
+    gapMs: gapFor(spanMs),
+    daysLeft: daysLeft(
+      readings.filter(({ at }) => at >= nowMs - PACE_DAYS * DAY_MS),
+    ),
+  };
+}

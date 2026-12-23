@@ -42,6 +42,21 @@ export const BoxCheckInSchema = Type.Object({
   battery_pct: Type.Optional(orNull(Type.Number())),
   /** Wi-Fi strength in dBm. */
   rssi: Type.Optional(orNull(Type.Number())),
+  /** Wake totals, kept with each battery reading. */
+  checks: Type.Optional(orNull(Type.Number())),
+  visit_wakes: Type.Optional(orNull(Type.Number())),
+  false_wakes: Type.Optional(orNull(Type.Number())),
+  full_awake_s: Type.Optional(orNull(Type.Number())),
+  /** What is in the box. Firmware before 23 December 2026 sends none of it. */
+  waste_g: Type.Optional(orNull(Type.Number())),
+  litter_kg: Type.Optional(orNull(Type.Number())),
+  /** The box's Full Litter Weight. */
+  litter_full_kg: Type.Optional(orNull(Type.Number())),
+  visits_since_clean: Type.Optional(orNull(Type.Number())),
+  /** Unix seconds; null until the box has seen a deep clean. */
+  deep_clean_due: Type.Optional(orNull(Type.Number())),
+  /** Days between deep cleans. */
+  deep_clean_days: Type.Optional(orNull(Type.Number())),
 });
 export type BoxCheckIn = Static<typeof BoxCheckInSchema>;
 

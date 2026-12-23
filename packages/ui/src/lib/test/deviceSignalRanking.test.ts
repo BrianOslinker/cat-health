@@ -378,6 +378,23 @@ describe('rankDeviceSignals of a box that sleeps', () => {
     assert.equal(slots.stale, false);
   });
 
+  it('shows as many readings as a box that stays awake', () => {
+    const readings = [
+      signal(DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP),
+      signal(DEVICE_SIGNAL_KEYS.LITTER_REMAINING),
+      signal(DEVICE_SIGNAL_KEYS.DEEP_CLEAN),
+      signal(DEVICE_SIGNAL_KEYS.VISITS_SINCE_CLEAN),
+    ];
+    const keys = (signals: DeviceSignal[]) =>
+      rankDeviceSignals(signals).meta.map((entry) => entry.signal.key);
+
+    assert.equal(keys(readings).length, 2);
+    assert.deepEqual(keys([signal(DEVICE_SIGNAL_KEYS.SLEEP), ...readings]), [
+      DEVICE_SIGNAL_KEYS.SLEEP,
+      ...keys(readings),
+    ]);
+  });
+
   it('keeps the build and the voltage off the card', () => {
     const slots = rankDeviceSignals([
       signal(DEVICE_SIGNAL_KEYS.BATTERY_VOLTAGE, { category: 'drawer' }),

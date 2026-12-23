@@ -29,6 +29,7 @@ import type {
   PostLiveFeedSignalResponseDTO,
   LitterboxRulesDTO,
   LitterboxRulesPreviewDTO,
+  GetBatteryHistoryResponseDTO,
   GetDeviceFirmwareResponseDTO,
 } from 'shared';
 import apiClient from './apiClient';
@@ -348,6 +349,14 @@ export async function signalLiveFeed(
 
 export async function stopLiveFeed(deviceId: number) {
   await apiClient.delete(`/devices/${deviceId}/live-feed`);
+}
+
+export async function getBatteryHistory(deviceId: number, days: number) {
+  const { data } = await apiClient.get<GetBatteryHistoryResponseDTO>(
+    `/devices/${deviceId}/battery`,
+    { params: { days } },
+  );
+  return data;
 }
 
 export async function getDeviceFirmware(deviceId: number) {

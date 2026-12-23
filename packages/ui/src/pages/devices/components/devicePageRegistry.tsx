@@ -13,6 +13,7 @@ import {
 } from 'shared';
 import { isOffline } from '@/lib/deviceSignalRanking';
 import { DeviceActions } from '@/components/devices/controls/DeviceActions';
+import { BatteryHistoryCard } from './BatteryHistoryCard';
 import { DeviceSignalsView } from './DeviceSignalsView';
 import { ESPHomeView } from './ESPHomeView';
 import { SureFeederView } from './SureFeederView';
@@ -91,6 +92,14 @@ const SignalsDevicePage: DevicePageComponent = ({ device }) => {
   );
 };
 
+/** A box that sleeps: its last check-in, and its battery over time. */
+const BatteryLitterboxPage: DevicePageComponent = (context) => (
+  <>
+    <SignalsDevicePage {...context} />
+    <BatteryHistoryCard deviceId={context.device.id} />
+  </>
+);
+
 const ESPHomeDevicePage: DevicePageComponent = ({
   device,
   entities,
@@ -141,6 +150,12 @@ const devicePageRegistry: DevicePageRegistration[] = [
     id: 'esphome-provider-fallback',
     provider: 'esphome',
     component: ESPHomeDevicePage,
+  },
+  {
+    id: 'mqtt-litterbox',
+    provider: 'mqtt',
+    type: 'litterbox',
+    component: BatteryLitterboxPage,
   },
   {
     id: 'surepet-feeder',

@@ -12,6 +12,11 @@ import {
   firmwareNotice,
   recordFirmwareResult,
 } from '../../../firmware/deviceFirmware.ts';
+import { saveBatteryReading } from '../../../battery/batteryHistory.ts';
+import {
+  boxLevelSignals,
+  capacity,
+} from '../../../litterbox/boxLevelSignals.ts';
 import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
 import type { BoxCheckInEvent, MqttMessageEvent } from '../../EventBus.ts';
 import {
@@ -49,6 +54,7 @@ import {
   type HeardCheckIn,
 } from './heardBoxes.ts';
 
+const DAY_MS = 86_400_000;
 const VISIT_RECORD_TOPIC = 'visit/last';
 /** Holds the update waiting for the box. This controller alone publishes it. */
 const FIRMWARE_NOTICE_TOPIC = 'cmd/firmware';
@@ -218,7 +224,9 @@ export class MqttLitterboxController
     const checkIn = this.lastCheckIn();
     return [
       ...this.sleepSignals(),
-      ...(checkIn ? checkInSignals(checkIn) : []),
+      ...(checkIn
+        ? [...levelSignals(checkIn), ...checkInSignals(checkIn)]
+        : []),
     ];
   }
 
@@ -286,12 +294,26 @@ export class MqttLitterboxController
     this.deps.eventBus.publish('box.checkin', event);
 
     const sent = { atMs: checkInTimeMs(checkIn, receivedAtMs), replayed };
+    // Without a time of its own, an old check-in cannot be placed.
+    const readAtMs = sent.atMs ?? (replayed ? null : receivedAtMs);
+    if (readAtMs !== null) void this.keepBattery(checkIn, readAtMs);
     void this.queueFirmwareWork(async () => {
       const { db } = this.deps;
       if (await recordFirmwareResult(db, this.deviceId, checkIn, sent)) {
         await this.publishNotice();
       }
     });
+  }
+
+  private async keepBattery(checkIn: BoxCheckIn, atMs: number): Promise<void> {
+    try {
+      await saveBatteryReading(this.deps.db, this.deviceId, checkIn, atMs);
+    } catch (error) {
+      this.deps.logger.error(
+        `[Litterbox ${this.deviceId}] battery reading not kept`,
+        error,
+      );
+    }
   }
 
   private handleVisitRecord(event: MqttMessageEvent): void {
@@ -367,6 +389,25 @@ export class MqttLitterboxController
     this.overdue = setTimeout(lost, waitMs);
     this.overdue.unref();
   }
+}
+
+/** What is in the box, as the box itself last worked it out. */
+function levelSignals(checkIn: BoxCheckIn): DeviceSignal[] {
+  const { deep_clean_due: due, deep_clean_days: interval } = checkIn;
+  return boxLevelSignals({
+    wasteG: checkIn.waste_g ?? null,
+    litterRemainingKg: checkIn.litter_kg ?? null,
+    litterFullKg: capacity(checkIn.litter_full_kg),
+    litterLevelPercent: null,
+    deepClean:
+      due == null
+        ? null
+        : {
+            daysRemaining: (due * 1000 - Date.now()) / DAY_MS,
+            intervalDays: interval ?? undefined,
+          },
+    visitsSinceClean: checkIn.visits_since_clean ?? null,
+  });
 }
 
 /** The hardware readings a check-in carries; a box leaves out what it lacks. */
