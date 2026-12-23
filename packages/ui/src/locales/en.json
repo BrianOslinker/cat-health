@@ -1514,6 +1514,7 @@
     "slow_loss_brief": "{{grams}} g ({{percent}}%) lower than around {{date}}. Worth mentioning to your vet."
   },
   "weight_page": {
+    "status_error": "Could not load the goal and any weight warnings.",
     "title": "Weight",
     "change_goal": "Change goal",
     "history": "History",

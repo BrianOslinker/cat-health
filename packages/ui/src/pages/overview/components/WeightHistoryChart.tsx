@@ -12,15 +12,11 @@ import {
 import type { TimePoint } from '@/components/charts/timePath';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 
+import { formatCalendarDate } from '@/lib/utils';
 import { weightTicks } from '../weightGoalModel';
+import { useWeighBoxes } from './useWeighBoxes';
 import { useWeightWording } from './useWeightWording';
-import {
-  boxKey,
-  boxColor,
-  boxesOf,
-  byDay,
-  type WeighBox,
-} from './weighInModel';
+import { boxKey, boxColor, byDay, type WeighBox } from './weighInModel';
 import './WeightHistoryChart.css';
 
 const DAY_MS = 86_400_000;
@@ -45,7 +41,8 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
   goalG,
 }) => {
   const { t } = useTranslation();
-  const { formatDayMonth, formatNumber } = useFormatters();
+  const { formatDate, formatDayMonth, formatNumber, timezone } =
+    useFormatters();
   const { formatWeight, formatDay } = useWeightWording();
   const [readAt, setReadAt] = React.useState<number | null>(null);
 
@@ -79,7 +76,12 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
     }),
   }));
 
-  const edge = (at: number) => formatDayMonth(new Date(at));
+  const yearOf = (at: number) =>
+    formatCalendarDate(new Date(at), timezone).slice(0, 4);
+  const edge = (at: number) =>
+    yearOf(from) === yearOf(to)
+      ? formatDayMonth(new Date(at))
+      : formatDate(new Date(at));
   const read = daily.find(({ at }) => at === readAt);
   const reading = read
     ? t('weight_page.reading_value', {
@@ -87,7 +89,7 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
         weight: formatWeight(read.value),
       })
     : t('weight_page.hint');
-  const boxes = boxesOf(weighIns);
+  const boxes = useWeighBoxes(weighIns);
   const boxName = (box: WeighBox) => box.name ?? t('weight_page.typed_in');
   const goalLabel =
     goalG === null
@@ -105,7 +107,7 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
         gapMs={GAP_MS}
         spoken={[
           t('weight_page.spoken', {
-            from: edge(from),
+            from: edge(first),
             to: edge(to),
             first: formatWeight(daily[0].value),
             last: formatWeight(daily[daily.length - 1].value),

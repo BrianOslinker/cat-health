@@ -15,6 +15,7 @@ import {
 import { formatCalendarDate, parseCalendarDate } from '@/lib/utils';
 import {
   goalDistance,
+  isFastLoss,
   toShownGrams,
   trendTone,
   type WeightTrend,
@@ -75,6 +76,12 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
     const weightChangePercent =
       oldestWeight > 0 ? (weightChange / oldestWeight) * 100 : 0;
 
+    const spanDays = differenceInDays(
+      new Date(latestPoint.timestamp),
+      new Date(points[0].timestamp),
+    );
+    const fastLoss = isFastLoss(-weightChangePercent, spanDays);
+
     const trend: WeightTrend =
       Math.abs(weightChangePercent) < 1
         ? 'stable'
@@ -114,6 +121,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
                       status.at_goal,
                     )
                   : null,
+                fastLoss,
               ),
             },
       headerWeightLabel,

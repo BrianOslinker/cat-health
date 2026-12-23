@@ -221,6 +221,29 @@ describe('the weight card', () => {
     assert.match(arrowTone(), /gaining good/);
   });
 
+  it('shows only a gentle loss over the goal as good', async () => {
+    const losing = (from: number) => ({
+      ...TRENDS,
+      points: [
+        {
+          ...TRENDS.points[0],
+          weight: from,
+          timestamp: new Date(NOW.getTime() - 14 * 86_400_000).toISOString(),
+        },
+        TRENDS.points[0],
+      ],
+    });
+    trends = losing(7370);
+    await renderCard();
+    await screen.findByText('680 g above goal');
+    assert.match(arrowTone(), /losing good/);
+    cleanup();
+    trends = losing(7780);
+    await renderCard();
+    await screen.findByText('680 g above goal');
+    assert.match(arrowTone(), /losing bad/);
+  });
+
   it('speaks a slow loss with the card', async () => {
     statuses = [statusOf({ slow_loss: SLOW_LOSS })];
     await renderCard();

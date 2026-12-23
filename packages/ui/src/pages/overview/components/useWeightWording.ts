@@ -3,7 +3,7 @@ import type { WeightStatusDTO } from 'shared';
 
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import type { TranslationKey } from '@/lib/translationKey';
-import { parseCalendarDate } from '@/lib/utils';
+import { formatCalendarDate, parseCalendarDate } from '@/lib/utils';
 import { barPosition, goalDistance } from '../weightGoalModel';
 import type { WeightGoalStatusProps } from './WeightGoalStatus';
 
@@ -16,7 +16,8 @@ const DISTANCE_KEYS = {
 /** How the Overview card and the weight page say a weight and its goal. */
 export function useWeightWording() {
   const { t } = useTranslation();
-  const { formatDayMonth, formatNumber, timezone } = useFormatters();
+  const { formatDate, formatDayMonth, formatNumber, timezone } =
+    useFormatters();
 
   const formatWeight = (grams: number) =>
     t('weight_goal.kilograms', {
@@ -26,9 +27,12 @@ export function useWeightWording() {
       }),
     });
 
-  /** A `yyyy-MM-dd` date as a day and month. */
-  const formatDay = (date: string) =>
-    formatDayMonth(parseCalendarDate(date, timezone));
+  /** A `yyyy-MM-dd` date as a day and month, with the year when it is not this one. */
+  const formatDay = (date: string) => {
+    const thisYear = formatCalendarDate(new Date(), timezone).slice(0, 4);
+    const day = parseCalendarDate(date, timezone);
+    return date.startsWith(thisYear) ? formatDayMonth(day) : formatDate(day);
+  };
 
   /** `hasReading` is whether a weight is shown for the bar to stand for. */
   const goalReading = (

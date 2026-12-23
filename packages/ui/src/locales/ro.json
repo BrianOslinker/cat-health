@@ -1453,6 +1453,7 @@
     "slow_loss_brief": "Cu {{grams}} g ({{percent}}%) mai puțin decât în jur de {{date}}. Merită să-i spui veterinarului."
   },
   "weight_page": {
+    "status_error": "Ținta și eventualele avertismente de greutate nu au putut fi încărcate.",
     "title": "Greutate",
     "change_goal": "Schimbă ținta",
     "history": "Istoric",
@@ -1468,7 +1469,7 @@
     "goal_line": "Țintă {{weight}}",
     "typed_in": "Introdusă manual",
     "weigh_ins": "Cântăriri",
-    "boxes_differ": "Cutiile pot diferi cu aproximativ 1%, așa că vezi care cutie a luat fiecare greutate.",
+    "boxes_differ": "Litierele pot diferi cu aproximativ 1%, așa că vezi ce litieră a luat fiecare greutate.",
     "show_earlier": "Arată zilele anterioare",
     "empty": "Nicio cântărire în această perioadă.",
     "error": "Cântăririle nu au putut fi încărcate."

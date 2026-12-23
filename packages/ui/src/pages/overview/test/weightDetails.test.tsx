@@ -74,6 +74,9 @@ let statuses: WeightStatusDTO[] = [];
 let weighIns: WeighInDTO[] = [];
 let requests: { url?: string; body: unknown }[] = [];
 let daysAsked: unknown[] = [];
+let statusFails = false;
+/** Holds back the answers for any span but the first, until called. */
+let held: Promise<void> | null = null;
 
 /* Installed for the life of the process, so no request reaches the network. */
 apiClient.defaults.adapter = async (config) => {
@@ -85,6 +88,11 @@ apiClient.defaults.adapter = async (config) => {
     });
   } else if (config.url?.endsWith('/weigh-ins')) {
     daysAsked.push(config.params?.days);
+  }
+  if (isStatus && statusFails) throw new Error('not here');
+  if (held && config.params?.days !== 30 && !isStatus) await held;
+  if (config.url?.endsWith('/devices')) {
+    return { data: [], status: 200, statusText: 'OK', headers: {}, config };
   }
   return {
     data: isStatus ? statuses : config.method === 'get' ? weighIns : {},
@@ -105,6 +113,8 @@ beforeEach(() => {
   ];
   requests = [];
   daysAsked = [];
+  statusFails = false;
+  held = null;
 });
 
 afterEach(() => {
@@ -144,9 +154,9 @@ async function renderPage() {
 describe('the weight page', () => {
   it('lists each weigh-in with the box that took it', async () => {
     await renderPage();
-    assert.ok(await screen.findByText('7.24 kg'));
-    assert.ok(screen.getAllByText('Hall box').length > 0);
-    assert.ok(screen.getAllByText('Upstairs box').length > 0);
+    const row = (await screen.findByText('7.24 kg')).closest('li');
+    assert.match(row?.textContent ?? '', /Upstairs box/);
+    assert.doesNotMatch(row?.textContent ?? '', /Hall box/);
     assert.ok(screen.getByText(/boxes can differ/));
   });
 
@@ -191,6 +201,40 @@ describe('the weight page', () => {
     assert.equal(screen.queryByText('7.15 kg'), null);
     await user.click(screen.getByRole('button', { name: 'Show earlier days' }));
     assert.ok(screen.getByText('7.15 kg'));
+  });
+
+  it('says when the warnings could not be loaded', async () => {
+    statusFails = true;
+    await renderPage();
+    assert.ok(
+      await screen.findByText(
+        'Could not load the goal and any weight warnings.',
+      ),
+    );
+  });
+
+  it('keeps the shown span while another one loads', async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await screen.findByText('Goal 6.50 kg');
+    const axis = () =>
+      document.querySelector('.weight-history-chart-axis')?.textContent;
+    const before = axis();
+    let release = () => {};
+    held = new Promise((resolve) => (release = resolve));
+    await user.click(screen.getByRole('radio', { name: '90 days' }));
+    assert.equal(axis(), before);
+    release();
+    await waitFor(() => assert.notEqual(axis(), before));
+  });
+
+  it('gives the year of a weigh-in from another year', async () => {
+    weighIns = [weighIn(0, {}), weighIn(400, {})];
+    await renderPage();
+    const year = new Date(NOW - 400 * DAY_MS).getFullYear();
+    assert.ok(
+      await screen.findByRole('heading', { name: new RegExp(String(year)) }),
+    );
   });
 
   it('says so when there is nothing to show', async () => {

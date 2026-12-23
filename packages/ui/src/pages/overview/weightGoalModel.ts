@@ -42,11 +42,22 @@ export type TrendTone = 'good' | 'bad' | 'neutral';
 export function trendTone(
   trend: WeightTrend,
   distance: GoalDistance | null,
+  fastLoss: boolean,
 ): TrendTone {
+  /* Too fast a loss is never welcome, whatever the goal. */
+  if (trend === 'losing' && fastLoss) return 'bad';
   if (trend === 'stable' || distance?.kind === 'at_goal') return 'neutral';
   /* Without a goal, gaining reads as well and losing as a thing to watch. */
   const wanted = distance?.kind === 'above' ? 'losing' : 'gaining';
   return trend === wanted ? 'good' : 'bad';
+}
+
+/** The API's limit for planned loss, `FAST_LOSS_PERCENT_A_WEEK`. */
+const FAST_LOSS_PERCENT_A_WEEK = 2;
+
+/** `lossPercent` over `spanDays`; less than a week counts as a week, so one low reading is not a rate. */
+export function isFastLoss(lossPercent: number, spanDays: number): boolean {
+  return (lossPercent * 7) / Math.max(spanDays, 7) >= FAST_LOSS_PERCENT_A_WEEK;
 }
 
 /** Steps a weight scale may be ruled in, in grams. */

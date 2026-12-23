@@ -216,6 +216,20 @@ describe('pet weight status', () => {
     assert.equal((await weighIns('?days=30')).length, 1);
   });
 
+  it('dates a weigh-in in the timezone asked for', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Late' });
+    await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: pet.id,
+      weight: 4000,
+      timestamp: new Date('2026-01-01T23:00:00Z'),
+    });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/pets/${pet.id}/weigh-ins?timezone=Australia/Melbourne`,
+    });
+    assert.equal(res.json<GetWeighInsResponseDTO>()[0].date, '2026-01-02');
+  });
+
   it('knows no weigh-ins for a pet that is not there', async () => {
     const res = await app.inject({
       method: 'GET',

@@ -141,7 +141,12 @@ export function usePetWeighIns(petId: number, days: number | undefined) {
   return useQuery({
     /* Under `weightTrends`, so whatever refreshes those refreshes this. */
     queryKey: ['weightTrends', petId, 'weighIns', days ?? 'all', timezone],
-    queryFn: () => getPetWeighIns(petId, { days, timezone }),
+    /* With the span and time of the answer, which the chart is drawn to. */
+    queryFn: async () => ({
+      weighIns: await getPetWeighIns(petId, { days, timezone }),
+      days,
+      fetchedAt: Date.now(),
+    }),
     enabled: petId > 0,
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === petId ? previous : undefined,

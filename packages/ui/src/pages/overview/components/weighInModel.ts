@@ -20,19 +20,30 @@ const BOX_COLORS = [
   'var(--color-warning)',
 ];
 
-/** The boxes that took these weights, in the order they were added. */
-export function boxesOf(weighIns: readonly WeighInDTO[]): WeighBox[] {
+/**
+ * The boxes that took these weights, in the order they were added. A box's
+ * colour goes by its place among all litter boxes (`allIds`, ascending), so it
+ * does not change with what is in view.
+ */
+export function boxesOf(
+  weighIns: readonly WeighInDTO[],
+  allIds: readonly number[] = [],
+): WeighBox[] {
   const names = new Map(
     weighIns.map((weighIn) => [weighIn.device_id, weighIn.device_name]),
   );
   const ids = [...names.keys()]
     .filter((id): id is number => id !== null)
     .sort((a, b) => a - b);
-  const boxes: WeighBox[] = ids.map((id, index) => ({
-    key: String(id),
-    name: names.get(id) ?? null,
-    tone: index % BOX_COLORS.length,
-  }));
+  const boxes: WeighBox[] = ids.map((id) => {
+    const place = allIds.indexOf(id);
+    return {
+      key: String(id),
+      name: names.get(id) ?? null,
+      /* A box that is no longer listed still needs a colour. */
+      tone: (place === -1 ? id : place) % BOX_COLORS.length,
+    };
+  });
   if (names.has(null)) boxes.push({ key: TYPED_IN, name: null, tone: null });
   return boxes;
 }

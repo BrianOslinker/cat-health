@@ -34,12 +34,9 @@ const WeightDetails: React.FC = () => {
   const { formatWeight, formatDay, goalReading } = useWeightWording();
   const petId = selectedPet?.id ?? 0;
   const days = range === 'all' ? undefined : range;
-  const {
-    data: weighIns,
-    dataUpdatedAt,
-    isError,
-  } = usePetWeighIns(petId, days);
-  const { data: statuses } = useWeightStatuses();
+  const { data, isError, isPlaceholderData } = usePetWeighIns(petId, days);
+  const weighIns = data?.weighIns;
+  const { data: statuses, isError: isStatusError } = useWeightStatuses();
   const status = statuses?.find((candidate) => candidate.pet_id === petId);
 
   if (!selectedPet) {
@@ -53,7 +50,7 @@ const WeightDetails: React.FC = () => {
   }
 
   const history = () => {
-    if (!weighIns) {
+    if (!data || !weighIns) {
       return (
         <p className="weight-details-note" aria-busy={!isError}>
           {isError ? t('weight_page.error') : ' '}
@@ -66,8 +63,8 @@ const WeightDetails: React.FC = () => {
     return (
       <WeightHistoryChart
         weighIns={weighIns}
-        days={days}
-        now={dataUpdatedAt}
+        days={data.days}
+        now={data.fetchedAt}
         goalG={status?.goal_g ?? null}
       />
     );
@@ -88,6 +85,15 @@ const WeightDetails: React.FC = () => {
         </AppHeaderRow>
       </AppHeader>
 
+      {!status && (
+        <Card>
+          <CardContent>
+            <p className="weight-details-note" aria-busy={!isStatusError}>
+              {isStatusError ? t('weight_page.status_error') : ' '}
+            </p>
+          </CardContent>
+        </Card>
+      )}
       {status && (
         <>
           <Card>
@@ -126,7 +132,7 @@ const WeightDetails: React.FC = () => {
 
       <SectionHeader size="compact">{t('weight_page.history')}</SectionHeader>
       <Card>
-        <CardContent>
+        <CardContent aria-busy={isPlaceholderData}>
           <SegmentedControl
             aria-label={t('weight_page.range')}
             options={RANGES.map((value) => ({

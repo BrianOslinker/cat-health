@@ -5,8 +5,9 @@ import type { WeighInDTO } from 'shared';
 import { Button } from '@/components/ui/Button';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 
+import { useWeighBoxes } from './useWeighBoxes';
 import { useWeightWording } from './useWeightWording';
-import { boxKey, boxColor, boxesOf, byDay } from './weighInModel';
+import { boxKey, boxColor, byDay } from './weighInModel';
 import './WeighInList.css';
 
 /** Days listed before asking for more. */
@@ -20,7 +21,7 @@ const WeighInList: React.FC<{ weighIns: readonly WeighInDTO[] }> = ({
   const { formatTime } = useFormatters();
   const { formatWeight, formatDay } = useWeightWording();
   const [shown, setShown] = React.useState(PAGE_DAYS);
-  const boxes = new Map(boxesOf(weighIns).map((box) => [box.key, box]));
+  const boxes = new Map(useWeighBoxes(weighIns).map((box) => [box.key, box]));
   const days = byDay(weighIns);
 
   return (
