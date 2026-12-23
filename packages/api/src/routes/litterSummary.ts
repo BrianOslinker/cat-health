@@ -21,7 +21,7 @@ export const litterSummaryRoutes: FastifyPluginAsyncTypebox = async (
 ) => {
   const { db } = fastify;
 
-  const hasScaleFault = async (deviceId: number): Promise<boolean> => {
+  const readScaleFault = async (deviceId: number): Promise<boolean> => {
     if (!fastify.hasDecorator('integrationManager')) return false;
     const live =
       await fastify.integrationManager.resolveLiveController(deviceId);
@@ -33,6 +33,16 @@ export const litterSummaryRoutes: FastifyPluginAsyncTypebox = async (
         value.kind === 'flag' &&
         value.on,
     );
+  };
+
+  /** A box whose signals cannot be read must not cost the whole summary. */
+  const hasScaleFault = async (deviceId: number): Promise<boolean> => {
+    try {
+      return await readScaleFault(deviceId);
+    } catch (error) {
+      fastify.log.error({ err: error, deviceId }, 'Scale signal unreadable');
+      return false;
+    }
   };
 
   fastify.get(

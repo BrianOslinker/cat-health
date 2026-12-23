@@ -19,6 +19,20 @@ interface DeviceSettingsTabProps {
   onDirtyChange: (dirty: boolean) => void;
 }
 
+/**
+ * The device with the settings it last reported. It reports none while it
+ * reconnects, as it does after each save, and edits must outlive that.
+ */
+function useLastReported(device: GetDeviceResponseDTO): GetDeviceResponseDTO {
+  const [controls, setControls] = React.useState(device.controls);
+  const reports = deviceConfigSettings(device).length > 0;
+  if (reports && device.controls !== controls) setControls(device.controls);
+  return React.useMemo(
+    () => (reports || !controls ? device : { ...device, controls }),
+    [controls, device, reports],
+  );
+}
+
 /** Everything that can be set about a device, in one place. */
 const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
   device,
@@ -28,9 +42,10 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
   const { data: providers = [] } = useProviders();
   const [generalDirty, setGeneralDirty] = React.useState(false);
   const [ownDirty, setOwnDirty] = React.useState(false);
+  const reported = useLastReported(device);
   const ownSettings = React.useMemo(
-    () => deviceConfigSettings(device),
-    [device],
+    () => deviceConfigSettings(reported),
+    [reported],
   );
 
   const isDirty = generalDirty || ownDirty;
@@ -46,7 +61,9 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
 
   const own = () => {
     if (device.type === 'feeder') {
-      return <FeederSettingsTab device={device} onDirtyChange={setOwnDirty} />;
+      return (
+        <FeederSettingsTab device={reported} onDirtyChange={setOwnDirty} />
+      );
     }
     if (ownSettings.length === 0) return null;
     return (

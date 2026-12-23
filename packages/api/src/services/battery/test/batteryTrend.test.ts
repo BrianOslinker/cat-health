@@ -94,6 +94,16 @@ describe('daysLeft', () => {
     near(left(readings), 75, 3);
   });
 
+  it('says nothing from the first reading after a charge', () => {
+    // 5 % a day down to 30 %, then full within the hour.
+    for (let since = 1; since <= 24; since += 1) {
+      const readings = hourly(288 + since, (hour) =>
+        hour <= 288 ? 90 - (hour * 5) / 24 : 100 - ((hour - 288) * 5) / 24,
+      );
+      assert.equal(left(readings), null, `${since} h after`);
+    }
+  });
+
   it('says nothing too soon, on a flat line, or while charging', () => {
     assert.equal(left([]), null);
     assert.equal(left(hourly(48, (hour) => 90 - hour / 4)), null);

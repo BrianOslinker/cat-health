@@ -55,7 +55,7 @@ import {
   type HeardBox,
   type HeardCheckIn,
 } from './heardBoxes.ts';
-import { ScaleFaultWatch, type ScaleFault } from './scaleFault.ts';
+import type { ScaleFault, ScaleFaultWatch } from './scaleFault.ts';
 
 const DAY_MS = 86_400_000;
 const VISIT_RECORD_TOPIC = 'visit/last';
@@ -73,6 +73,8 @@ export interface MqttLitterboxOptions {
   topicRoot: string;
   /** What the box said before this controller was made. */
   heard?: HeardBox;
+  /** Outlives the controller, so a restart does not forget a known fault. */
+  scale: ScaleFaultWatch;
   broker: Pick<MqttTransport, 'publish' | 'onConnected'>;
 }
 
@@ -96,7 +98,7 @@ export class MqttLitterboxController
     this.handleMessage(event);
   private heard: HeardCheckIn | undefined;
   private contact: BoxContact | null = null;
-  private readonly scale = new ScaleFaultWatch();
+  private readonly scale: ScaleFaultWatch;
   /** What the box last said, by a live check-in or its status, contact or none. */
   private saidAwake = false;
   private saidAsleep = false;
@@ -120,6 +122,7 @@ export class MqttLitterboxController
     this.storedContactMs = device.last_seen;
     this.deps = deps;
     this.options = options;
+    this.scale = options.scale;
     this.visits = new LitterboxVisitTracker(this.deviceId, {
       db: deps.db,
       eventBus: deps.eventBus,

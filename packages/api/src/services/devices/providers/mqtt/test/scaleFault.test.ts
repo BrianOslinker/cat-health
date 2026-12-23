@@ -31,6 +31,10 @@ describe('ScaleFaultWatch', () => {
     assert.equal(after([1000, 0, 0], [2250, 1, 0b0001]), null);
   });
 
+  it('says nothing of a few misses over days out of touch', () => {
+    assert.equal(after([1000, 0, 0], [91_000, 12, 0b0010]), null);
+  });
+
   it('cannot tell from one check-in', () => {
     assert.equal(after([2250, 1250, 0b0001]), null);
   });

@@ -84,6 +84,7 @@ async function open(path: string) {
     [
       { path: '/devices', element: <p>all devices</p> },
       { path: '/devices/:id', element: <DeviceDetails /> },
+      { path: '/settings/devices', element: <p>device settings</p> },
       { path: '/settings/devices/:id', element: <DeviceSettingsRedirect /> },
     ],
     { initialEntries: [path] },
@@ -108,6 +109,17 @@ describe('device settings', () => {
 
     await nameField();
     assert.equal(router.state.location.pathname, '/devices/7');
+  });
+
+  it('go back to the devices from their former address', async () => {
+    const { router, user } = await open('/settings/devices/7');
+    await nameField();
+
+    await user.click(screen.getAllByRole('button', { name: /Devices/ })[0]);
+
+    await waitFor(() =>
+      assert.equal(router.state.location.pathname, '/settings/devices'),
+    );
   });
 
   it('save a new name and stay on the tab', async () => {
@@ -140,6 +152,36 @@ describe('device settings', () => {
       ),
     );
     assert.deepEqual(patches, []);
+  });
+});
+
+describe("a device's own settings", () => {
+  const lidWeight = {
+    key: 'lid_weight',
+    label: { text: 'Lid Weight' },
+    group: 'config',
+    placement: 'setting',
+    type: { kind: 'number', min: 0, max: 1000, step: 1 },
+    value: 491,
+  };
+  const controls = { settings: [lidWeight], actions: [], procedures: [] };
+
+  it('keep an edit while the device reconnects after another save', async () => {
+    device = { ...DEVICE, controls };
+    const { user } = await open('/devices/7?tab=settings');
+    const lid = await screen.findByDisplayValue('491');
+    await user.clear(lid);
+    await user.type(lid, '600');
+
+    device = DEVICE;
+    await user.type(await nameField(), ' 2');
+    await user.click(
+      await screen.findByRole('button', { name: 'Save Changes' }),
+    );
+
+    await screen.findByDisplayValue('Hall box 2');
+    await waitFor(() => assert.equal(saveButton(), null));
+    assert.ok(screen.getByDisplayValue('600'));
   });
 });
 

@@ -29,6 +29,11 @@ describe('batteryEstimate', () => {
     ]);
   });
 
+  it('does not climb when the level is already below the reserve', () => {
+    const latest = { ...history.latest, percent: 7 };
+    assert.equal(batteryEstimate({ ...history, latest }), null);
+  });
+
   it('promises nothing before there is a pace', () => {
     assert.equal(batteryEstimate({ ...history, daysLeft: null }), null);
   });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import {
   DEFAULT_LITTERBOX_BOX_RULES,
@@ -815,6 +815,9 @@ describe('battery litter box over MQTT', () => {
         params: { sensors: '2' },
       });
       assert.equal(deviceAttentionTone(await signals()), 'now');
+
+      await integrationManager.reconcileDeviceController(deviceId);
+      assert.equal(deviceAttentionTone(await signals()), 'now');
     });
 
     it('does not count a box with a scale fault as working, nor as out of contact', async () => {
@@ -835,8 +838,16 @@ describe('battery litter box over MQTT', () => {
           url: `/api/pets/${pet.id}/litter-summary`,
         })
       ).json<LitterSummaryResponseDTO>();
+      mock.method(integrationManager, 'resolveLiveController', () => {
+        throw new Error('no controller');
+      });
+      const unreadable = await app.inject({
+        method: 'GET',
+        url: `/api/pets/${pet.id}/litter-summary`,
+      });
       await app.close();
 
+      assert.equal(unreadable.statusCode, 200);
       assert.equal((await presence()).status, 'online');
       assert.equal(summary.boxes[0].working, false);
       assert.equal(summary.boxes[0].scale_fault, true);

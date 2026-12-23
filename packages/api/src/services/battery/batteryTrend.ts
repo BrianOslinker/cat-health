@@ -138,7 +138,7 @@ function sinceCharge(levels: readonly Level[]): Level[] {
  * Days from `nowMs` until the battery needs charging, at its pace since it was
  * last charged or its pace of late, whichever is faster. Null until there are
  * enough days and a big enough drop to tell a pace from the gauge's wobble.
- * `readings` run oldest first.
+ * A battery just put on charge has no pace yet. `readings` run oldest first.
  */
 export function daysLeft(
   readings: readonly BatteryReading[],
@@ -147,6 +147,8 @@ export function daysLeft(
   const run = sinceCharge(smoothed(readings));
   const last = run.at(-1);
   if (!last) return null;
+  const newest = readings.findLast(({ percent }) => percent !== null);
+  if ((newest?.percent ?? 0) > last.percent + CHARGED_PERCENT) return null;
 
   const starts = [
     run[0],

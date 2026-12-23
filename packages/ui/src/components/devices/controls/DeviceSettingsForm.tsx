@@ -40,6 +40,7 @@ const DeviceSettingsForm: React.FC<DeviceSettingsFormProps> = ({
 
   React.useEffect(() => {
     onDirtyChange?.(isDirty);
+    return () => onDirtyChange?.(false);
   }, [isDirty, onDirtyChange]);
 
   // A discarded draft takes its refused fields with it.

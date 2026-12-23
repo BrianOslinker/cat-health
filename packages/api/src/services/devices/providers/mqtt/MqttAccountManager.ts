@@ -42,6 +42,7 @@ import {
 import { HeldCommandGate } from './HeldCommandGate.ts';
 import { HeardBoxes } from './heardBoxes.ts';
 import { MqttLitterboxController } from './MqttLitterboxController.ts';
+import { ScaleFaultWatch } from './scaleFault.ts';
 import { ProviderPermanentError } from '../../providerFailure.ts';
 
 const OFFLINE_ANNOUNCE_TIMEOUT_MS = 1_000;
@@ -68,6 +69,8 @@ export class MqttAccountManager implements AccountManager {
   private transport: MqttTransport | undefined;
   private readonly controllers = new Map<number, MqttLitterboxController>();
   private readonly heardBoxes: HeardBoxes;
+  /** What is known of each box's scale, by its node. */
+  private readonly scales = new Map<string, ScaleFaultWatch>();
   /** Settles once the broker has had time to replay what it retains. */
   private replayed: Promise<void> = Promise.resolve();
 
@@ -409,9 +412,12 @@ export class MqttAccountManager implements AccountManager {
       );
     }
     const node = boxNodeOf(device.config);
+    const scale = this.scales.get(node) ?? new ScaleFaultWatch();
+    this.scales.set(node, scale);
     const controller = new MqttLitterboxController(device, this.deps, {
       topicRoot: `${topicPrefixOf(this.config)}/${node}`,
       heard: this.heardBoxes.get(node),
+      scale,
       broker: this,
     });
     this.controllers.set(device.id, controller);

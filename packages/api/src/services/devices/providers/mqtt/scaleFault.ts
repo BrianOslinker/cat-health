@@ -6,6 +6,8 @@ const SENSORS = [1, 2, 3, 4];
 const MIN_CHECKS = 20;
 /** A stray miss is normal; this many since the last look is a loose wire. */
 const MIN_MISSED = 10;
+/** Stray misses add up while a box is out of touch, so a share counts too. */
+const MIN_MISSED_SHARE = 0.005;
 
 export interface ScaleFault {
   /** The sensors that did not answer; empty when the total made no sense. */
@@ -50,10 +52,12 @@ export class ScaleFaultWatch {
       this.last = since;
       return;
     }
-    this.current =
-      timeouts - since.timeouts >= MIN_MISSED
-        ? { sensors: sensorsIn(mask ?? 0) }
-        : null;
+    const missed = timeouts - since.timeouts;
+    const least = Math.max(
+      MIN_MISSED,
+      (checks - since.checks) * MIN_MISSED_SHARE,
+    );
+    this.current = missed >= least ? { sensors: sensorsIn(mask ?? 0) } : null;
     this.last = totals;
   }
 }

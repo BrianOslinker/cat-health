@@ -19,6 +19,7 @@ export function batteryEstimate({
   'from' | 'to' | 'latest' | 'daysLeft' | 'reservePercent'
 >): TimePoint[] | null {
   if (!daysLeft || latest === null || latest.percent === null) return null;
+  if (latest.percent <= reservePercent) return null;
   const start = { at: Date.parse(latest.at), value: latest.percent };
   const now = Date.parse(to);
   const emptyAt = now + daysLeft * DAY_MS;
