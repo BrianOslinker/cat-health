@@ -93,10 +93,12 @@ export async function loadLitterSummary(
     petId: number;
     now: Date;
     timezone: string;
+    /** Whether a box that is in contact says its scale is failing. */
+    hasScaleFault: (deviceId: number) => Promise<boolean>;
     onInvalidRow: (eventId: number) => void;
   },
 ) {
-  const { petId, now, timezone, onInvalidRow } = options;
+  const { petId, now, timezone, hasScaleFault, onInvalidRow } = options;
   const today = formatInTimeZone(now, timezone, 'yyyy-MM-dd');
   const firstShown = shiftDate(today, 1 - SHOWN_DAYS);
   const startOf = (date: string) => fromZonedTime(`${date}T00:00:00`, timezone);
@@ -172,13 +174,20 @@ export async function loadLitterSummary(
   const isUnseen = lastPee === null && goodDays.length >= NEVER_SEEN_AFTER_DAYS;
   const longGapHours = longPeeGapHours(ownPees, now, away);
 
-  const boxes = devices.map((device) => ({
-    deviceId: device.id,
-    name: device.name,
-    working: device.status === 'online',
-    lastSeen: device.last_seen === null ? null : new Date(device.last_seen),
-    sleeps: device.provider === 'mqtt',
-  }));
+  const boxes = await Promise.all(
+    devices.map(async (device) => {
+      const online = device.status === 'online';
+      const scaleFault = online && (await hasScaleFault(device.id));
+      return {
+        deviceId: device.id,
+        name: device.name,
+        working: online && !scaleFault,
+        scaleFault,
+        lastSeen: device.last_seen === null ? null : new Date(device.last_seen),
+        sleeps: device.provider === 'mqtt',
+      };
+    }),
+  );
   const shown = days.filter((day) => day.date >= firstShown);
   const todayTracked =
     shown.find((day) => day.date === today)?.tracked ?? false;

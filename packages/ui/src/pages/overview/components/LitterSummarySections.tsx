@@ -122,9 +122,7 @@ function Standing({ summary, wording }: SectionProps) {
           name: box.name,
           detail: wording.boxDetail(box),
           working: box.working,
-          status: box.working
-            ? t('litter_box.box_status_working')
-            : t('litter_box.box_status_offline'),
+          status: wording.boxStatus(box),
         }))}
       >
         <UnassignedRow summary={summary} wording={wording} />

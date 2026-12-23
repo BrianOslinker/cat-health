@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import {
+  DEVICE_SIGNAL_KEYS,
   LitterSummaryParamsSchema,
   LitterSummaryQuerySchema,
   LitterSummaryResponseSchema,
@@ -19,6 +20,20 @@ export const litterSummaryRoutes: FastifyPluginAsyncTypebox = async (
   fastify,
 ) => {
   const { db } = fastify;
+
+  const hasScaleFault = async (deviceId: number): Promise<boolean> => {
+    if (!fastify.hasDecorator('integrationManager')) return false;
+    const live =
+      await fastify.integrationManager.resolveLiveController(deviceId);
+    if (!live.ok) return false;
+    const signals = live.controller.getSignals?.() ?? [];
+    return signals.some(
+      ({ key, value }) =>
+        key === DEVICE_SIGNAL_KEYS.SCALE_FAULT &&
+        value.kind === 'flag' &&
+        value.on,
+    );
+  };
 
   fastify.get(
     '/:id/litter-summary',
@@ -44,6 +59,7 @@ export const litterSummaryRoutes: FastifyPluginAsyncTypebox = async (
         petId: pet.id,
         now: new Date(),
         timezone,
+        hasScaleFault,
         onInvalidRow: (eventId) =>
           request.log.error({ eventId }, 'Unreadable litterbox visit skipped'),
       });
@@ -72,6 +88,7 @@ function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
       device_id: box.deviceId,
       name: box.name,
       working: box.working,
+      scale_fault: box.scaleFault,
       last_seen: box.lastSeen?.toISOString() ?? null,
       sleeps: box.sleeps,
     })),

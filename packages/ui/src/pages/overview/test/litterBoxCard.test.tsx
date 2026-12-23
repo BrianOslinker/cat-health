@@ -37,6 +37,7 @@ const BOX = {
   device_id: 1,
   name: 'Hall box',
   working: true,
+  scale_fault: false,
   last_seen: NOW.toISOString(),
   sleeps: false,
 };
@@ -205,6 +206,18 @@ describe('LitterBoxCard', () => {
     await renderCard();
     assert.ok(await screen.findByText('Today is incomplete'));
     assert.ok(screen.getByText(/Hall box offline since/));
+  });
+
+  it('says the scale is failing of a box that is not offline', async () => {
+    summary = summaryOf({
+      today_incomplete: true,
+      boxes: [{ ...BOX, working: false, scale_fault: true }],
+    });
+    await renderCard();
+    assert.ok(await screen.findByText('Today is incomplete'));
+    assert.ok(screen.getByText(/Hall box has a scale fault/));
+    assert.equal(screen.queryByText(/offline/), null);
+    assert.equal(screen.queryByText(/working/), null);
   });
 
   it('puts a long time without a pee ahead of a usual count', async () => {

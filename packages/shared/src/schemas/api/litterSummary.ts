@@ -37,7 +37,10 @@ export type LitterPeeDTO = Static<typeof LitterPeeSchema>;
 export const LitterBoxStateSchema = Type.Object({
   device_id: Type.Integer(),
   name: Type.String(),
+  /** In contact, with a scale that reads. */
   working: Type.Boolean(),
+  /** In contact, but its scale keeps failing, so visits go unseen. */
+  scale_fault: Type.Boolean(),
   last_seen: orNull(Type.String({ format: 'date-time' })),
   /** Sleeps between check-ins rather than staying connected. */
   sleeps: Type.Boolean(),

@@ -255,20 +255,10 @@ export function useLitterWording(petName: string) {
       unnamed === 0
         ? []
         : [t('litter_box.unassigned_short', { count: unnamed })];
-    const offline = boxes.filter((box) => !box.working);
-    if (offline.length > 0) {
+    const failing = boxes.filter((box) => !box.working);
+    if (failing.length > 0) {
       return {
-        lines: [
-          ...offline.map(({ name, last_seen }) =>
-            last_seen
-              ? t('litter_box.box_offline', {
-                  name,
-                  time: formatMoment(last_seen),
-                })
-              : t('litter_box.box_offline_unknown', { name }),
-          ),
-          ...missing,
-        ],
+        lines: [...failing.map(failure), ...missing],
         isWorking: false,
       };
     }
@@ -282,6 +272,13 @@ export function useLitterWording(petName: string) {
     return { lines: [allWorking(boxes.length)], isWorking: true };
   };
 
+  const failure = ({ name, last_seen, scale_fault }: LitterBoxStateDTO) => {
+    if (scale_fault) return t('litter_box.box_scale_fault', { name });
+    return last_seen
+      ? t('litter_box.box_offline', { name, time: formatMoment(last_seen) })
+      : t('litter_box.box_offline_unknown', { name });
+  };
+
   const allWorking = (count: number) => {
     if (count === 1) return t('litter_box.box_working');
     if (count === 2) return t('litter_box.boxes_working_both');
@@ -289,12 +286,20 @@ export function useLitterWording(petName: string) {
   };
 
   const boxDetail = (box: LitterBoxStateDTO) => {
+    if (box.scale_fault) return t('litter_box.box_scale_fault_detail');
     if (box.last_seen === null) return t('litter_box.box_never');
     const time = formatMoment(box.last_seen);
     if (!box.working) return t('litter_box.box_no_contact', { time });
     return box.sleeps
       ? t('litter_box.box_checked_in', { time })
       : t('litter_box.box_always_on');
+  };
+
+  const boxStatus = ({ working, scale_fault }: LitterBoxStateDTO) => {
+    if (working) return t('litter_box.box_status_working');
+    return scale_fault
+      ? t('litter_box.box_status_scale_fault')
+      : t('litter_box.box_status_offline');
   };
 
   return {
@@ -305,6 +310,7 @@ export function useLitterWording(petName: string) {
     comparison,
     trust,
     boxDetail,
+    boxStatus,
     elapsed,
     formatDay,
     formatMoment,

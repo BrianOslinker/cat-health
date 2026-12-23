@@ -8,6 +8,7 @@ import {
   type GetBatteryHistoryResponseDTO,
   type GetDeviceResponseDTO,
   type GetDiscoveredDevicesResponseDTO,
+  type LitterSummaryResponseDTO,
 } from 'shared';
 
 import {
@@ -814,6 +815,32 @@ describe('battery litter box over MQTT', () => {
         params: { sensors: '2' },
       });
       assert.equal(deviceAttentionTone(await signals()), 'now');
+    });
+
+    it('does not count a box with a scale fault as working, nor as out of contact', async () => {
+      const at = secondsAt(Date.now());
+      await say(
+        `${NODE}/stats`,
+        checkIn({ at: at - 3600, checks: 1000, timeouts: 0 }),
+      );
+      await say(
+        `${NODE}/stats`,
+        checkIn({ at, checks: 2250, timeouts: 1250, missing_cells_mask: 2 }),
+      );
+      const pet = await insertPet(ctx.db, { name: 'Luna' });
+      const app = await createTestApp(ctx, { integrationManager });
+      const summary = (
+        await app.inject({
+          method: 'GET',
+          url: `/api/pets/${pet.id}/litter-summary`,
+        })
+      ).json<LitterSummaryResponseDTO>();
+      await app.close();
+
+      assert.equal((await presence()).status, 'online');
+      assert.equal(summary.boxes[0].working, false);
+      assert.equal(summary.boxes[0].scale_fault, true);
+      assert.equal(summary.today_incomplete, true);
     });
 
     it('leaves out the readings a box does not have', async () => {
