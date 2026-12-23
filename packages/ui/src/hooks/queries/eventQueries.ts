@@ -16,6 +16,7 @@ import {
   putEventAttachments,
   updateEvent,
   deleteEvent,
+  getEventById,
   getPetConfirmedEventMedia,
 } from '@/api/pets';
 
@@ -171,6 +172,14 @@ export function useDeleteEvent() {
       invalidateQueriesAfterEventPatch(queryClient);
       queryClient.invalidateQueries({ queryKey: ['event', eventId] });
     },
+  });
+}
+
+export function useEvent(eventId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['event', eventId],
+    queryFn: () => getEventById(eventId),
+    enabled,
   });
 }
 

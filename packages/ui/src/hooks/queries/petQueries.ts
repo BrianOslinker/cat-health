@@ -14,6 +14,7 @@ import {
   getPetWaterTrends,
   getPetFoodTrends,
   getPetLitterboxTrends,
+  getLitterSummary,
   getPetDietaryNeeds,
   getWeightStatuses,
   dismissWeightAlert,
@@ -181,6 +182,19 @@ export function usePetLitterboxTrends(
     queryFn: () => getPetLitterboxTrends(petId, requestQuery),
     enabled,
     placeholderData: keepPreviousData,
+  });
+}
+
+const LITTER_SUMMARY_REFRESH_MS = 5 * 60_000;
+
+/** Keyed under `litterboxTrends`, so whatever refreshes the visits refreshes this. */
+export function useLitterSummary(petId: number) {
+  const { timezone } = useRegionalPreferences();
+  return useQuery({
+    queryKey: ['litterboxTrends', petId, 'summary', timezone],
+    queryFn: () => getLitterSummary(petId, timezone),
+    enabled: petId > 0,
+    refetchInterval: LITTER_SUMMARY_REFRESH_MS,
   });
 }
 

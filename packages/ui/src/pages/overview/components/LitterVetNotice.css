@@ -1,0 +1,29 @@
+.litter-vet-notice {
+  display: flex;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 2px solid var(--color-text);
+  border-radius: var(--radius-2xl);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+
+  > svg {
+    flex: none;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .litter-vet-question {
+    font-size: var(--text-base);
+    font-weight: var(--font-semibold);
+    line-height: var(--line-height-tight);
+  }
+
+  .litter-vet-action {
+    margin-block: var(--space-2xs);
+    font-size: var(--text-lg);
+    font-weight: var(--font-bold);
+  }
+}

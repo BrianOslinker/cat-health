@@ -1,0 +1,143 @@
+.litter-day-grid {
+  --litter-mark-size: 0.75rem;
+  --litter-pee-ink: color-mix(
+    in srgb,
+    var(--color-litterbox-urination) var(--glyph-ink),
+    var(--color-text)
+  );
+  --litter-poop-ink: color-mix(
+    in srgb,
+    var(--color-litterbox-defecation) var(--glyph-ink),
+    var(--color-text)
+  );
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+
+  .litter-day-grid-plot {
+    display: flex;
+    min-width: 0;
+  }
+
+  .litter-day-grid-labels,
+  .litter-day-grid-column {
+    display: grid;
+    grid-template-rows: 4rem 2rem auto;
+    align-items: end;
+  }
+
+  .litter-day-grid-labels {
+    flex: none;
+    padding-right: var(--space-2xs);
+    font-size: var(--text-xs);
+    line-height: var(--line-height-tight);
+    color: var(--color-text-light);
+
+    span {
+      padding-bottom: var(--space-2xs);
+    }
+  }
+
+  .litter-day-grid-column {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+
+    &.box-added {
+      border-left: 2px dashed var(--color-text-light);
+    }
+  }
+
+  .litter-day-grid-untracked {
+    position: absolute;
+    inset: 0 1px var(--space-lg);
+  }
+
+  .litter-day-grid-marks {
+    position: relative;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: var(--space-3xs);
+    height: 100%;
+    padding-block: var(--space-2xs);
+    font-size: var(--text-2xs);
+    line-height: 1;
+    color: var(--color-text);
+
+    &.pee {
+      border-bottom: var(--border-thin);
+    }
+
+    /* The poop row is one mark high, so its marks sit side by side. */
+    &.poop {
+      flex-flow: row wrap-reverse;
+      justify-content: center;
+      align-content: flex-start;
+    }
+  }
+
+  .litter-day-grid-mark {
+    flex: none;
+    width: var(--litter-mark-size);
+    height: var(--litter-mark-size);
+    border: 2px solid var(--litter-pee-ink);
+    border-radius: var(--radius-full);
+    background: var(--color-litterbox-urination);
+
+    &.poop {
+      border-color: var(--litter-poop-ink);
+      border-radius: var(--radius-sm);
+      background: var(--color-litterbox-defecation);
+    }
+  }
+
+  .litter-day-grid-none {
+    display: inline-block;
+    width: 0.5rem;
+    height: 2px;
+    background: var(--color-text-light);
+  }
+
+  .litter-day-grid-footer {
+    padding-top: var(--space-2xs);
+    font-size: var(--text-xs);
+    line-height: var(--line-height-tight);
+    text-align: center;
+    white-space: nowrap;
+    color: var(--color-text-light);
+
+    &.today {
+      font-weight: var(--font-semibold);
+      color: var(--color-text);
+    }
+  }
+
+  .litter-day-grid-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2xs) var(--space-md);
+    font-size: var(--text-xs);
+    color: var(--color-text-light);
+
+    > span {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2xs);
+    }
+  }
+
+  .litter-day-grid-key {
+    display: inline-block;
+    width: 1rem;
+    height: var(--litter-mark-size);
+  }
+
+  .litter-day-grid-break {
+    display: inline-block;
+    height: var(--litter-mark-size);
+    border-left: 2px dashed var(--color-text-light);
+  }
+}

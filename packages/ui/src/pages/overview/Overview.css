@@ -2,7 +2,6 @@
   /* Stable chart regions for overview metric cards (loading + loaded) */
   --overview-weight-chart-min-height: 4.75rem;
   --overview-metric-bar-chart-min-height: 5.75rem;
-  --overview-litterbox-dot-chart-min-height: 5.5rem;
 
   width: 100%;
   min-width: 0;

@@ -1,0 +1,27 @@
+.fountain-note {
+  --card-padding: var(--space-md);
+
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
+
+  .card-header {
+    justify-content: flex-start;
+
+    svg {
+      color: color-mix(
+        in srgb,
+        var(--color-water) var(--glyph-ink),
+        var(--color-text)
+      );
+    }
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .fountain-note-limits {
+    font-size: var(--text-xs);
+    color: var(--color-text-light);
+  }
+}

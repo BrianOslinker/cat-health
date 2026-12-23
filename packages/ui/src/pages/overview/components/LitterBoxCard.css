@@ -1,0 +1,102 @@
+.litter-box-card {
+  --card-padding: var(--space-md);
+
+  .card-header {
+    justify-content: flex-start;
+  }
+
+  .litter-box-card-details {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    min-height: var(--control-height-lg);
+    margin-block: calc(-1 * var(--space-xs));
+    padding-left: var(--space-sm);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .litter-box-card-body {
+    display: grid;
+    gap: var(--space-md);
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      min-width: 0;
+    }
+  }
+
+  /* Two columns of the overview grid, once it has that many to give. */
+  @media (min-width: 1024px) {
+    grid-column: span 2;
+
+    .litter-box-card-body {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-xl);
+    }
+  }
+
+  .litter-box-card-note {
+    flex: 1;
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-light);
+  }
+
+  .litter-box-card-trust {
+    display: flex;
+    gap: var(--space-xs);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+
+    svg {
+      flex: none;
+      color: var(--color-text-light);
+    }
+
+    p {
+      margin: 0;
+    }
+
+    &.warning {
+      padding: var(--space-sm);
+      border-radius: var(--radius-lg);
+      background: color-mix(
+        in srgb,
+        var(--color-warning) 12%,
+        var(--color-surface)
+      );
+
+      svg {
+        color: color-mix(
+          in srgb,
+          var(--color-warning) var(--glyph-ink),
+          var(--color-text)
+        );
+      }
+    }
+  }
+
+  .litter-box-card-vet {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-height: var(--control-height-lg);
+    margin: auto calc(-1 * var(--card-padding)) calc(-1 * var(--card-padding));
+    padding: var(--space-sm) var(--card-padding);
+    border-top: 1px solid var(--color-border-hover);
+    font-size: var(--text-sm);
+    color: inherit;
+    text-decoration: none;
+
+    span {
+      flex: 1;
+    }
+
+    svg {
+      flex: none;
+    }
+  }
+}

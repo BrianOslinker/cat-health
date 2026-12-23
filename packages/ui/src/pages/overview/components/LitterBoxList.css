@@ -1,0 +1,29 @@
+.litter-box-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    padding-top: var(--space-sm);
+    border-top: var(--border-thin);
+    font-size: var(--text-sm);
+
+    > div > span {
+      display: block;
+      font-size: var(--text-xs);
+      line-height: var(--line-height-tight);
+      color: var(--color-text-light);
+    }
+
+    > :last-child {
+      flex: none;
+    }
+  }
+}

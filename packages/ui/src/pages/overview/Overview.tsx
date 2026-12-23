@@ -25,10 +25,11 @@ import { isPetOverviewActivityEvent } from '@/components/events/eventTimelineReg
 import EventDetailsModal from '@/components/events/EventDetailsModal';
 import LogFoodSheet from '@/components/events/log-food/LogFoodSheet';
 
+import { useFountainSummary } from '@/hooks/queries/fountainQueries';
 import WeightTrendCard from '@/pages/overview/components/WeightTrendCard';
 import WaterConsumptionCard from '@/pages/overview/components/WaterConsumptionCard';
 import FoodIntakeCard from '@/pages/overview/components/FoodIntakeCard';
-import LitterboxVisitsCard from '@/pages/overview/components/LitterboxVisitsCard';
+import LitterBoxCard from '@/pages/overview/components/LitterBoxCard';
 
 import './Overview.css';
 import type { GetEventListItemDTO } from 'shared';
@@ -38,6 +39,9 @@ const Overview: React.FC = () => {
   const navigate = useNavigate();
   const { pets, selectedPet, isLoading: isPetsLoading } = usePetContext();
   const { data: devices, isLoading: isDevicesLoading } = useDevices();
+  /* A shared fountain says nothing about one cat, so its total is a note on
+     the litter box page instead. */
+  const { data: fountain } = useFountainSummary();
   const petId = selectedPet?.id ?? 0;
   const showNoPetsEmpty = !isPetsLoading && pets.length === 0;
   const showNoDevicesEmpty =
@@ -141,13 +145,13 @@ const Overview: React.FC = () => {
           <WeightTrendCard petId={petId} isPending={isPetsLoading} />
         )}
         {showWidgetGrid && (
+          <LitterBoxCard petId={petId} isPending={isPetsLoading} />
+        )}
+        {showWidgetGrid && !fountain?.has_readings && (
           <WaterConsumptionCard petId={petId} isPending={isPetsLoading} />
         )}
         {showWidgetGrid && (
           <FoodIntakeCard petId={petId} isPending={isPetsLoading} />
-        )}
-        {showWidgetGrid && (
-          <LitterboxVisitsCard petId={petId} isPending={isPetsLoading} />
         )}
       </section>
       {!showNoPetsEmpty && (

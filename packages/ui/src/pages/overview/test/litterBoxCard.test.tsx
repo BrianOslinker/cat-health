@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { cleanup, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import i18n from 'i18next';
+import { MemoryRouter } from 'react-router';
+import { format, subDays } from 'date-fns';
+import {
+  createDefaultSettingsResponse,
+  type FountainSummaryResponseDTO,
+  type GetPetResponseDTO,
+  type LitterSummaryResponseDTO,
+} from 'shared';
+
+import LitterBoxCard from '../components/LitterBoxCard.tsx';
+import LitterSummarySections from '../components/LitterSummarySections.tsx';
+import apiClient from '@/api/apiClient';
+import { PetContext } from '@/contexts/PetContext';
+import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
+import en from '@/locales/en.json';
+import { ensureTestI18n, renderWithProviders } from '@/test/render.tsx';
+
+const MILO: GetPetResponseDTO = {
+  id: 1,
+  name: 'Milo',
+  breed: 'Ragdoll',
+  birth_date: null,
+  microchip: null,
+  sex: 'unknown',
+  altered: 'unknown',
+  presence: null,
+  closed_at: null,
+};
+
+const NOW = new Date();
+const BOX = {
+  device_id: 1,
+  name: 'Hall box',
+  working: true,
+  last_seen: NOW.toISOString(),
+  sleeps: false,
+};
+
+function summaryOf(
+  overrides: Partial<LitterSummaryResponseDTO> = {},
+): LitterSummaryResponseDTO {
+  return {
+    verdict: 'usual',
+    good_days: 40,
+    early_after_days: 14,
+    firm_after_days: 28,
+    first_estimate_on: null,
+    recent_pees: 11,
+    usual_pees: { min: 8, max: 14 },
+    today_incomplete: false,
+    last_pee: null,
+    last_poop: null,
+    boxes: [BOX, { ...BOX, device_id: 2, name: 'Attic box', sleeps: true }],
+    box_added_on: null,
+    days: Array.from({ length: 14 }, (_, index) => ({
+      date: format(subDays(NOW, 13 - index), 'yyyy-MM-dd'),
+      tracked: true,
+      pees: index === 13 ? 0 : 2,
+      poops: 1,
+    })),
+    pees: [],
+    totals: {
+      days: 13,
+      pees: 26,
+      poops: 13,
+      no_poop_days: 0,
+      measured_pees: 25,
+      ml: 1400,
+      typical_ml: 56,
+    },
+    unassigned: [],
+    ...overrides,
+  };
+}
+
+let summary = summaryOf();
+let isFailing = false;
+let fountain: FountainSummaryResponseDTO;
+
+/* Installed for the life of the process, so no request reaches the network. */
+apiClient.defaults.adapter = async (config) => {
+  if (isFailing) throw new Error('offline');
+  const answers: Record<string, unknown> = {
+    '/pets/1/litter-summary': summary,
+    '/fountain': fountain,
+  };
+  return {
+    data: answers[config.url ?? ''] ?? [],
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config,
+  };
+};
+
+const queryClients: QueryClient[] = [];
+
+beforeEach(() => {
+  summary = summaryOf();
+  isFailing = false;
+  fountain = { has_readings: true, yesterday_ml: 81, usual_ml: 78 };
+});
+
+afterEach(() => {
+  cleanup();
+  for (const client of queryClients.splice(0)) client.clear();
+});
+
+async function renderLitter(node: React.ReactNode) {
+  await ensureTestI18n();
+  i18n.addResourceBundle('en', 'translation', en, true, true);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClients.push(client);
+  client.setQueryData(['settings'], createDefaultSettingsResponse());
+  await renderWithProviders(
+    <QueryClientProvider client={client}>
+      <RegionalPreferencesProvider>
+        <PetContext.Provider
+          value={{
+            selectedPet: MILO,
+            setSelectedPet: () => {},
+            pets: [MILO],
+            allPets: [MILO],
+            isLoading: false,
+            error: null,
+          }}
+        >
+          <MemoryRouter>{node}</MemoryRouter>
+        </PetContext.Provider>
+      </RegionalPreferencesProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const renderCard = () => renderLitter(<LitterBoxCard petId={1} />);
+const renderPage = () => renderLitter(<LitterSummarySections pet={MILO} />);
+
+describe('LitterBoxCard', () => {
+  it('gives the count beside the usual range', async () => {
+    await renderCard();
+    assert.ok(await screen.findByText('About the usual'));
+    assert.ok(
+      screen.getByText(
+        '11 pees in the last 7 full days. The usual for Milo is 8 to 14.',
+      ),
+    );
+  });
+
+  it('counts the good days while it is learning', async () => {
+    summary = summaryOf({
+      verdict: 'learning',
+      good_days: 5,
+      recent_pees: null,
+      usual_pees: null,
+    });
+    await renderCard();
+    assert.ok(await screen.findByText(/5 of the first 14 good days done/));
+  });
+
+  it('calls an early range an estimate', async () => {
+    summary = summaryOf({ good_days: 20 });
+    await renderCard();
+    assert.ok(await screen.findByText('Close to the early estimate'));
+  });
+
+  it('says to look at the cat when there are fewer pees', async () => {
+    summary = summaryOf({ verdict: 'fewer', recent_pees: 3 });
+    await renderCard();
+    assert.ok(await screen.findByText('Fewer pees than usual'));
+    assert.ok(screen.getByText(/See how Milo is/));
+  });
+
+  it('puts an offline box ahead of a usual count', async () => {
+    summary = summaryOf({
+      today_incomplete: true,
+      boxes: [{ ...BOX, working: false }],
+    });
+    await renderCard();
+    assert.ok(await screen.findByText('Today is incomplete'));
+    assert.ok(screen.getByText(/Hall box offline since/));
+  });
+
+  it('does not let an offline box hide a count that is off', async () => {
+    summary = summaryOf({
+      verdict: 'fewer',
+      recent_pees: 3,
+      today_incomplete: true,
+      boxes: [{ ...BOX, working: false }],
+    });
+    await renderCard();
+    assert.ok(await screen.findByText('Fewer pees than usual'));
+    assert.ok(screen.getByText(/Hall box offline since/));
+  });
+
+  it('keeps the vet line when the visits cannot be loaded', async () => {
+    isFailing = true;
+    await renderCard();
+    assert.ok(await screen.findByText('Could not load litter box visits'));
+    assert.ok(screen.getByText('Call a vet now, day or night.'));
+  });
+});
+
+describe('LitterSummarySections', () => {
+  it('says how many pees the total covers', async () => {
+    await renderPage();
+    assert.ok(await screen.findByText(/covers 25 of 26 pees/));
+  });
+
+  it('offers to name the cat of a visit that has none', async () => {
+    summary = summaryOf({
+      unassigned: [
+        {
+          event_id: 7,
+          timestamp: NOW.toISOString(),
+          device_name: 'Attic box',
+        },
+      ],
+    });
+    await renderPage();
+    assert.ok(await screen.findByText('1 visit has no cat'));
+    assert.ok(screen.getByRole('button', { name: 'Choose cat' }));
+  });
+
+  it('says so when yesterday has no fountain total', async () => {
+    fountain = { has_readings: true, yesterday_ml: null, usual_ml: 78 };
+    await renderPage();
+    assert.ok(await screen.findByText('No fountain total for yesterday.'));
+  });
+
+  it('leaves the fountain out of a house that has none', async () => {
+    fountain = { has_readings: false, yesterday_ml: null, usual_ml: null };
+    await renderPage();
+    await screen.findByText('About the usual');
+    assert.equal(screen.queryByText('Fountain, all cats'), null);
+  });
+});

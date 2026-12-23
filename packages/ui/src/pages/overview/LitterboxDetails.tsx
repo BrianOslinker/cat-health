@@ -20,6 +20,7 @@ import {
   LitterboxTrendGrid,
   type LitterboxMetricChartSeries,
 } from '@/components/litterbox';
+import LitterSummarySections from './components/LitterSummarySections';
 import './LitterboxDetails.css';
 
 type TrendEvent = LitterboxTrendsResponseDTO['days'][number]['events'][number];
@@ -156,10 +157,7 @@ const LitterboxDetails: React.FC = () => {
       <AppHeader className="litterbox-details-header">
         <AppHeaderBar
           back={{ to: '/', label: t('navigation.overview') }}
-          title={t('litterbox_details.title')}
-          actions={rangeActions}
-          /* A date range and two steppers do not fit beside the title. */
-          actionsOwnRow
+          title={t('litter_box.page_title')}
         />
         {/*
           A detail page, so it keeps its title bar — but the pet strip still
@@ -171,6 +169,11 @@ const LitterboxDetails: React.FC = () => {
         </AppHeaderRow>
       </AppHeader>
 
+      <LitterSummarySections pet={selectedPet} />
+
+      <SectionHeader actions={rangeActions}>
+        {t('litter_box.history_title')}
+      </SectionHeader>
       <section className="litterbox-details-chart-grid">
         <section className="litterbox-details-chart-section litterbox-details-chart-section--wide">
           <SectionHeader className="litterbox-details-chart-header">
