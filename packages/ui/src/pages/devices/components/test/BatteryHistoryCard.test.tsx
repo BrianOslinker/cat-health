@@ -42,7 +42,10 @@ const show = (answer: GetBatteryHistoryResponseDTO) => {
       config,
     });
   };
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  /* A kept query's clean-up timer would hold the test run open. */
+  client = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity, retry: false } },
+  });
   renderWithProviders(
     <QueryClientProvider client={client}>
       <RegionalPreferencesProvider>
