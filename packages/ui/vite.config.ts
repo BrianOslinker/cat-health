@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import { VitePWA } from 'vite-plugin-pwa';
 
+import { SERVER_ONLY_PAGES } from './src/lib/serverOnlyPages';
+
 /** Rollup `manualChunks`: group `node_modules` by dependency family for caching and smaller per-file warnings. */
 function vendorFamilyChunk(moduleId: string): string | undefined {
   if (!moduleId.includes('node_modules')) {
@@ -177,7 +179,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png}'],
         // SPA fallback: serve cached index.html for any navigation that isn't a precached URL.
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: SERVER_ONLY_PAGES,
         // Explicitly drop precache entries left by older SW versions.
         cleanupOutdatedCaches: true,
         // Vite already content-hashes filenames — skip Workbox's extra cache-bust query param.
@@ -221,7 +223,8 @@ export default defineConfig({
                 maxAgeSeconds: 60 * 5, // 5 minutes
               },
               cacheableResponse: {
-                statuses: [0, 200],
+                // Not 0: that would keep a login redirect and replay it offline.
+                statuses: [200],
               },
               networkTimeoutSeconds: 10,
             },

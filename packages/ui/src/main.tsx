@@ -25,9 +25,12 @@ import AddEditFoodPage from './pages/settings/AddEditFoodPage.tsx';
 import DeviceSettingsRedirect from './pages/settings/devices/DeviceSettingsRedirect.tsx';
 import LitterboxRulesPage from './pages/settings/LitterboxRulesPage.tsx';
 
+import { removeSignInParamFromAddress } from './lib/expiredSignIn';
 import { petSelectorRouteHandle } from './router/routeHandle';
 
 import './index.css';
+
+removeSignInParamFromAddress();
 
 const router = createBrowserRouter(
   [
