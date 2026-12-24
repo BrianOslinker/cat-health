@@ -16,9 +16,9 @@ type DotType = LitterboxDotGridDot['type'];
 
 const DOT_PRIORITY: Record<DotType, number> = {
   unknown: 0,
-  defecation: 1,
-  urination: 2,
-  no_elimination: 3,
+  poop: 1,
+  pee: 2,
+  small: 3,
 };
 
 function getColumnFooterLabel(
@@ -45,19 +45,19 @@ function getColumnFooterLabel(
   };
 }
 
-function toDots(event: {
+const MARKS: Record<LitterboxUseEliminationType, readonly DotType[]> = {
+  urination: ['pee'],
+  defecation: ['poop'],
+  both: ['pee', 'poop'],
+  no_elimination: ['small'],
+  unknown: ['unknown'],
+};
+
+const toDots = (event: {
   type: LitterboxUseEliminationType;
   straining?: boolean;
-}): LitterboxDotGridDot[] {
-  if (event.type === 'both') {
-    return [
-      { type: 'urination', straining: event.straining },
-      { type: 'defecation', straining: event.straining },
-    ];
-  }
-
-  return [{ type: event.type, straining: event.straining }];
-}
+}): LitterboxDotGridDot[] =>
+  MARKS[event.type].map((type) => ({ type, straining: event.straining }));
 
 function createLitterboxDotColumns(
   days: LitterboxTrendsResponseDTO['days'],

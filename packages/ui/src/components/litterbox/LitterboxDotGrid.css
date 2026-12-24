@@ -1,8 +1,7 @@
 .litterbox-dot-grid {
   --litterbox-dot-grid-max-height: 100%;
-  --litterbox-dot-grid-dot-size: 0.9375rem;
+  --litter-mark-size: 0.9375rem;
   --litterbox-dot-grid-gap: var(--space-xs);
-  --litterbox-dot-grid-straining-ring: 2px;
 
   display: flex;
   align-items: flex-end;
@@ -11,7 +10,7 @@
   width: 100%;
   height: 100%;
   max-height: var(--litterbox-dot-grid-max-height);
-  min-height: var(--litterbox-dot-grid-dot-size);
+  min-height: var(--litter-mark-size);
 
   .litterbox-dot-grid-column {
     appearance: none;
@@ -46,7 +45,7 @@
   .litterbox-dot-grid-plot {
     flex: 1 1 auto;
     width: 100%;
-    min-height: var(--litterbox-dot-grid-dot-size);
+    min-height: var(--litter-mark-size);
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -59,7 +58,7 @@
     top: 0;
     left: 0;
     right: 0;
-    bottom: calc(-1 * var(--litterbox-dot-grid-straining-ring));
+    bottom: -2px;
     border-radius: var(--radius-md);
     pointer-events: none;
   }
@@ -76,18 +75,6 @@
   .litterbox-dot-grid-dot-wrap {
     position: relative;
     flex-shrink: 0;
-  }
-
-  .litterbox-dot-grid-dot {
-    display: block;
-    width: var(--litterbox-dot-grid-dot-size);
-    height: var(--litterbox-dot-grid-dot-size);
-    border-radius: var(--radius-full);
-  }
-
-  .litterbox-dot-grid-dot--straining {
-    box-shadow: 0 0 0 var(--litterbox-dot-grid-straining-ring)
-      var(--color-error);
   }
 
   .litterbox-dot-grid-overflow {
