@@ -94,7 +94,7 @@ describe("a box's history", () => {
     });
     assert.equal(groups.length, 2);
     assert.equal(screen.queryByText('Scale movement'), null);
-    assert.ok(screen.getByText('41g'));
+    assert.ok(screen.getByText('41 g'));
   });
 
   it('opens and closes a fold', async () => {

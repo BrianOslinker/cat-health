@@ -23,7 +23,7 @@ const WaterEvent: React.FC<EventComponentProps> = (props) => {
       className="water-event"
       icon={<GlassWater aria-hidden />}
       iconColor="var(--color-water)"
-      value={`${waterData.amount}ml`}
+      value={`${waterData.amount} ml`}
       valueClassName="water-event-value"
       title={t('overview.water_intake')}
     >
@@ -35,7 +35,7 @@ const WaterEvent: React.FC<EventComponentProps> = (props) => {
           title={t('overview.water_spill_excluded', { amount: excludedAmount })}
         >
           <DropletOff aria-hidden />
-          {excludedAmount}ml
+          {excludedAmount} ml
         </Timeline.MetaItem>
       )}
     </TimelineEventShell>

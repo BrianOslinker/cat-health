@@ -16,7 +16,7 @@ const FoodEvent: React.FC<EventComponentProps> = (props) => {
   // Scale-less feeders report no grams — the eating duration is the signal, so
   // leave the headline value empty and surface the time as meta instead.
   const value =
-    typeof foodData.amount === 'number' ? `${foodData.amount}g` : undefined;
+    typeof foodData.amount === 'number' ? `${foodData.amount} g` : undefined;
 
   return (
     <TimelineEventShell

@@ -172,7 +172,7 @@ describe('AnnotationWorkspace', () => {
     await renderWorkspace();
 
     assert.equal(selectOffering('Luna').value, 'pet:1');
-    assert.equal(selectOffering('Urination').value, 'urination');
+    assert.equal(selectOffering('Pee').value, 'urination');
     assert.equal(
       screen.getByLabelText('Very small amount').hasAttribute('checked'),
       false,
@@ -187,7 +187,7 @@ describe('AnnotationWorkspace', () => {
     const seen: boolean[] = [];
     await renderWorkspace((dirty) => seen.push(dirty));
 
-    await user.selectOptions(selectOffering('Defecation'), 'defecation');
+    await user.selectOptions(selectOffering('Poop'), 'defecation');
 
     await waitFor(() => assert.equal(seen.at(-1), true));
     assert.equal(saveButton().hasAttribute('disabled'), false);
@@ -202,7 +202,7 @@ describe('AnnotationWorkspace', () => {
     await renderWorkspace();
 
     await user.selectOptions(selectOffering('Jazz'), 'pet:2');
-    await user.selectOptions(selectOffering('Defecation'), 'defecation');
+    await user.selectOptions(selectOffering('Poop'), 'defecation');
     await user.click(screen.getByLabelText('Very small amount'));
     await user.click(saveButton());
 
@@ -229,7 +229,7 @@ describe('AnnotationWorkspace', () => {
     const analyze = screen.getByRole('button', { name: 'Analyze' });
     assert.equal(review.hasAttribute('disabled'), false);
 
-    await user.selectOptions(selectOffering('Defecation'), 'defecation');
+    await user.selectOptions(selectOffering('Poop'), 'defecation');
 
     await waitFor(() => assert.equal(review.hasAttribute('disabled'), true));
     assert.equal(analyze.hasAttribute('disabled'), true);
@@ -239,15 +239,13 @@ describe('AnnotationWorkspace', () => {
     const user = userEvent.setup();
     await renderWorkspace();
 
-    await user.selectOptions(selectOffering('Defecation'), 'defecation');
+    await user.selectOptions(selectOffering('Poop'), 'defecation');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     /* Cancel on a dirty visit asks first — the same prompt the tab shows when
        you try to switch visits with edits pending. */
     await user.click(screen.getByRole('button', { name: 'Discard' }));
 
-    await waitFor(() =>
-      assert.equal(selectOffering('Urination').value, 'urination'),
-    );
+    await waitFor(() => assert.equal(selectOffering('Pee').value, 'urination'));
     assert.equal(saveButton().hasAttribute('disabled'), true);
     assert.equal(writes.length, 0);
   });

@@ -28,7 +28,7 @@ const FoodServedEvent: React.FC<EventComponentProps> = (props) => {
       {...props}
       icon={<UtensilsCrossed aria-hidden />}
       iconColor="var(--color-food)"
-      value={`+${served.amount}g`}
+      value={`+${served.amount} g`}
       valueVariant="success"
       title={
         toppedUp ? t('overview.food_topped_up') : t('overview.food_served')
