@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
-import { createTimePath, type TimePoint } from './timePath';
+import { createTimeArea, createTimePath, type TimePoint } from './timePath';
 import { TimeLineContext, type TimeLineScale } from './timeLineScale';
 import './TimeLineChart.css';
 
@@ -28,8 +28,12 @@ const TimeLineChart = React.forwardRef<HTMLDivElement, TimeLineChartProps>(
   ) => {
     const min = ticks[0].value;
     const max = ticks[ticks.length - 1].value;
+    const gradientId = React.useId();
+    const frame = React.useMemo(
+      () => ({ from, to, min, max, width: WIDTH, height: HEIGHT }),
+      [from, to, min, max],
+    );
     const scale = React.useMemo((): TimeLineScale => {
-      const frame = { from, to, min, max, width: WIDTH, height: HEIGHT };
       return {
         points,
         from,
@@ -39,7 +43,7 @@ const TimeLineChart = React.forwardRef<HTMLDivElement, TimeLineChartProps>(
         leftOf: (at) => `${((at - from) / (to - from || 1)) * 100}%`,
         bottomOf: (value) => `${((value - min) / (max - min || 1)) * 100}%`,
       };
-    }, [points, from, to, min, max]);
+    }, [points, from, to, min, max, frame]);
     return (
       <div className={cn('time-line-chart', className)} ref={ref} {...props}>
         {ticks.map(({ value, label }) => (
@@ -58,7 +62,21 @@ const TimeLineChart = React.forwardRef<HTMLDivElement, TimeLineChartProps>(
           role="img"
           aria-label={spoken}
         >
-          <path d={scale.pathOf(points, gapMs)} />
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop className="time-line-chart-fill-top" offset="0%" />
+              <stop className="time-line-chart-fill-bottom" offset="100%" />
+            </linearGradient>
+          </defs>
+          <path
+            className="time-line-chart-area"
+            d={createTimeArea(points, frame, gapMs)}
+            fill={`url(#${gradientId})`}
+          />
+          <path
+            className="time-line-chart-line"
+            d={scale.pathOf(points, gapMs)}
+          />
         </svg>
         <TimeLineContext.Provider value={scale}>
           {children}

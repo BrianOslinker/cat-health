@@ -135,30 +135,32 @@ const WeightDetails: React.FC = () => {
         </>
       )}
 
-      <SectionHeader size="compact">{t('weight_page.history')}</SectionHeader>
-      <Card>
-        <CardContent aria-busy={isPlaceholderData}>
-          <SegmentedControl
-            aria-label={t('weight_page.range')}
-            options={RANGES.map((value) => ({
-              value: String(value),
-              label:
-                value === 'all'
-                  ? t('weight_page.all')
-                  : t('weight_page.days', { count: value }),
-            }))}
-            value={String(range)}
-            onValueChange={(value) => {
-              const chosen = RANGES.find((each) => String(each) === value);
-              if (chosen) setRange(chosen);
-            }}
-          />
-          {history()}
-        </CardContent>
-      </Card>
+      <section>
+        <SectionHeader size="compact">{t('weight_page.history')}</SectionHeader>
+        <Card>
+          <CardContent aria-busy={isPlaceholderData}>
+            <SegmentedControl
+              aria-label={t('weight_page.range')}
+              options={RANGES.map((value) => ({
+                value: String(value),
+                label:
+                  value === 'all'
+                    ? t('weight_page.all')
+                    : t('weight_page.days', { count: value }),
+              }))}
+              value={String(range)}
+              onValueChange={(value) => {
+                const chosen = RANGES.find((each) => String(each) === value);
+                if (chosen) setRange(chosen);
+              }}
+            />
+            {history()}
+          </CardContent>
+        </Card>
+      </section>
 
       {weighIns && weighIns.length > 0 && (
-        <>
+        <section>
           <SectionHeader size="compact">
             {t('weight_page.weigh_ins')}
           </SectionHeader>
@@ -172,7 +174,7 @@ const WeightDetails: React.FC = () => {
               <WeighInList key={`${petId}-${range}`} weighIns={weighIns} />
             </CardContent>
           </Card>
-        </>
+        </section>
       )}
     </div>
   );
