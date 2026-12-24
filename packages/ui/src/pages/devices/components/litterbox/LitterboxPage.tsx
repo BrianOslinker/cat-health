@@ -50,6 +50,7 @@ const SHOWN_ELSEWHERE: ReadonlySet<string> = new Set([
   DEVICE_SIGNAL_KEYS.LAST_SEEN,
   DEVICE_SIGNAL_KEYS.SLEEP,
   DEVICE_SIGNAL_KEYS.SCALE_FAULT,
+  DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY,
 ]);
 
 const NOT_INSIDE: ReadonlySet<unknown> = new Set([null, '', 'empty']);
@@ -73,6 +74,10 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
   const fault = signals.find(
     ({ key }) => key === DEVICE_SIGNAL_KEYS.SCALE_FAULT,
   );
+  const unsteady = signals.find(
+    ({ key }) => key === DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY,
+  );
+  const scaleTrouble = fault ?? unsteady;
   const readings = { entities, sensors };
   const catInside = !NOT_INSIDE.has(readingNamed(readings, 'State Machine'));
   const hasBattery = device.provider === 'mqtt';
@@ -120,7 +125,7 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
   ];
 
   const scaleStatus = () => {
-    if (fault) return <SignalValue value={fault.value} />;
+    if (scaleTrouble) return <SignalValue value={scaleTrouble.value} />;
     return offline ? undefined : t('devices.litterbox_page.scale_fine');
   };
 
@@ -130,6 +135,7 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
         offline={offline}
         lastSeen={device.last_seen}
         scaleFault={fault !== undefined}
+        scaleUnsteady={unsteady !== undefined}
         catInside={catInside}
       />
       <div className="litterbox-page-columns">
@@ -142,13 +148,13 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
           <FoldCard
             title={t('devices.litterbox_page.scale')}
             status={scaleStatus()}
-            open={fault !== undefined}
+            open={scaleTrouble !== undefined}
           >
             {scale ? (
               <LabelValueRows rows={scale.entities.map(entityRow)} />
             ) : (
               <p>
-                {fault
+                {scaleTrouble
                   ? t('devices.litterbox_page.scale_fault_detail')
                   : t('devices.litterbox_page.scale_fine_detail')}
               </p>

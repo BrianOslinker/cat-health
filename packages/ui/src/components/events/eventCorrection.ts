@@ -1,6 +1,7 @@
 import {
   eventCheckState,
   isPetGuessed,
+  isScaleMovement,
   type EventAttributionSourceDTO,
   type EventCauseDTO,
   type EventDataDTO,
@@ -14,7 +15,7 @@ import {
  * - `settled` — already answered; a pill in the meta line, never the band again.
  * - `manual` — you logged it, so nothing was guessed: no band.
  * - `none` — hardware knew (a microchip is not a guess), or the event is not
- *   about a pet at all. The absence is the design.
+ *   about a pet at all, as when only the scale moved. The absence is the design.
  *
  * The kinds decide what *asks* — the band and the settled pill. The Edit
  * affordance is not tiered by them: it lives in the overflow menu on every
@@ -63,7 +64,9 @@ export function deriveEventCorrection(
 
   // The matcher ran and came back under threshold. Asking "looks right?" about
   // a blank is the wrong question — the band asks for an assignment instead.
-  if (event.caused_by === 'unknown') return { kind: 'assign' };
+  if (event.caused_by === 'unknown') {
+    return { kind: isScaleMovement(event) ? 'none' : 'assign' };
+  }
 
   // A person named the pet, or reviewed the guess: either settles it.
   if (event.attributed_by === 'manual') return { kind: 'settled' };

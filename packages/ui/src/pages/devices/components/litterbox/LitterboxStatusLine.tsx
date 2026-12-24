@@ -9,6 +9,7 @@ interface LitterboxStatusLineProps {
   offline: boolean;
   lastSeen: string | null;
   scaleFault: boolean;
+  scaleUnsteady: boolean;
   catInside: boolean;
 }
 
@@ -17,6 +18,7 @@ export const LitterboxStatusLine: React.FC<LitterboxStatusLineProps> = ({
   offline,
   lastSeen,
   scaleFault,
+  scaleUnsteady,
   catInside,
 }) => {
   const { t } = useTranslation();
@@ -41,6 +43,13 @@ export const LitterboxStatusLine: React.FC<LitterboxStatusLineProps> = ({
   }
   if (scaleFault) {
     return <Callout>{t('devices.litterbox_page.scale_fault')}</Callout>;
+  }
+  if (scaleUnsteady) {
+    return (
+      <Callout tone="warning">
+        {t('devices.litterbox_page.scale_unsteady')}
+      </Callout>
+    );
   }
   if (catInside) {
     return (

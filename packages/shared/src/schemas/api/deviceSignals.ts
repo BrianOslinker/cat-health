@@ -64,6 +64,7 @@ export const SIGNAL_VALUE_WORDS = [
   'none_recorded',
   'check_sensors',
   'scale_no_reading',
+  'check_wiring',
 ] as const;
 export type SignalValueWord = (typeof SIGNAL_VALUE_WORDS)[number];
 

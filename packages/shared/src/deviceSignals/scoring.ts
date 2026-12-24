@@ -118,6 +118,8 @@ export const DEVICE_SIGNAL_KEYS = {
   BIN_MISSING: 'bin_missing',
   /** The scale under a litter box keeps failing to give a reading, so its weights are old. */
   SCALE_FAULT: 'scale_fault',
+  /** The scale under a litter box keeps moving with no cat on it, as a loose wire makes it do. */
+  SCALE_UNSTEADY: 'scale_unsteady',
   /**
    * A camera that still answers but produces no video: no live picture,
    * snapshots or recordings. Not recording switched off, which is `recording`.
@@ -244,6 +246,7 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
   [DEVICE_SIGNAL_KEYS.BIN_MISSING]: fault(92),
   /* Every weight and visit comes from the scale. */
   [DEVICE_SIGNAL_KEYS.SCALE_FAULT]: fault(94),
+  [DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY]: fault(91),
   [DEVICE_SIGNAL_KEYS.WATER_LEVEL]: {
     direction: 'lower',
     now: 10,

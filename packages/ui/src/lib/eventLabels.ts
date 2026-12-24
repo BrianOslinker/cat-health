@@ -1,4 +1,9 @@
-import type { EventType, LitterboxUseEliminationType } from 'shared';
+import {
+  isScaleMovement,
+  type EventType,
+  type GetEventListItemDTO,
+  type LitterboxUseEliminationType,
+} from 'shared';
 
 import type { TranslationKey } from '@/lib/translationKey';
 
@@ -6,7 +11,7 @@ import type { TranslationKey } from '@/lib/translationKey';
  * The name of each kind of event. Keyed by the full `EventType` union, so a new
  * event type without a title fails the build instead of rendering the key.
  */
-export const EVENT_TITLE_KEYS: Record<EventType, TranslationKey> = {
+const EVENT_TITLE_KEYS: Record<EventType, TranslationKey> = {
   weight_measurement: 'event_details.title_weight_measurement',
   water_intake: 'event_details.title_water_intake',
   litterbox_use: 'event_details.title_litterbox_use',
@@ -19,6 +24,14 @@ export const EVENT_TITLE_KEYS: Record<EventType, TranslationKey> = {
   intake_target: 'event_details.title_intake_target',
   weight_target: 'event_details.title_weight_target',
 };
+
+/** An event's name, which for a litter box record depends on what it held. */
+export function eventTitleKey(
+  event: Pick<GetEventListItemDTO, 'caused_by' | 'data'>,
+): TranslationKey {
+  if (isScaleMovement(event)) return 'events.scale_movement';
+  return EVENT_TITLE_KEYS[event.data.type];
+}
 
 /** What a litterbox visit left behind, as a label. */
 export const ELIMINATION_LABEL_KEYS: Record<

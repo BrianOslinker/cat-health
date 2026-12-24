@@ -113,6 +113,8 @@ export const LitterboxUseEventDataSchema = Type.Object({
     Type.Union([Type.Array(LitterboxAnalysisStatePeriodSchema), Type.Null()]),
   ),
   device_verdict: Type.Optional(LitterboxDeviceVerdictSchema),
+  /** Nothing as heavy as a cat was held on the scale. Only the server writes it. */
+  below_cat_weight: Type.Optional(Type.Literal(true)),
   /** The rules that judged the visit; absent on visits never judged by any. */
   analysis: Type.Optional(LitterboxAnalysisRecordSchema),
   time_uncertain: TimeUncertainSchema,

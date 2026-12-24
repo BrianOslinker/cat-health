@@ -65,6 +65,7 @@
     "litterbox_maintenance_litter_change": "Litter change",
     "litterbox_maintenance_litter_addition": "Litter added",
     "litterbox_maintenance_lifted": "Box lifted",
+    "scale_movement": "Scale movement",
     "pet_presence_home": "Returned home",
     "pet_presence_away": "Left home",
     "pet_presence_context_vet": "Vet",
@@ -808,6 +809,7 @@
     "title_intake_target": "Intake band",
     "title_litterbox_maintenance": "Litterbox maintenance",
     "title_litterbox_use": "Litterbox visit",
+    "fact_movement_length": "Length",
     "title_pet_presence": "Presence change",
     "title_water_intake": "Water intake",
     "title_weight_measurement": "Weight measurement",
@@ -983,6 +985,7 @@
       "offline_since": "Offline since {{time}}. Readings may be old.",
       "offline": "Offline. Readings may be old.",
       "scale_fault": "Scale fault. Visits may be missing.",
+      "scale_unsteady": "Scale unsteady, check the wiring. It keeps moving with no cat on it, so weights may be wrong.",
       "unknown_cat": "Unknown cat",
       "choose_cat": "Choose cat",
       "result_pee": "Pee",
@@ -1223,6 +1226,7 @@
       "bowl_missing": "Bowl missing",
       "bin_missing": "Bin missing",
       "scale_fault": "Scale fault",
+      "scale_unsteady": "Scale unsteady",
       "water_level": "Water",
       "water_freshness": "Water freshness",
       "filter_life": "Filter life",
@@ -1274,7 +1278,8 @@
         "firmware_build": "{{build}}",
         "none_recorded": "Not seen yet",
         "check_sensors": "Check sensor {{sensors}}",
-        "scale_no_reading": "No usable reading"
+        "scale_no_reading": "No usable reading",
+        "check_wiring": "Check the wiring"
       },
       "cells": {
         "food_wet": "Wet",

@@ -219,6 +219,8 @@ export const GetEventsQuerySchema = Type.Object({
   human_reviewed: Type.Optional(Type.Boolean()),
   /** Whether the pet is known: positively identified or reviewed by a person. */
   pet_confirmed: Type.Optional(Type.Boolean()),
+  /** What `isScaleMovement` says: true for those alone, false for the rest. */
+  scale_movement: Type.Optional(Type.Boolean()),
   /** Filters on `data.type` — e.g. `food_intake` for the log flow's recents. */
   eventType: Type.Optional(EventTypeSchema),
 });

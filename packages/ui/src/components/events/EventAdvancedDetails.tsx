@@ -1,10 +1,10 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GetEventListItemDTO } from 'shared';
+import { isScaleMovement, type GetEventListItemDTO } from 'shared';
 
 import { SheetPageHeader } from '@/components/ui/SheetPageHeader';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
-import { ELIMINATION_LABEL_KEYS, EVENT_TITLE_KEYS } from '@/lib/eventLabels';
+import { ELIMINATION_LABEL_KEYS, eventTitleKey } from '@/lib/eventLabels';
 
 import type { DecodedLitterboxRawData } from './decodeLitterboxRawData';
 import type { DecodedWaterRawData } from './decodeWaterRawData';
@@ -56,9 +56,9 @@ const EventAdvancedDetails: React.FC<EventAdvancedDetailsProps> = ({
    * "visit", because the σ column below is the number that decided it.
    */
   const kind =
-    event.data.type === 'litterbox_use'
+    event.data.type === 'litterbox_use' && !isScaleMovement(event)
       ? t(ELIMINATION_LABEL_KEYS[event.data.elimination_type ?? 'unknown'])
-      : t(EVENT_TITLE_KEYS[event.data.type]);
+      : t(eventTitleKey(event));
   const subtitle = [
     kind,
     formatEventTimeOfDay(new Date(event.timestamp), event.timestamp_precision),

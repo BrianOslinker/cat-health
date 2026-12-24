@@ -3,6 +3,7 @@ import type { Kysely, Selectable } from 'kysely';
 import {
   decodeLitterboxRawData,
   deriveLitterboxSampleRateHz,
+  type DecodedLitterboxRawData,
   type LitterboxRulesDTO,
   type LitterboxUseEliminationType,
 } from 'shared';
@@ -19,7 +20,9 @@ import type {
 } from '../../domain/events.ts';
 import { visitDataFrom } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
 import { analyzeVisit } from './analyzeVisit.ts';
+import { getLitterboxCandidateWeights } from './candidateWeights.ts';
 import { getCatCandidates, getLitterboxRules } from './litterboxRules.ts';
+import { belowCatWeight } from './scaleMovement.ts';
 import { shouldJudge } from './visitEligibility.ts';
 
 export interface ReidentifyLitterboxVisitsResult {
@@ -134,19 +137,56 @@ async function syncWeightReading(
   return true;
 }
 
+/** `existing` with `belowCatWeight` said again, by the cats' weights at `at`. */
+async function withWeightMark(
+  db: Kysely<Database>,
+  at: Date,
+  existing: LitterboxUseEventData,
+  decoded: DecodedLitterboxRawData,
+  sampleRateHz: number,
+): Promise<LitterboxUseEventData> {
+  const catWeights = await getLitterboxCandidateWeights(db, at);
+  const data = { ...existing };
+  delete data.below_cat_weight;
+  return {
+    ...data,
+    ...belowCatWeight(
+      {
+        weightsG: decoded.weights,
+        sampleRateHz,
+        catWeightsG: [...catWeights.values()],
+      },
+      decoded.deviceVisit?.trailer,
+    ),
+  };
+}
+
 async function rescoreVisit(
   db: Kysely<Database>,
   row: Selectable<EventTable>,
   rules: LitterboxRulesDTO,
 ): Promise<VisitOutcome> {
-  const existing = row.data;
-  if (existing.type !== 'litterbox_use') return { kind: 'skipped' };
+  if (row.data.type !== 'litterbox_use') return { kind: 'skipped' };
   const decoded = row.raw_data ? decodeLitterboxRawData(row.raw_data) : null;
-  if (!decoded?.weights.length || !shouldJudge(decoded)) {
+  if (!decoded?.weights.length) return { kind: 'skipped' };
+
+  const sampleRateHz = deriveLitterboxSampleRateHz(decoded, row.data.duration);
+  const existing = row.human_reviewed
+    ? row.data
+    : await withWeightMark(db, row.timestamp, row.data, decoded, sampleRateHz);
+  const markChanged = existing.below_cat_weight !== row.data.below_cat_weight;
+
+  if (!shouldJudge(decoded)) {
+    if (markChanged) {
+      await db
+        .updateTable('event')
+        .set({ data: existing })
+        .where('id', '=', row.id)
+        .execute();
+    }
     return { kind: 'skipped' };
   }
 
-  const sampleRateHz = deriveLitterboxSampleRateHz(decoded, existing.duration);
   const judge = async (judgeAsPetId: number | null) =>
     analyzeVisit({
       weightsG: decoded.weights,
@@ -196,7 +236,7 @@ async function rescoreVisit(
   const analysisChanged = litterboxDataAnalysisChanged(existing, data);
   const rulesChanged = !isDeepStrictEqual(existing.analysis, data.analysis);
 
-  if (petChanged || analysisChanged || rulesChanged) {
+  if (petChanged || analysisChanged || rulesChanged || markChanged) {
     await db
       .updateTable('event')
       .set({

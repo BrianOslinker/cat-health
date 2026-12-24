@@ -189,6 +189,22 @@ const UNWEIGHED_VISIT: GetEventListItemDTO = {
   },
 };
 
+/** The scale moved with nothing as heavy as a cat on it. */
+const SCALE_MOVEMENT: GetEventListItemDTO = {
+  ...GUESSED_VISIT,
+  id: 19,
+  pet_id: null,
+  caused_by: 'unknown',
+  attributed_by: null,
+  data: {
+    type: 'litterbox_use',
+    elimination_type: 'no_elimination',
+    elimination_weight: 0,
+    duration: 9,
+    below_cat_weight: true,
+  },
+};
+
 /** The hardware knew. Certainty has no question to ask. */
 const MICROCHIP_MEAL: GetEventListItemDTO = {
   ...BASE,
@@ -272,6 +288,7 @@ const ALL_EVENTS = [
   REVIEWED_VISIT,
   FILTERED_WATER,
   SCOOP,
+  SCALE_MOVEMENT,
 ];
 
 const FOODS: GetFoodDTO[] = [
@@ -746,6 +763,24 @@ describe('EventDetailsModal', () => {
     assert.ok(screen.getByRole('button', { name: 'Edit' }));
     /* One answer, not two: there is no guess to agree with. */
     assert.equal(screen.queryByRole('button', { name: 'Looks right' }), null);
+  });
+
+  it('asks for no cat when the scale only moved', async () => {
+    await renderModal(SCALE_MOVEMENT);
+
+    assert.ok(screen.getByRole('heading', { name: /Scale movement/ }));
+    assert.doesNotMatch(
+      screen.getByRole('dialog').textContent ?? '',
+      /which cat|Not identified/,
+    );
+  });
+
+  it('still lets a person name the cat of a scale movement', async () => {
+    const user = userEvent.setup();
+    await renderModal(SCALE_MOVEMENT);
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    assert.ok(screen.getByRole('menuitem', { name: 'Edit' }));
   });
 
   it('drops the band once the event is reviewed', async () => {

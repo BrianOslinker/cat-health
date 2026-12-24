@@ -17,9 +17,17 @@ import apiClient from '@/api/apiClient';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
 import { renderWithProviders } from '@/test/render.tsx';
 
-let events: unknown[] = [];
+let events: { timestamp: string }[] = [];
+let movements: { timestamp: string }[] = [];
 let posted: { url?: string; data: unknown }[] = [];
 let client: QueryClient;
+
+/** The server's list: a scale movement is in it unless it is left out. */
+const eventPage = (params?: { scale_movement?: boolean; limit?: number }) => {
+  const shown =
+    params?.scale_movement === false ? events : [...movements, ...events];
+  return { data: shown.slice(0, params?.limit), total: shown.length };
+};
 
 /* Installed for the life of the process, so no request reaches the network. */
 apiClient.defaults.adapter = (config) => {
@@ -28,7 +36,7 @@ apiClient.defaults.adapter = (config) => {
   }
   const answers = new Map<string | undefined, unknown>([
     ['/settings', createDefaultSettingsResponse()],
-    ['/events', { data: events, pagination: { total: events.length } }],
+    ['/events', eventPage(config.params)],
     ['/devices', []],
     ['/pets', [{ id: 1, name: 'Luna' }]],
   ]);
@@ -43,6 +51,7 @@ apiClient.defaults.adapter = (config) => {
 
 beforeEach(() => {
   events = [];
+  movements = [];
   posted = [];
 });
 
@@ -88,6 +97,12 @@ const scaleFault = signal('scale_fault', {
   on: true,
   key: 'devices.signals.values.check_sensors',
   params: { sensors: '2' },
+});
+
+const scaleUnsteady = signal('scale_unsteady', {
+  kind: 'flag',
+  on: true,
+  key: 'devices.signals.values.check_wiring',
 });
 
 const entity = (
@@ -206,6 +221,17 @@ describe('the status line of a litter box', () => {
     assert.ok(screen.getByText('A cat is inside'));
   });
 
+  it('says to check the wiring of a scale that keeps moving', async () => {
+    await showBox({ signals: [scaleUnsteady, litter] });
+    assert.ok(screen.getByText(/^Scale unsteady, check the wiring\./));
+  });
+
+  it('puts a scale fault ahead of an unsteady scale', async () => {
+    await showBox({ signals: [scaleUnsteady, scaleFault, litter] });
+    assert.ok(screen.getByText(/^Scale fault\./));
+    assert.equal(screen.queryByText(/^Scale unsteady/), null);
+  });
+
   it('puts being offline ahead of a scale fault', async () => {
     await showBox({ signals: [offline, scaleFault, litter] });
     assert.ok(screen.getByText(/^Offline since/));
@@ -258,6 +284,14 @@ describe('the last visit', () => {
     assert.ok(screen.getByText('This box today: Luna 1'));
   });
 
+  it('passes over a scale movement for the visit before it', async () => {
+    movements = [visit({ id: 2 }, { below_cat_weight: true })];
+    events = [visit({ pet_id: 1, caused_by: 'pet' })];
+    await showBox({});
+    assert.ok(await screen.findByText('This box today: Luna 1'));
+    assert.equal(screen.queryByRole('button', { name: 'Choose cat' }), null);
+  });
+
   it('asks for the cat of a visit that has none', async () => {
     events = [visit({})];
     await showBox({});
@@ -271,6 +305,13 @@ describe('the folded sections', () => {
     const scale = fold('Scale health');
     assert.equal(scale.open, true);
     assert.ok(within(scale).getByText('Check sensor 2'));
+  });
+
+  it('opens the scale when it is unsteady', async () => {
+    await showBox({ signals: [litter, scaleUnsteady] });
+    const scale = fold('Scale health');
+    assert.equal(scale.open, true);
+    assert.ok(within(scale).getByText('Check the wiring'));
   });
 
   it('keeps a reading the page knows nothing of', async () => {

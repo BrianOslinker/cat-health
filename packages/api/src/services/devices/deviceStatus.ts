@@ -8,6 +8,7 @@ import type {
 import type { Database } from '../../database/index.ts';
 import type { Device } from '../../database/types/DeviceTable.ts';
 import { attachLitterboxDeposits } from '../litterbox/depositsSignal.ts';
+import { attachUnsteadyScales } from '../litterbox/scaleMovement.ts';
 import type { DevicePresence } from './DevicePresence.ts';
 import { loadReachableDevices } from './deviceEnablement.ts';
 import { collectDeviceSignals } from './deviceSignals.ts';
@@ -38,7 +39,8 @@ export interface DeviceStatusSources {
 
 /**
  * Every reachable device with the status and signals the devices list shows:
- * what `collectDeviceSignals` reads, then the litterbox deposits.
+ * what `collectDeviceSignals` reads, then what the event log adds for a
+ * litterbox: its deposits, and a scale that keeps moving.
  */
 export async function loadDeviceStatuses(
   db: Kysely<Database>,
@@ -72,5 +74,6 @@ export async function loadDeviceStatuses(
   );
 
   await attachLitterboxDeposits(db, readings);
+  await attachUnsteadyScales(db, readings);
   return readings;
 }

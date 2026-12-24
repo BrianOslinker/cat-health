@@ -196,12 +196,18 @@ export async function getDeviceEvents(
   return data;
 }
 
+/** A box's visits, without the records of its scale moving. */
 export async function getDeviceVisits(
   deviceId: number,
   range: { limit?: number; startTime?: string },
 ) {
   const { data } = await apiClient.get<GetEventsResponseDTO>('/events', {
-    params: { device_id: deviceId, eventType: 'litterbox_use', ...range },
+    params: {
+      device_id: deviceId,
+      eventType: 'litterbox_use',
+      scale_movement: false,
+      ...range,
+    },
   });
   return data;
 }

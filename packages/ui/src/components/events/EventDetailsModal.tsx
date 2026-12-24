@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   ATTACHMENT_RELATION,
+  isScaleMovement,
   type EventDataDTO,
   type GetEventListItemDTO,
 } from 'shared';
@@ -48,7 +49,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
 import { causeLabelKey } from '@/lib/eventAttribution';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
-import { EVENT_TITLE_KEYS } from '@/lib/eventLabels';
+import { eventTitleKey } from '@/lib/eventLabels';
 
 import TimelapsePlayer from './TimelapsePlayer';
 import { buildTimelapseTimeline } from './buildTimelapseTimeline';
@@ -300,7 +301,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
    * English subject-verb grammar. The cat moved to where every other fact
    * about the event already lives.
    */
-  const title = t(EVENT_TITLE_KEYS[displayEvent.data.type]);
+  const title = t(eventTitleKey(displayEvent));
 
   const facts = buildEventFacts({ event: displayEvent, children, t });
 
@@ -309,7 +310,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
    * the headline — its glyph is the cat's own face, which is a better label
    * than any word for it.
    */
-  if (isPetEvent(displayEvent.data.type)) {
+  if (isPetEvent(displayEvent.data.type) && !isScaleMovement(displayEvent)) {
     facts.unshift({
       key: 'subject',
       tone:

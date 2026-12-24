@@ -124,6 +124,55 @@ describe('LitterboxVisitTracker', () => {
     );
   });
 
+  describe('a record no cat was matched to', () => {
+    const NO_CAT = {
+      cat_weight: 0,
+      waste_weight: 0,
+      type: 'no_elimination',
+      cat: -1,
+      periods: [],
+    };
+    const held = (grams: number, seconds: number) => [
+      0,
+      ...Array<number>(seconds * 10).fill(grams),
+      0,
+    ];
+    const marked = async (
+      samples: number[],
+      overrides: Parameters<typeof frameFor>[1],
+    ) => {
+      const { bytes, frame } = frameFor(samples, overrides);
+      await tracker.ingestFrame(frame, bytes);
+      const [event] = await deviceEvents();
+      assert.equal(event.pet_id, null);
+      return 'below_cat_weight' in event.data && event.data.below_cat_weight;
+    };
+    const brief = { long_enough: false, visit: null };
+
+    it('is marked when the scale only shifted', async () => {
+      assert.equal(await marked(held(1300, 14), { visit: NO_CAT }), true);
+    });
+
+    it('is marked when it was too brief to judge', async () => {
+      assert.equal(await marked(held(1300, 6), brief), true);
+    });
+
+    it('is not marked when a cat could have been there', async () => {
+      assert.equal(await marked(held(CAT_G, 6), brief), false);
+    });
+
+    it('is not marked when it is the tail of a longer sit', async () => {
+      const tail = { ...brief, continued: true };
+      assert.equal(await marked(held(300, 6), tail), false);
+    });
+
+    it('is not marked when some of its samples were lost', async () => {
+      const samples = held(300, 6);
+      const lossy = { ...brief, stored: samples.length - 1 };
+      assert.equal(await marked(samples, lossy), false);
+    });
+  });
+
   describe('a record from a device that has no clock', () => {
     /** The `data` of the one event a record was stored as. */
     const stored = async (

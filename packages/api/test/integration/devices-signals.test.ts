@@ -226,6 +226,54 @@ describe('device signals', () => {
     assert.equal(box.signals[0].display.kind, 'none');
   });
 
+  describe('an unsteady scale', () => {
+    const boxWithMovements = async (count: number, hoursAgo: number) => {
+      const account = await insertProviderAccount(ctx.db, {
+        provider: 'esphome',
+        name: `Box moved ${count} times, ${hoursAgo} h ago`,
+      });
+      const { id } = await insertDevice(ctx.db, {
+        provider_account_id: account.id,
+        external_id: `lb-moved-${count}-${hoursAgo}`,
+        type: 'litterbox',
+      });
+      for (let i = 0; i < count; i++) {
+        await insertLitterboxEvent(ctx.db, {
+          device_id: id,
+          pet_id: null,
+          elimination_type: 'no_elimination',
+          below_cat_weight: true,
+          timestamp: new Date(Date.now() - hoursAgo * HOUR + i * 60_000),
+        });
+      }
+      return id;
+    };
+    const unsteady = async (id: number) => {
+      const res = await app.inject({ method: 'GET', url: '/api/devices' });
+      return res
+        .json<GetDevicesResponseDTO>()
+        .find((device) => device.id === id)
+        ?.signals?.find(({ key }) => key === DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY);
+    };
+
+    it('is flagged after a burst of movements', async () => {
+      const id = await boxWithMovements(10, 3);
+      assert.deepEqual((await unsteady(id))?.value, {
+        kind: 'flag',
+        on: true,
+        key: 'devices.signals.values.check_wiring',
+      });
+    });
+
+    it('is not flagged for a few movements', async () => {
+      assert.equal(await unsteady(await boxWithMovements(9, 3)), undefined);
+    });
+
+    it('is no longer flagged half a day later', async () => {
+      assert.equal(await unsteady(await boxWithMovements(10, 13)), undefined);
+    });
+  });
+
   it('reports a never-reached device as unreachable, not as blank', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/devices' });
     const device = res

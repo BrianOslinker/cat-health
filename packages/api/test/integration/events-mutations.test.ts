@@ -867,6 +867,65 @@ describe('events API mutations', () => {
     assert.deepEqual(await ids('human'), [byHuman.id]);
   });
 
+  describe('scale movements', () => {
+    const at = (minute: number) =>
+      new Date(Date.UTC(2026, 6, 4, 10, minute)).toISOString();
+    const seed = async (
+      minute: number,
+      more: Partial<Parameters<typeof insertLitterboxEvent>[1]>,
+    ) =>
+      (
+        await insertLitterboxEvent(ctx.db, {
+          pet_id: null,
+          elimination_type: 'no_elimination',
+          below_cat_weight: true,
+          timestamp: new Date(at(minute)),
+          ...more,
+        })
+      ).id;
+    const listed = async (filter: string) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/events?startTime=${at(0)}&endTime=${at(59)}${filter}`,
+      });
+      assert.equal(res.statusCode, 200);
+      const { data, total } = res.json<GetEventsResponseDTO>();
+      assert.equal(total, data.length);
+      return data.map(({ id }) => id).sort((a, b) => a - b);
+    };
+
+    it('can be left out of a list, or asked for alone', async () => {
+      const pet = await insertPet(ctx.db, { name: 'Weighed Cat' });
+      const moved = await seed(1, {});
+      const visits = [
+        await seed(2, { below_cat_weight: false }),
+        await seed(3, { pet_id: pet.id }),
+        await seed(4, { elimination_type: 'urination' }),
+      ];
+
+      assert.deepEqual(await listed('&scale_movement=false'), visits);
+      assert.deepEqual(await listed('&scale_movement=true'), [moved]);
+      assert.deepEqual(await listed(''), [moved, ...visits]);
+    });
+
+    it('stay so when a client edit leaves the mark out', async () => {
+      const id = await seed(30, {});
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/api/events/${id}`,
+        payload: {
+          data: {
+            type: 'litterbox_use',
+            elimination_type: 'no_elimination',
+            elimination_weight: 0,
+            duration: 9,
+          },
+        },
+      });
+      assert.equal(res.json().data.below_cat_weight, true);
+    });
+  });
+
   it('writes, overwrites and clears the event note', async () => {
     const pet = await insertPet(ctx.db, { name: 'Noted Cat' });
     const event = await insertLitterboxEvent(ctx.db, { pet_id: pet.id });

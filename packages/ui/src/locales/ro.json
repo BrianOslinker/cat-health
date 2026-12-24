@@ -65,6 +65,7 @@
     "litterbox_maintenance_litter_change": "Schimbare litieră",
     "litterbox_maintenance_litter_addition": "Litieră adăugată",
     "litterbox_maintenance_lifted": "Litieră ridicată",
+    "scale_movement": "Mișcare a cântarului",
     "pet_presence_home": "S-a întors acasă",
     "pet_presence_away": "A plecat de acasă",
     "pet_presence_context_vet": "Veterinar",
@@ -766,6 +767,7 @@
     "title_intake_target": "Interval de consum",
     "title_litterbox_maintenance": "Întreținere litieră",
     "title_litterbox_use": "Vizită litieră",
+    "fact_movement_length": "Durată",
     "title_pet_presence": "Schimbare prezență",
     "title_water_intake": "Consum de apă",
     "title_weight_measurement": "Măsurare greutate",
@@ -914,6 +916,7 @@
       "offline_since": "Deconectată din {{time}}. Citirile pot fi vechi.",
       "offline": "Deconectată. Citirile pot fi vechi.",
       "scale_fault": "Defecțiune cântar. Pot lipsi vizite.",
+      "scale_unsteady": "Cântar instabil, verifică firele. Se mișcă des fără pisică, deci greutățile pot fi greșite.",
       "unknown_cat": "Pisică necunoscută",
       "choose_cat": "Alege pisica",
       "result_pee": "Urină",
@@ -1074,6 +1077,7 @@
       "bowl_missing": "Bol lipsă",
       "bin_missing": "Coș lipsă",
       "scale_fault": "Defecțiune cântar",
+      "scale_unsteady": "Cântar instabil",
       "water_level": "Apă",
       "water_freshness": "Prospețime apă",
       "filter_life": "Durată filtru",
@@ -1122,7 +1126,8 @@
         "firmware_build": "{{build}}",
         "none_recorded": "Încă nedetectată",
         "check_sensors": "Verifică senzorul {{sensors}}",
-        "scale_no_reading": "Nicio citire utilizabilă"
+        "scale_no_reading": "Nicio citire utilizabilă",
+        "check_wiring": "Verifică firele"
       },
       "cells": {
         "food_wet": "Umedă",

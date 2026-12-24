@@ -27,8 +27,10 @@ import {
 } from '../devices/providers/esphome/StateAnalyzer.ts';
 import { recordDeviceEvent } from '../events/recordDeviceEvent.ts';
 import { analyzeVisit } from './analyzeVisit.ts';
+import { getLitterboxCandidateWeights } from './candidateWeights.ts';
 import { getDepositsSinceScoop } from './depositsSinceScoop.ts';
 import { getCatCandidates, getLitterboxRules } from './litterboxRules.ts';
+import { belowCatWeight } from './scaleMovement.ts';
 import {
   MAINTENANCE_KINDS,
   shouldJudge,
@@ -382,6 +384,11 @@ export class LitterboxVisitTracker {
       log(`already recorded as event ${existing.id}`);
       return 'duplicate';
     }
+    const sampleRateHz = deriveLitterboxSampleRateHz(frame);
+    const catWeights = await getLitterboxCandidateWeights(
+      this.deps.db,
+      startTime,
+    );
     await recordDeviceEvent(this.deps, {
       deviceId: this.deviceId,
       timestamp: startTime,
@@ -392,8 +399,16 @@ export class LitterboxVisitTracker {
           ? 0
           : Math.round(Math.max(0, frame.weights[frame.weights.length - 1])),
         duration: frame.trailer.duration,
-        sample_rate_hz: deriveLitterboxSampleRateHz(frame),
+        sample_rate_hz: sampleRateHz,
         segments: null,
+        ...belowCatWeight(
+          {
+            weightsG: frame.weights,
+            sampleRateHz,
+            catWeightsG: [...catWeights.values()],
+          },
+          frame.trailer,
+        ),
         ...timeCertainty(frame.trailer),
       },
       raw_data: await rawData(),
@@ -665,10 +680,11 @@ export class LitterboxVisitTracker {
     deviceVerdict?: LitterboxDeviceVerdict;
   }): Promise<number> {
     const rules = await getLitterboxRules(this.deps.db, this.deviceId);
+    const cats = await getCatCandidates(this.deps.db, visit.startTime, rules);
     const analysis = analyzeVisit({
       weightsG: visit.weightsG,
       sampleRateHz: visit.sampleRateHz,
-      cats: await getCatCandidates(this.deps.db, visit.startTime, rules),
+      cats,
       box: rules.box,
     });
     const { petId, catWeightG } = analysis;
@@ -690,6 +706,11 @@ export class LitterboxVisitTracker {
         duration: visit.durationS,
         ...(visit.deviceVerdict ? { device_verdict: visit.deviceVerdict } : {}),
         ...visit.timeCertainty,
+        ...belowCatWeight({
+          weightsG: visit.weightsG,
+          sampleRateHz: visit.sampleRateHz,
+          catWeightsG: cats.map(({ weightG }) => weightG),
+        }),
       },
       analysis,
       visit.sampleRateHz,

@@ -72,6 +72,7 @@ import { reidentifyLitterboxVisits } from '../services/litterbox/reidentifyLitte
 import { exactBodyValidator } from '../schemaCompilers.ts';
 import { getBatteryHistory } from '../services/battery/batteryHistory.ts';
 import { attachLitterboxDeposits } from '../services/litterbox/depositsSignal.ts';
+import { attachUnsteadyScales } from '../services/litterbox/scaleMovement.ts';
 import { collectDeviceSignals } from '../services/devices/deviceSignals.ts';
 import type {
   DeviceController,
@@ -505,11 +506,13 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     }
   }
 
-  /** `attachLitterboxDeposits`, for the devices the list still shows signals on. */
-  function enrichLitterboxDeposits(devices: GetDeviceResponseDTO[]) {
+  /** What the event log says of a litterbox, for the devices the list still shows signals on. */
+  async function enrichLitterboxes(devices: GetDeviceResponseDTO[]) {
     // Runs after `mapDevice`, so it has to ask `isDeviceReachable` again:
     // `collectDeviceSignals` left the list it appends to empty for a reason.
-    return attachLitterboxDeposits(db, devices.filter(isDeviceReachable));
+    const reachable = devices.filter(isDeviceReachable);
+    await attachLitterboxDeposits(db, reachable);
+    await attachUnsteadyScales(db, reachable);
   }
 
   const mapAccount = (account: ProviderAccount): ProviderAccountDTO => {
@@ -950,7 +953,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       );
       await Promise.all([
         enrichReferenceMedia(mapped),
-        enrichLitterboxDeposits(mapped),
+        enrichLitterboxes(mapped),
       ]);
       return mapped;
     },
@@ -1119,7 +1122,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       mapped.recognition = toRecognitionLink(device);
       await Promise.all([
         enrichReferenceMedia([mapped]),
-        enrichLitterboxDeposits([mapped]),
+        enrichLitterboxes([mapped]),
       ]);
       return mapped;
     },

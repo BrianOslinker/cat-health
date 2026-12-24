@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Droplets, Toilet } from 'lucide-react';
+import { Droplets, Scale, Toilet } from 'lucide-react';
 import { StatusPill } from '@/components/ui/StatusPill';
 import type { TimelineVariant } from '@/components/ui/Timeline';
 import type { EventComponentProps } from './types';
@@ -8,7 +8,11 @@ import EventDuration from './meta/EventDuration';
 import EventAnnotated from './meta/EventAnnotated';
 import PoopIcon from '../icons/PoopIcon';
 import SplitIcon from '../icons/SplitIcon';
-import { LITTERBOX_SAMPLE_HZ, type LitterboxUseEliminationType } from 'shared';
+import {
+  isScaleMovement,
+  LITTERBOX_SAMPLE_HZ,
+  type LitterboxUseEliminationType,
+} from 'shared';
 import { eliminationBadgeRowsFromSegments } from '@/lib/litterboxEliminationBadges';
 import { hasPersistedLitterboxAnnotation } from '@/types/litterbox';
 import type { TranslationKey } from '@/lib/translationKey';
@@ -62,6 +66,19 @@ const LitterboxEvent: React.FC<EventComponentProps> = (props) => {
   );
 
   if (!litterboxData) return null;
+
+  if (isScaleMovement(props.event)) {
+    return (
+      <TimelineEventShell
+        {...props}
+        icon={<Scale aria-hidden />}
+        iconColor="var(--color-text-muted)"
+        title={t('events.scale_movement')}
+      >
+        <EventDuration duration={litterboxData.duration} />
+      </TimelineEventShell>
+    );
+  }
 
   const eliminationType = litterboxData.elimination_type ?? 'unknown';
   const Icon = ICON_MAP[eliminationType];

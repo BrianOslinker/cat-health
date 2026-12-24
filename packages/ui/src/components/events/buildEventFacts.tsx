@@ -15,10 +15,11 @@ import {
 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import * as React from 'react';
-import type {
-  GetEventChildDTO,
-  GetEventListItemDTO,
-  LitterboxUseEliminationType,
+import {
+  isScaleMovement,
+  type GetEventChildDTO,
+  type GetEventListItemDTO,
+  type LitterboxUseEliminationType,
 } from 'shared';
 
 import { ELIMINATION_LABEL_KEYS } from '@/lib/eventLabels';
@@ -109,6 +110,17 @@ export function buildEventFacts({
           ? weightChild.data.weight
           : null;
       const duration = formatDuration(data.duration);
+      const howLong: EventFact = {
+        key: 'in-the-box',
+        glyph: <Clock aria-hidden />,
+        tone: 'neutral',
+        value: duration.value,
+        unit: duration.unit,
+        label: t('event_details.fact_in_the_box'),
+      };
+      if (isScaleMovement(event)) {
+        return [{ ...howLong, label: t('event_details.fact_movement_length') }];
+      }
       const eliminationType = data.elimination_type ?? 'unknown';
       const EliminationGlyph = ELIMINATION_ICONS[eliminationType];
       return [
@@ -159,14 +171,7 @@ export function buildEventFacts({
               },
             ]
           : []),
-        {
-          key: 'in-the-box',
-          glyph: <Clock aria-hidden />,
-          tone: 'neutral',
-          value: duration.value,
-          unit: duration.unit,
-          label: t('event_details.fact_in_the_box'),
-        },
+        howLong,
       ];
     }
 

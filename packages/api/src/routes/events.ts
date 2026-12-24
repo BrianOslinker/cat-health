@@ -39,6 +39,7 @@ import { MediaManager } from '../services/media/MediaManager.ts';
 import { reconcileFoodIntakeDerived } from '../services/food/enrichFoodIntake.ts';
 import { computeLitterboxAnalysisData } from '../services/devices/providers/esphome/analyzeLitterboxUse.ts';
 import { loadLitterboxTrends } from '../services/litterbox/litterboxAnalytics.ts';
+import { scaleMovementRow } from '../services/litterbox/scaleMovement.ts';
 import {
   buildFoodTrends,
   buildWaterTrends,
@@ -137,6 +138,7 @@ function eventListQueries(
     includeChildren = false,
     human_reviewed,
     pet_confirmed,
+    scale_movement,
     eventType,
   } = filters;
 
@@ -195,6 +197,11 @@ function eventListQueries(
     matching = matching.where((eb) =>
       pet_confirmed ? confirmed(eb) : eb.not(confirmed(eb)),
     );
+  }
+
+  if (scale_movement !== undefined) {
+    const moved = scaleMovementRow();
+    matching = matching.where((eb) => (scale_movement ? moved : eb.not(moved)));
   }
 
   // Asking for a type gets that type; a plain list is of what happened.

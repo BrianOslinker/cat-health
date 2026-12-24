@@ -391,6 +391,30 @@ describe('devices API litterbox reidentify', () => {
   const shortAt = new Date('2026-05-01T12:00:00.000Z');
   const longAt = new Date('2026-05-01T13:00:00.000Z');
 
+  it('marks a past record too brief to judge that held no cat', async () => {
+    const samples = [0, ...Array<number>(60).fill(1200), 0];
+    const { bytes } = frameFor(samples, { long_enough: false, visit: null });
+    const record = await insertLitterboxEvent(ctx.db, {
+      pet_id: null,
+      device_id: deviceId,
+      timestamp: shortAt,
+      elimination_type: 'no_elimination',
+      raw_data: Buffer.from(
+        encodeLitterboxRawData({
+          version: LITTERBOX_RAW_DATA_VERSION_3,
+          startTimeMs: shortAt.getTime(),
+          context: {},
+          frame: bytes,
+        }),
+      ),
+    });
+
+    await rescore();
+
+    const after = litterboxData(await readVisit(record.id));
+    assert.equal(after.below_cat_weight, true);
+  });
+
   it('leaves a continued record unassigned and unscored', async () => {
     const { bytes } = frameFor(visitWeights(), {
       continued: true,
