@@ -22,7 +22,7 @@
     "defecation": "Poop",
     "urination": "Pee",
     "both": "Pee and poop",
-    "no_elimination": "Nothing left",
+    "no_elimination": "Little or nothing left",
     "check_mark_label_pet_identified": "Pet identified",
     "check_mark_label_reviewed": "Reviewed",
     "annotated": "Annotated",
@@ -222,9 +222,9 @@
     "none_recorded_today": "none recorded today",
     "day_spoken_small": "little or nothing left {{small}}",
     "days_break": "The boxes changed on {{date}}, so don't compare across the line.",
-    "legend_nothing_left": "nothing left",
+    "legend_nothing_left": "little or nothing left",
     "legend_unknown": "not identified",
-    "legend_ringed": "ringed: little or nothing left"
+    "legend_ringed": "ringed: very small amount"
   },
   "litterbox_details": {
     "title": "Litterbox visits",
@@ -961,7 +961,6 @@
       "account_disabled": "Account disabled"
     },
     "litterbox_page": {
-      "overfull": "Litter above full",
       "overfull_help": "That's more than this box holds when full. Check that nothing else is on the scale. The next scoop or top-up usually corrects the reading.",
       "label_now": "Right now",
       "label_box": "Box",
@@ -1005,7 +1004,7 @@
       "result_pee": "Pee",
       "result_poop": "Poop",
       "result_both": "Pee and poop",
-      "result_nothing": "Nothing left",
+      "result_nothing": "Little or nothing left",
       "result_unknown": "Result not known",
       "seconds_one": "{{count}} second",
       "seconds_other": "{{count}} seconds",
@@ -1271,6 +1270,7 @@
       "video_fault": "Video fault",
       "due": {
         "litter_remaining": "Litter low",
+        "litter_overfull": "Litter above full",
         "waste": "Time to scoop",
         "deep_clean": "Deep clean due",
         "battery": "Battery low",
@@ -1488,6 +1488,7 @@
     "days_left_one": "Needs charging in about {{count}} day at this pace",
     "days_left_other": "Needs charging in about {{count}} days at this pace",
     "charge_now": "Charge it now",
+    "charge_now_silent": "Charge it now. No reading since {{time}}",
     "days_left_unknown": "Days left will show after a few days and a 5% drop",
     "too_soon": "Too soon to estimate",
     "silent": "No reading since {{time}}",

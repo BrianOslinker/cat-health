@@ -178,6 +178,27 @@ describe('BatteryHistoryCard', () => {
     assert.equal(screen.queryByText('Too soon to estimate'), null);
   });
 
+  it('says to charge a box that ran flat and went silent', async () => {
+    show(
+      history({
+        daysLeft: null,
+        silentSince: '2026-12-10T10:00:00.000Z',
+        latest: { at: '2026-12-10T10:00:00.000Z', volts: 3.3, percent: 3 },
+      }),
+    );
+    await screen.findByText(/^Charge it now\. No reading since .*Dec/);
+  });
+
+  it('goes by the level it shows', async () => {
+    show(
+      history({
+        daysLeft: null,
+        latest: { at: '2026-12-21T10:00:00.000Z', volts: 3.5, percent: 10.04 },
+      }),
+    );
+    await screen.findByText('Charge it now');
+  });
+
   it('says when a silent box was last read, and when to charge now', async () => {
     show(history({ daysLeft: null, silentSince: '2026-12-10T10:00:00.000Z' }));
     await screen.findByText(/^No reading since .*Dec/);

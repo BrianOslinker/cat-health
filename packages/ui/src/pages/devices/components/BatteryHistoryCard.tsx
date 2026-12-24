@@ -37,6 +37,9 @@ const levelsOf = ({ points }: GetBatteryHistoryResponseDTO): TimePoint[] =>
     percent === null ? [] : [{ at: Date.parse(at), value: percent }],
   );
 
+/** A level as the card shows it, so that what it says of one agrees with it. */
+const asShown = (percent: number) => Math.round(percent * 10) / 10;
+
 const CHARGE_ICON = <Zap size={14} aria-hidden="true" />;
 
 /** A battery box's level over time, and how long it may last. */
@@ -73,15 +76,16 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     latest,
     reservePercent,
   }: GetBatteryHistoryResponseDTO) => {
-    if (silentSince !== null) {
-      return t('battery_history.silent', {
-        time: formatDateTime(new Date(silentSince)),
-      });
-    }
     const isDue =
       latest !== null &&
       latest.percent !== null &&
-      latest.percent <= reservePercent;
+      asShown(latest.percent) <= reservePercent;
+    if (silentSince !== null) {
+      const time = formatDateTime(new Date(silentSince));
+      return isDue
+        ? t('battery_history.charge_now_silent', { time })
+        : t('battery_history.silent', { time });
+    }
     if (isDue) return t('battery_history.charge_now');
     if (daysLeft === null) return null;
     const count = Math.round(daysLeft);

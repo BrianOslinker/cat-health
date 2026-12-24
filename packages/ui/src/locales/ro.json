@@ -22,7 +22,7 @@
     "defecation": "Fecale",
     "urination": "Urină",
     "both": "Urină și fecale",
-    "no_elimination": "Nimic lăsat",
+    "no_elimination": "Puțin sau nimic",
     "check_mark_label_pet_identified": "Animal identificat",
     "check_mark_label_reviewed": "Verificat",
     "annotated": "Adnotat",
@@ -231,9 +231,9 @@
     "none_recorded_today": "nimic înregistrat azi",
     "day_spoken_small": "puțin sau nimic {{small}}",
     "days_break": "Litierele s-au schimbat pe {{date}}, deci nu compara peste linie.",
-    "legend_nothing_left": "nimic lăsat",
+    "legend_nothing_left": "puțin sau nimic",
     "legend_unknown": "neidentificat",
-    "legend_ringed": "cu inel: puțin sau nimic"
+    "legend_ringed": "cu inel: cantitate foarte mică"
   },
   "litterbox_details": {
     "title": "Vizite la litieră",
@@ -892,7 +892,6 @@
   },
   "devices": {
     "litterbox_page": {
-      "overfull": "Așternut peste plin",
       "overfull_help": "E mai mult decât încape în litiera plină. Verifică să nu fie altceva pe cântar. Următoarea curățare sau completare corectează de obicei valoarea.",
       "label_now": "Acum",
       "label_box": "Litiera",
@@ -936,7 +935,7 @@
       "result_pee": "Urină",
       "result_poop": "Fecale",
       "result_both": "Urină și fecale",
-      "result_nothing": "Nimic lăsat",
+      "result_nothing": "Puțin sau nimic",
       "result_unknown": "Rezultat necunoscut",
       "seconds_one": "{{count}} secundă",
       "seconds_few": "{{count}} secunde",
@@ -1122,6 +1121,7 @@
       "video_fault": "Defecțiune video",
       "due": {
         "litter_remaining": "Așternut puțin",
+        "litter_overfull": "Așternut peste plin",
         "waste": "E timpul de curățat",
         "deep_clean": "Curățare completă necesară",
         "battery": "Baterie descărcată",
@@ -1425,6 +1425,7 @@
     "days_left_few": "În acest ritm trebuie încărcată în aproximativ {{count}} zile",
     "days_left_other": "În acest ritm trebuie încărcată în aproximativ {{count}} de zile",
     "charge_now": "Încarc-o acum",
+    "charge_now_silent": "Încarc-o acum. Nicio măsurătoare din {{time}}",
     "days_left_unknown": "Zilele rămase vor apărea după câteva zile și o scădere de 5%",
     "too_soon": "Prea devreme pentru o estimare",
     "silent": "Nicio măsurătoare din {{time}}",

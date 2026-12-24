@@ -119,9 +119,23 @@ function competesForSlot(signal: DeviceSignal, tone: SignalTone): boolean {
   return tone !== 'calm';
 }
 
+/** A generous fill reads a little over 100; past this the reading is in doubt. */
+const OVERFULL_PERCENT = 105;
+
+/** More litter than the box holds, so the reading is in doubt. */
+export const isOverfull = ({ key, value }: DeviceSignal): boolean =>
+  key === DEVICE_SIGNAL_KEYS.LITTER_REMAINING &&
+  value.kind === 'number' &&
+  (value.percent ?? 0) > OVERFULL_PERCENT;
+
 function rankSignal(signal: DeviceSignal): RankedSignal {
   const { tone, urgency, measured } = scoreDeviceSignal(signal);
-  return { signal, tone, urgency, measured };
+  return {
+    signal,
+    tone: tone === 'calm' && isOverfull(signal) ? 'soon' : tone,
+    urgency,
+    measured,
+  };
 }
 
 /** What is in a litter box, in the order its card gives it. */
@@ -198,7 +212,7 @@ export function deviceSlotSignature(
 ): string {
   return signals
     .map((signal) => {
-      const { tone, urgency } = scoreDeviceSignal(signal);
+      const { tone, urgency } = rankSignal(signal);
       return `${signal.key}:${tone}:${Math.round(urgency / 5)}`;
     })
     .join('|');

@@ -119,7 +119,7 @@ describe('LitterboxDetails timeline', () => {
     });
     try {
       await renderColdStart();
-      assert.ok(await screen.findByText('ringed: little or nothing left'));
+      assert.ok(await screen.findByText('ringed: very small amount'));
       const timeline = document.querySelector(
         '.litterbox-details-dot-timeline',
       );

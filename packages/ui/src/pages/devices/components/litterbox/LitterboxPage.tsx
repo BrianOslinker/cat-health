@@ -49,12 +49,6 @@ const SHOWN_ELSEWHERE: ReadonlySet<string> = new Set([
   DEVICE_SIGNAL_KEYS.SCALE_MISSED_CHECKS,
 ]);
 
-/** Signals the Battery card gives, on a box that has one. */
-const ON_BATTERY_CARD: ReadonlySet<string> = new Set([
-  DEVICE_SIGNAL_KEYS.BATTERY,
-  DEVICE_SIGNAL_KEYS.BATTERY_VOLTAGE,
-]);
-
 const NOT_INSIDE: ReadonlySet<unknown> = new Set([null, '', 'empty']);
 
 interface LitterboxPageProps extends DeviceEntities {
@@ -128,7 +122,7 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
         ({ key }) =>
           !SHOWN_ELSEWHERE.has(key) &&
           !inLitterCard.has(key) &&
-          !(hasBattery && ON_BATTERY_CARD.has(key)),
+          !(hasBattery && key === DEVICE_SIGNAL_KEYS.BATTERY),
       )
       .map(signalRow),
     ...rest.map(entityRow),
