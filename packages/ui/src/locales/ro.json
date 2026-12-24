@@ -893,7 +893,7 @@
   "devices": {
     "litterbox_page": {
       "overfull": "Așternut peste plin",
-      "overfull_help": "E mai mult decât încape în litiera plină. Verifică să nu fie altceva pe cântar sau setează din nou greutatea așternutului plin.",
+      "overfull_help": "E mai mult decât încape în litiera plină. Verifică să nu fie altceva pe cântar. Următoarea curățare sau completare corectează de obicei valoarea.",
       "label_now": "Acum",
       "label_box": "Litiera",
       "label_waste": "Deșeuri",

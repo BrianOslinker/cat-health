@@ -962,7 +962,7 @@
     },
     "litterbox_page": {
       "overfull": "Litter above full",
-      "overfull_help": "That's more than this box holds when full. Check that nothing else is on the scale, or set the full litter weight again.",
+      "overfull_help": "That's more than this box holds when full. Check that nothing else is on the scale. The next scoop or top-up usually corrects the reading.",
       "label_now": "Right now",
       "label_box": "Box",
       "label_waste": "Waste",

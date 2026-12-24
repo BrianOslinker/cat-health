@@ -240,22 +240,30 @@ describe('the status line of a litter box', () => {
 });
 
 describe('the litter card', () => {
+  const over = signal('litter_remaining', {
+    kind: 'number',
+    value: 4.8,
+    unit: 'kg',
+    decimals: 1,
+    percent: 110,
+  });
+
   it('leads with the litter while nothing is due', async () => {
     await showBox({ signals: [waste, litter] });
     assert.ok(screen.getByText('2.9 kg · 66%').closest('.litter-card-lead'));
   });
 
   it('doubts a litter reading well above full', async () => {
-    const over = signal('litter_remaining', {
-      kind: 'number',
-      value: 4.8,
-      unit: 'kg',
-      decimals: 1,
-      percent: 110,
-    });
     await showBox({ signals: [over, waste] });
     const label = screen.getByText('Litter above full');
     assert.ok(label.closest('.litter-card-lead'));
+  });
+
+  it('does not doubt the last reading of a box that is offline', async () => {
+    await showBox({ signals: [offline, over] });
+    assert.ok(screen.getByText('4.8 kg · 110%'));
+    assert.equal(screen.queryByText('Litter above full'), null);
+    assert.equal(screen.queryByText('Litter low'), null);
   });
 
   it('leads with what is due', async () => {

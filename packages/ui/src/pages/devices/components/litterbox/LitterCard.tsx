@@ -39,10 +39,10 @@ export const LitterCard: React.FC<LitterCardProps> = ({
   children,
 }) => {
   const { t } = useTranslation();
+  const isDoubtful = (signal: DeviceSignal) => !stale && isOverfull(signal);
   const [lead, ...rest] = rankLitterboxContents(signals).map((entry) =>
-    isOverfull(entry.signal) ? { ...entry, tone: 'soon' as const } : entry,
+    isDoubtful(entry.signal) ? { ...entry, tone: 'soon' as const } : entry,
   );
-  const overfull = !stale && signals.some(isOverfull);
 
   const toneOf = ({ tone }: RankedSignal) => (stale ? 'stale' : tone);
 
@@ -55,7 +55,7 @@ export const LitterCard: React.FC<LitterCardProps> = ({
         />
       )}
       {t(
-        isOverfull(entry.signal)
+        isDoubtful(entry.signal)
           ? 'devices.litterbox_page.overfull'
           : signalLabelKey(entry),
       )}
@@ -100,7 +100,7 @@ export const LitterCard: React.FC<LitterCardProps> = ({
             {t('devices.signals.no_readings')}
           </p>
         )}
-        {overfull && (
+        {signals.some(isDoubtful) && (
           <p className="litter-card-note">
             {t('devices.litterbox_page.overfull_help')}
           </p>

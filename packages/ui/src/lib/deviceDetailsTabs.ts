@@ -36,8 +36,9 @@ export const hasCamera = (device: DeviceCameraFacts): boolean =>
   device.camera_link != null || deviceHasIntegratedCamera(device);
 
 /**
- * A device without a camera has no camera tabs. Its Camera tab still opens when
- * asked for by name, which is how Settings adds one.
+ * A device without a camera has no camera tabs but the one asked for by name:
+ * Settings adds a camera that way, and one unlinked elsewhere takes no open tab,
+ * with its edits, away.
  */
 export function getDeviceDetailsTabs(
   device: DeviceCameraFacts & { type: DeviceType },
@@ -46,7 +47,7 @@ export function getDeviceDetailsTabs(
   const cameraTabs = (): DeviceDetailsTabId[] => {
     if (!isMonitoringDevice(device)) return [];
     if (hasCamera(device)) return CAMERA_TABS;
-    return askedTab === 'camera' ? ['camera'] : [];
+    return CAMERA_TABS.filter((tab) => tab === askedTab);
   };
   return [...OVERVIEW_HISTORY, ...cameraTabs(), 'settings'];
 }

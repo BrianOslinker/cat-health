@@ -41,6 +41,11 @@ describe('getDeviceDetailsTabs', () => {
     assert.deepEqual(tabs, ['overview', 'history', 'camera', 'settings']);
   });
 
+  it('keeps the Recognition tab open when its camera goes', () => {
+    const tabs = getDeviceDetailsTabs({ type: 'litterbox' }, 'recognition');
+    assert.ok(tabs.includes('recognition'));
+  });
+
   it('offers a camera no camera or recognition of its own', () => {
     assert.deepEqual(getDeviceDetailsTabs({ type: 'camera' }), [
       'overview',
