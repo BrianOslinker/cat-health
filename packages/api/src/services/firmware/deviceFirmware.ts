@@ -265,18 +265,21 @@ function describeCause(error: unknown, code: string): string {
 interface FileFacts {
   id: number;
   build: string;
+  uploaded_at: number;
 }
 
 interface SendFacts {
   file_id: number | null;
   build: string;
   state: DeviceFirmwareSendState;
+  sent_at: number;
 }
 
 /**
  * Why each file is kept, by its id; one that is not here can go. The previous
- * build is the last other one the device reported installed. Of the uploads it
- * never installed, only the newest and one it still has to collect are kept.
+ * build is the last other one the device reported installed. Of the uploads not
+ * installed since they were made, only the newest and one the device still has
+ * to collect are kept: a build from further back can be uploaded again.
  * Both lists are newest first.
  */
 function fileRoles(
@@ -284,15 +287,19 @@ function fileRoles(
   sends: readonly SendFacts[],
   running: string | null,
 ): Map<number, DeviceFirmwareRole> {
-  const installed = sends
-    .filter(({ state }) => state === 'installed')
-    .map(({ build }) => build);
+  const installed = sends.filter(({ state }) => state === 'installed');
   const before = installed.find(
-    (build) => build !== running && files.some((file) => file.build === build),
-  );
+    ({ build }) =>
+      build !== running && files.some((file) => file.build === build),
+  )?.build;
   const waiting = sends.find(({ state }) => state === 'waiting');
   const newest = files.find(
-    ({ build }) => build !== running && !installed.includes(build),
+    ({ build, uploaded_at }) =>
+      build !== running &&
+      build !== before &&
+      !installed.some(
+        (send) => send.build === build && send.sent_at >= uploaded_at,
+      ),
   );
 
   const roleOf = ({ id, build }: FileFacts): DeviceFirmwareRole | null => {
@@ -317,13 +324,13 @@ async function pruneRows(
   const [files, sends] = await Promise.all([
     trx
       .selectFrom('device_firmware_file')
-      .select(['id', 'build'])
+      .select(['id', 'build', 'uploaded_at'])
       .where('device_id', '=', deviceId)
       .orderBy('uploaded_at', 'desc')
       .execute(),
     trx
       .selectFrom('device_firmware_send')
-      .select(['file_id', 'build', 'state'])
+      .select(['file_id', 'build', 'state', 'sent_at'])
       .where('device_id', '=', deviceId)
       .orderBy('sent_at', 'desc')
       .orderBy(sql`rowid`, 'desc')

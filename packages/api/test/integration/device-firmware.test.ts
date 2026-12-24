@@ -6,9 +6,11 @@ import fs, {
   stat,
   writeFile,
 } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import type { FastifyInstance } from 'fastify';
 import type { GetDeviceFirmwareResponseDTO } from 'shared';
@@ -422,23 +424,25 @@ describe('device firmware', () => {
     const shown = async () =>
       (await listed()).files.map(({ build, role }) => [build, role]);
 
-    const install = async (build: string, sentAt: number) => {
+    const install = async (build: string) => {
       const { files } = await uploaded(imageOf(build));
       const id = files.find((file) => file.build === build)?.id ?? 0;
+      await delay(2);
       await insertSend({
-        id: build,
+        id: randomUUID(),
         file_id: id,
         build,
         state: 'installed',
-        sent_at: sentAt,
+        sent_at: Date.now(),
       });
+      await delay(2);
       report = { project: 'litterbox-2', chip: 9, slot: SLOT, build };
     };
 
     it('keeps the running one and the one before it', async () => {
-      await install('11111111', 1000);
-      await install('22222222', 2000);
-      await install('33333333', 3000);
+      await install('11111111');
+      await install('22222222');
+      await install('33333333');
 
       assert.deepEqual(await shown(), [
         ['33333333', 'running'],
@@ -446,9 +450,22 @@ describe('device firmware', () => {
       ]);
     });
 
+    it('keeps one from further back that is uploaded again', async () => {
+      await install('11111111');
+      await install('22222222');
+      await install('33333333');
+      await uploaded(imageOf('11111111'));
+
+      assert.deepEqual(await shown(), [
+        ['33333333', 'running'],
+        ['22222222', 'previous'],
+        ['11111111', 'uploaded'],
+      ]);
+    });
+
     it('also keeps the newest that was never installed', async () => {
-      await install('11111111', 1000);
-      await install('22222222', 2000);
+      await install('11111111');
+      await install('22222222');
       await uploaded(imageOf('33333333'));
       await uploaded(imageOf('44444444'));
 
@@ -461,7 +478,7 @@ describe('device firmware', () => {
     });
 
     it('drops no new upload when the running one is uploaded again', async () => {
-      await install('11111111', 1000);
+      await install('11111111');
       await uploaded(imageOf('22222222'));
       await uploaded(imageOf('11111111'));
 
@@ -472,8 +489,8 @@ describe('device firmware', () => {
     });
 
     it('swaps the two when the box goes back to the one before', async () => {
-      await install('11111111', 1000);
-      await install('22222222', 2000);
+      await install('11111111');
+      await install('22222222');
       const { files } = await listed();
       await insertSend({
         id: 'aaaaaaaa',
