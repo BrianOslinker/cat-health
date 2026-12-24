@@ -219,7 +219,8 @@ describe('what is asked of a sleeping litter box', () => {
     await waitFor(async () => (await orders()).settings?.state === 'refused');
     await change({ deep_clean_days: 14 });
 
-    const { id: _, ...values } = heldOrder(SETTINGS);
+    const { id: next, ...values } = heldOrder(SETTINGS);
+    assert.notEqual(next, id);
     assert.deepEqual(values, { deep_clean_days: 14 });
   });
 
@@ -271,7 +272,8 @@ describe('what is asked of a sleeping litter box', () => {
   it('names the totals a scoop is about', async () => {
     await clean('scoop');
 
-    const { id: _, ...order } = heldOrder(CLEAN);
+    const { id, ...order } = heldOrder(CLEAN);
+    assert.match(id, /^[\da-f]{8}$/);
     assert.deepEqual(order, { do: 'scoop', visits: 3, waste_g: 146.2 });
     assert.equal((await orders()).clean?.what, 'scoop');
   });
