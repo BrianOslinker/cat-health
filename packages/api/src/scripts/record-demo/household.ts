@@ -1,30 +1,35 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { subDays, subHours, subMinutes } from 'date-fns';
 import type { Kysely } from 'kysely';
+import sharp from 'sharp';
 
 import type { Database } from '../../database/index.ts';
 import { attributionColumns } from '../../domain/eventAttribution.ts';
+import { getMediaPath } from '../../mediaPaths.ts';
 import { generateDemoVisit } from '../seed-demo/generateVisit.ts';
 import { runSeedDemo } from '../seed-demo/insert.ts';
 import { HEALTHY_WEIGHT_GRAMS, pseudoRand } from '../seed-demo/metrics.ts';
 
 const DAYS = 150;
-/** Luna's slow loss: this share of her weight, over this many days up to now. */
-const LUNA_LOSS = { share: 0.075, days: 100 } as const;
+/** Pepper's slow loss: this share of her weight, over this many days up to now. */
+const PEPPER_LOSS = { share: 0.075, days: 100 } as const;
 /** Her extra pees began this many days ago. */
-const LUNA_MORE_PEES_DAYS = 56;
+const PEPPER_MORE_PEES_DAYS = 56;
 const BATTERY_DAYS = 45;
 const DAY_MS = 86_400_000;
 
 export interface DemoHousehold {
-  jazz: number;
-  luna: number;
+  biscuit: number;
+  pepper: number;
   mainsBox: number;
   batteryBox: number;
 }
 
 /**
  * The seeded household, given a longer past and the things the litter box view
- * looks for: Jazz with an acute problem on top of a diet, Luna changing slowly
+ * looks for: Biscuit with an acute problem on top of a diet, Pepper changing slowly
  * over months, a second box on a battery, and that box's scale misbehaving.
  */
 export async function buildDemoHousehold(
@@ -39,16 +44,17 @@ export async function buildDemoHousehold(
     return row.id;
   };
   const household: DemoHousehold = {
-    jazz: idOf(seeded.pets, 'uti'),
-    luna: idOf(seeded.pets, 'healthy'),
+    biscuit: idOf(seeded.pets, 'uti'),
+    pepper: idOf(seeded.pets, 'healthy'),
     mainsBox: idOf(seeded.devices, 'litterbox'),
     batteryBox: await addBatteryBox(),
   };
 
   await tidySeed(db, now);
+  await nameCats(db, household);
   await nameDevices(db, household, now);
-  await addLunasExtraPees(db, household, now);
-  await slimLuna(db, household, now);
+  await addPeppersExtraPees(db, household, now);
+  await slimPepper(db, household, now);
   await shareVisits(db, household);
   await addUnmatchedVisit(db, household, now);
   await shakeScale(db, household, now);
@@ -78,6 +84,28 @@ async function tidySeed(db: Kysely<Database>, now: Date): Promise<void> {
   await db.deleteFrom('device').where('id', '=', feeder.id).execute();
 }
 
+const PORTRAITS = fileURLToPath(new URL('./portraits/', import.meta.url));
+
+/** The seed's cats look like somebody's own, so these get other names and drawn portraits. */
+async function nameCats(
+  db: Kysely<Database>,
+  { biscuit, pepper }: DemoHousehold,
+): Promise<void> {
+  for (const [id, name] of [
+    [biscuit, 'Biscuit'],
+    [pepper, 'Pepper'],
+  ] as const) {
+    await db
+      .updateTable('pet')
+      .set({ name, breed: 'European Shorthair' })
+      .where('id', '=', id)
+      .execute();
+    await sharp(path.join(PORTRAITS, `${name.toLowerCase()}.svg`))
+      .webp()
+      .toFile(path.join(getMediaPath(), 'pets', String(id), 'avatar_256.webp'));
+  }
+}
+
 async function nameDevices(
   db: Kysely<Database>,
   { mainsBox, batteryBox }: DemoHousehold,
@@ -97,37 +125,37 @@ async function nameDevices(
   }
 }
 
-function lunaWeightG(at: Date, now: Date): number {
+function pepperWeightG(at: Date, now: Date): number {
   const daysAgo = (now.getTime() - at.getTime()) / DAY_MS;
-  const lost = Math.max(0, 1 - daysAgo / LUNA_LOSS.days) * LUNA_LOSS.share;
+  const lost = Math.max(0, 1 - daysAgo / PEPPER_LOSS.days) * PEPPER_LOSS.share;
   const wobble = (pseudoRand(at.getTime() / 60_000) - 0.5) * 50;
   return Math.round(HEALTHY_WEIGHT_GRAMS * (1 - lost) + wobble);
 }
 
 /** The seed sends both cats at the same minute; she goes this much sooner. */
-const lunaTime = (planned: Date) =>
+const pepperTime = (planned: Date) =>
   subMinutes(
     planned,
     25 + Math.round(pseudoRand(planned.getTime() / 60_000) * 40),
   );
 
-/** Every visit and weight of Luna's, and the trace it was read from, follows the slow loss. */
-async function slimLuna(
+/** Every visit and weight of Pepper's, and the trace it was read from, follows the slow loss. */
+async function slimPepper(
   db: Kysely<Database>,
-  { luna }: DemoHousehold,
+  { pepper }: DemoHousehold,
   now: Date,
 ): Promise<void> {
   const rows = await db
     .selectFrom('event')
     .selectAll()
-    .where('pet_id', '=', luna)
+    .where('pet_id', '=', pepper)
     .where('type', 'in', ['litterbox_use', 'weight_measurement'])
     .execute();
   const visitWeights = new Map<number, number>();
   for (const { id, data, timestamp: planned } of rows) {
     if (data.type !== 'litterbox_use') continue;
-    const timestamp = lunaTime(planned);
-    const visit = lunaVisit(timestamp, now, {
+    const timestamp = pepperTime(planned);
+    const visit = pepperVisit(timestamp, now, {
       eliminationType: data.elimination_type ?? 'no_elimination',
       grams: data.elimination_weight ?? 0,
       seconds: Math.max(4, (data.duration ?? 30) - 18),
@@ -142,10 +170,10 @@ async function slimLuna(
   for (const { id, data, timestamp: planned, ...row } of rows) {
     if (data.type !== 'weight_measurement') continue;
     const { parent_event_id: parent } = row;
-    const timestamp = lunaTime(planned);
+    const timestamp = pepperTime(planned);
     const weight =
       (parent === null ? undefined : visitWeights.get(parent)) ??
-      lunaWeightG(timestamp, now);
+      pepperWeightG(timestamp, now);
     await db
       .updateTable('event')
       .set({ timestamp, data: { ...data, weight } })
@@ -154,7 +182,7 @@ async function slimLuna(
   }
 }
 
-function lunaVisit(
+function pepperVisit(
   at: Date,
   now: Date,
   left: {
@@ -163,7 +191,7 @@ function lunaVisit(
     seconds: number;
   },
 ) {
-  const catWeightGrams = lunaWeightG(at, now);
+  const catWeightGrams = pepperWeightG(at, now);
   return generateDemoVisit(at, {
     eliminationType: left.eliminationType,
     catWeightGrams,
@@ -174,19 +202,19 @@ function lunaVisit(
   });
 }
 
-async function addLunasExtraPees(
+async function addPeppersExtraPees(
   db: Kysely<Database>,
-  { luna, mainsBox }: DemoHousehold,
+  { pepper, mainsBox }: DemoHousehold,
   now: Date,
 ): Promise<void> {
-  for (let daysAgo = 1; daysAgo <= LUNA_MORE_PEES_DAYS; daysAgo += 1) {
+  for (let daysAgo = 1; daysAgo <= PEPPER_MORE_PEES_DAYS; daysAgo += 1) {
     if (pseudoRand(daysAgo * 7) > 0.9) continue;
     const at = subMinutes(
       subDays(now, daysAgo),
       Math.round(pseudoRand(daysAgo * 3) * 300),
     );
     const grams = 28 + Math.round(pseudoRand(daysAgo * 5) * 24);
-    const visit = lunaVisit(at, now, {
+    const visit = pepperVisit(at, now, {
       eliminationType: 'urination',
       grams,
       seconds: 15 + Math.round(pseudoRand(daysAgo) * 8),
@@ -194,7 +222,7 @@ async function addLunasExtraPees(
     const { id } = await db
       .insertInto('event')
       .values({
-        ...attributionColumns('pet', luna, 'weight'),
+        ...attributionColumns('pet', pepper, 'weight'),
         device_id: mainsBox,
         timestamp: at,
         recorded_at: at,
@@ -208,7 +236,7 @@ async function addLunasExtraPees(
       .insertInto('event')
       .values({
         parent_event_id: id,
-        ...attributionColumns('pet', luna, 'weight'),
+        ...attributionColumns('pet', pepper, 'weight'),
         device_id: mainsBox,
         timestamp: at,
         recorded_at: at,
@@ -273,7 +301,8 @@ async function addUnmatchedVisit(
   { mainsBox }: DemoHousehold,
   now: Date,
 ): Promise<void> {
-  const at = subHours(subDays(now, 2), 5);
+  /* Old enough to be only on the details page, not on the Overview too. */
+  const at = subHours(subDays(now, 9), 5);
   const visit = generateDemoVisit(at, {
     eliminationType: 'urination',
     catWeightGrams: 5250,

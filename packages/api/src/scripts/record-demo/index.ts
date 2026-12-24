@@ -140,8 +140,8 @@ await db
   .where('type', '=', 'device_connectivity')
   .execute();
 
-await setGoal(household.jazz, 5600, 60);
-await setGoal(household.luna, 4500, 120);
+await setGoal(household.biscuit, 5600, 60);
+await setGoal(household.pepper, 4500, 120);
 
 /** Nothing of the machine that recorded this belongs in the demo. */
 const disguises: Array<[string, string]> = [
@@ -179,7 +179,7 @@ for (const { id } of await read<Array<{ id: number }>>('/foods')) {
 }
 await recordZoned('/fountain');
 await recordZoned('/pets/weight-status');
-for (const id of [household.jazz, household.luna]) {
+for (const id of [household.biscuit, household.pepper]) {
   await record(`/pets/${id}`);
   await recordZoned(`/pets/${id}/dietary-needs`);
   await recordZoned(`/pets/${id}/litter-summary`);

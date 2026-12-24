@@ -3,8 +3,8 @@
 I run Pet Assistant for two cats with two litter boxes. This branch is my version. Take code, or just the ideas, and build them
 your own way.
 
-**[Try the demo](https://brianoslinker.github.io/cat-health/)**: the real screens with two made-up cats, Jazz and Luna. Nothing is
-saved. Jazz is losing weight quickly and leaves very little in the box; Luna's changes are slow.
+**[Try the demo](https://brianoslinker.github.io/cat-health/)**: the real screens with two made-up cats, Biscuit and Pepper. Nothing is
+saved. Biscuit is losing weight quickly and leaves very little in the box; Pepper's changes are slow.
 
 It starts from `1731eab`. I wrote it with Claude's help. The limits below are my choices, tried on two cats, and no vet has checked
 them or the wording.
@@ -20,7 +20,7 @@ them or the wording.
 
 ## Say what changed
 
-![Luna's Overview: more pees than usual, and weight drifting down](images/overview-luna.png)
+![Pepper's Overview: more pees than usual, and weight drifting down](images/overview-pepper.png)
 
 Charts show what happened, but I had to work out for myself whether it was normal for that cat. The litter box card now says it in
 words, compared with **her own** past.
@@ -36,7 +36,7 @@ Code: [`peeComparison.ts`](../../packages/api/src/services/litterbox/peeComparis
 
 ## Litter box and water page
 
-![Jazz's litter box page: several visits that left little or no pee](images/litter-box-jazz.png)
+![Biscuit's litter box page: several visits that left little or no pee](images/litter-box-biscuit.png)
 
 One page to look at before calling the vet: when she last went, how much, and whether the boxes can be trusted.
 
@@ -46,7 +46,7 @@ One page to look at before calling the vet: when she last went, how much, and wh
 
 ## Goal weight and weight loss
 
-![Jazz's weight page: a goal, a fast-loss warning and the history](images/weight-jazz.png)
+![Biscuit's weight page: a goal, a fast-loss warning and the history](images/weight-biscuit.png)
 
 - **Fast loss:** 2 % a week or more, comparing the middle of three weighed days with three about a week earlier. The warning stays
   until the weight comes back or you dismiss it, not when the loss merely slows.
