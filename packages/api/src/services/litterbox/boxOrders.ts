@@ -21,8 +21,10 @@ import type {
 
 export const BOX_ORDER_KINDS: readonly BoxOrderKind[] = ['settings', 'clean'];
 
-/** How long an answer that all went well stays worth telling. */
-const DONE_SHOWN_MS = 24 * 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
+/** How long an answer stays worth telling: one that went well, and any other. */
+const DONE_SHOWN_MS = DAY_MS;
+const NOT_DONE_SHOWN_MS = 7 * DAY_MS;
 /** A check-in this soon after an order may have left before it arrived. */
 const ORDER_GRACE_MS = 60_000;
 
@@ -212,10 +214,11 @@ export async function getBoxOrders(
     const atMs = order.answered_at ?? order.asked_at;
     return { state, at: new Date(atMs).toISOString() };
   };
-  const isTold = (order: typeof settings) =>
-    order !== undefined &&
-    (order.state !== 'applied' ||
-      Date.now() - (order.answered_at ?? 0) < DONE_SHOWN_MS);
+  const isTold = ({ state, answered_at }: NonNullable<typeof settings>) => {
+    if (answered_at === null) return true;
+    const shownMs = state === 'applied' ? DONE_SHOWN_MS : NOT_DONE_SHOWN_MS;
+    return Date.now() - answered_at < shownMs;
+  };
 
   const cat = (key: 'cat1_kg' | 'cat2_kg', name: string | null | undefined) =>
     name ? [{ key, name, kg: checkIn[key] ?? null }] : [];

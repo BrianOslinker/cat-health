@@ -1,9 +1,10 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import type {
-  ActionControl,
-  ControlValueType,
-  GetDeviceResponseDTO,
+import {
+  BOX_SETTING_LIMITS,
+  type ActionControl,
+  type ControlValueType,
+  type GetDeviceResponseDTO,
 } from 'shared';
 import {
   type DeviceEntities,
@@ -23,9 +24,7 @@ import { useReadingText } from './useReadingText';
 /** The weights the box takes for a cat. */
 const CAT_KG: ControlValueType = {
   kind: 'number',
-  min: 1,
-  max: 20,
-  step: 0.01,
+  ...BOX_SETTING_LIMITS.cat1_kg,
   unit: 'kg',
 };
 

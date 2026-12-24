@@ -269,6 +269,33 @@ describe('what is asked of a sleeping litter box', () => {
     });
   }
 
+  it('takes nothing but null for taking a change back', async () => {
+    await change({ litter_full_kg: 4.6 });
+    for (const payload of [{ litter_full_kg: 0 }, { litter_full_kg: '' }, {}]) {
+      const { statusCode } = await app.inject({
+        method: 'PATCH',
+        url: url('/settings'),
+        payload,
+      });
+      assert.equal(statusCode, 400);
+    }
+
+    assert.equal(heldOrder(SETTINGS).litter_full_kg, 4.6);
+  });
+
+  it('stops telling of a refusal after a week', async () => {
+    await change({ litter_full_kg: 4.6 });
+    const { id } = heldOrder(SETTINGS);
+    wake({ set_id: id, set_result: 'refused' });
+    await waitFor(async () => (await orders()).settings?.state === 'refused');
+    await ctx.db
+      .updateTable('box_order')
+      .set({ answered_at: Date.now() - 8 * 24 * 60 * 60_000 })
+      .execute();
+
+    assert.equal((await orders()).settings, null);
+  });
+
   it('names the totals a scoop is about', async () => {
     await clean('scoop');
 

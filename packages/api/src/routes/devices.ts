@@ -1332,6 +1332,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.patch(
     '/:id/box-orders/settings',
     {
+      validatorCompiler: exactBodyValidator,
       schema: {
         params: GetDeviceParamsSchema,
         body: PatchBoxSettingsBodySchema,
@@ -1350,6 +1351,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.put(
     '/:id/box-orders/clean',
     {
+      validatorCompiler: exactBodyValidator,
       schema: {
         params: GetDeviceParamsSchema,
         body: PutBoxCleanBodySchema,
