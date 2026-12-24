@@ -459,7 +459,7 @@ describe('a battery box from start to finish', () => {
     await box.sleeps();
 
     assert.deepEqual(await lastSend(id), { state: 'installed', reason: null });
-    assert.equal((await firmware(id)).files[0].running, true);
+    assert.equal((await firmware(id)).files[0].role, 'running');
     assert.equal(await isAsleep(id), true);
     assert.equal((await visits(id)).length, 3);
   });

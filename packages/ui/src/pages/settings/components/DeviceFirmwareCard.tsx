@@ -9,7 +9,13 @@ import { apiErrorMessage } from '@/api/apiClient';
 import { Button } from '@/components/ui/Button';
 import { Callout } from '@/components/ui/Callout';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { FormCard, FormCardBody, FormCardHead } from '@/components/ui/form';
+import {
+  FormCard,
+  FormCardBody,
+  FormCardHead,
+  FormField,
+  Input,
+} from '@/components/ui/form';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useDevice } from '@/hooks/queries/deviceQueries';
 import {
@@ -25,6 +31,21 @@ import { deviceInactiveReason } from '@/lib/deviceMonitoring';
 import './DeviceFirmwareCard.css';
 
 const MEGABYTE = 1024 * 1024;
+
+/** What a version is called: its file's name, without what every file ends in. */
+const versionName = (fileName: string) =>
+  fileName.replace(/\.bin$/i, '').replace(/\.ota$/i, '');
+
+/** The file under a name of its own, as the server keeps no other label. */
+const named = (file: File, name: string) =>
+  new File([file], `${name.trim() || versionName(file.name)}.bin`);
+
+const newestOf = (files: readonly DeviceFirmwareFileDTO[]) =>
+  files.reduce<DeviceFirmwareFileDTO | undefined>(
+    (newest, file) =>
+      newest && newest.uploadedAt >= file.uploadedAt ? newest : file,
+    undefined,
+  );
 
 /** The build machine's wall clock, to the minute and never converted. */
 const buildTime = (builtAt: string) => builtAt.slice(0, 16).replace('T', ' ');
@@ -79,6 +100,9 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
   const picker = React.useRef<HTMLInputElement>(null);
   const [confirming, setConfirming] =
     React.useState<DeviceFirmwareFileDTO | null>(null);
+  const [naming, setNaming] = React.useState<File | null>(null);
+  const [name, setName] = React.useState('');
+  const nameId = React.useId();
 
   const busy = upload.isPending || send.isPending || cancel.isPending;
 
@@ -90,7 +114,7 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
   // An action disables or removes the button that had focus. It moves on once
   // the action is over and the dialog is closed.
   React.useEffect(() => {
-    if (busy || confirming || !focusNext.current) return;
+    if (busy || confirming || naming || !focusNext.current) return;
     focusNext.current.current?.focus();
     focusNext.current = null;
   });
@@ -108,7 +132,14 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
     event.target.value = '';
     if (!file || busy) return;
     forget();
-    upload.mutate(file, {
+    setName(versionName(file.name));
+    setNaming(file);
+  };
+
+  const confirmUpload = () => {
+    if (!naming) return;
+    setNaming(null);
+    upload.mutate(named(naming, name), {
       onSettled: () => {
         focusNext.current = uploadButton;
       },
@@ -141,47 +172,58 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
     return null;
   };
 
-  const running = firmware?.files.find((file) => file.running);
+  const files = firmware?.files ?? [];
+  /** A version by its name, or by its build once its file is gone. */
+  const nameOf = (build: string) => {
+    const file = files.find((candidate) => candidate.build === build);
+    return file ? versionName(file.fileName) : build;
+  };
+  /** The running version, when no file here says what it is. */
   const runningLine = () => {
-    if (!firmware) return null;
+    if (!firmware || files.some(({ role }) => role === 'running')) return null;
     if (!firmware.running) return t('device_firmware.running_unknown');
-    if (!running?.builtAt) {
-      return t('device_firmware.running_no_date', { build: firmware.running });
-    }
-    return t('device_firmware.running', {
-      build: firmware.running,
-      built: buildTime(running.builtAt),
-    });
+    return t('device_firmware.running_no_file', { build: firmware.running });
   };
 
   const sendLine = (sent: DeviceFirmwareSendDTO) =>
     t('device_firmware.send_line', {
-      build: sent.build,
+      name: nameOf(sent.build),
       result: resultWords(sent),
     });
   const sendTime = (sent: DeviceFirmwareSendDTO) =>
     formatDateTime(new Date(sent.finishedAt ?? sent.sentAt));
 
-  const fileDetails = ({ builtAt, size: bytes }: DeviceFirmwareFileDTO) => {
+  const fileDetails = ({
+    build,
+    builtAt,
+    size: bytes,
+  }: DeviceFirmwareFileDTO) => {
     const size = formatNumber(bytes / MEGABYTE, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
-    if (!builtAt) return t('device_firmware.file_details_no_date', { size });
+    if (!builtAt)
+      return t('device_firmware.file_details_no_date', { build, size });
     return t('device_firmware.file_details', {
+      build,
       built: buildTime(builtAt),
       size,
     });
   };
 
-  const [latest, ...earlier] = firmware?.sends ?? [];
+  const sends = firmware?.sends ?? [];
+  const latest = sends.at(0);
+  const hasGoneBack = sends.some(({ state }) => state === 'went_back');
+  const uploadedFile = newestOf(upload.data?.files ?? []);
 
   return (
     <FormCard className="device-firmware-card">
       <FormCardHead title={t('device_firmware.title')} />
       <FormCardBody>
-        <p className="device-firmware-card-help">{t('device_firmware.help')}</p>
-        <p>{runningLine()}</p>
+        <p className="device-firmware-card-help">
+          {t('device_firmware.help')}{' '}
+          {firmware && !hasGoneBack ? t('device_firmware.undo_untried') : null}
+        </p>
 
         {/* Always there, so that what appears in it is read out. */}
         <div
@@ -190,10 +232,10 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
           role="status"
           className="device-firmware-card-latest"
         >
-          {upload.data ? (
+          {uploadedFile ? (
             <p>
               {t('device_firmware.uploaded', {
-                build: upload.data.files[0]?.build,
+                name: versionName(uploadedFile.fileName),
               })}
             </p>
           ) : null}
@@ -234,6 +276,47 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
           message={failure()}
         />
 
+        {firmware ? (
+          <section>
+            <h3>{t('device_firmware.versions')}</h3>
+            <p>{runningLine()}</p>
+            <ul>
+              {files.map((file) => (
+                <li key={file.id}>
+                  <div className="device-firmware-card-file">
+                    <span className="device-firmware-card-role">
+                      {t(`device_firmware.role.${file.role}`)}
+                    </span>
+                    <strong>{versionName(file.fileName)}</strong>
+                    <span className="device-firmware-card-detail">
+                      {fileDetails(file)}
+                    </span>
+                  </div>
+                  {file.role === 'running' ? null : (
+                    <Button
+                      type="button"
+                      variant="neutral"
+                      className="device-firmware-card-action"
+                      disabled={busy}
+                      aria-label={t('device_firmware.send_aria', {
+                        name: versionName(file.fileName),
+                      })}
+                      onClick={(event) => {
+                        sendButton.current = event.currentTarget;
+                        // Nothing polls the box's state until a send waits.
+                        void refresh();
+                        setConfirming(file);
+                      }}
+                    >
+                      {t('device_firmware.send')}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         <Button
           ref={uploadButton}
           type="button"
@@ -254,79 +337,13 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
           hidden
           onChange={takeFile}
         />
-
-        {firmware ? (
-          <section>
-            <h3>{t('device_firmware.files')}</h3>
-            {firmware.files.length === 0 ? (
-              <p>{t('device_firmware.no_files')}</p>
-            ) : (
-              <ul>
-                {firmware.files.map((file) => (
-                  <li key={file.id}>
-                    <div className="device-firmware-card-file">
-                      <strong>{file.build}</strong>
-                      <span className="device-firmware-card-detail">
-                        {fileDetails(file)}
-                      </span>
-                      <span className="device-firmware-card-detail">
-                        {file.fileName}
-                      </span>
-                    </div>
-                    {file.running ? (
-                      <span className="device-firmware-card-running">
-                        {t('device_firmware.file_running')}
-                      </span>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="neutral"
-                        className="device-firmware-card-action"
-                        disabled={busy}
-                        aria-label={t('device_firmware.send_aria', {
-                          build: file.build,
-                        })}
-                        onClick={(event) => {
-                          sendButton.current = event.currentTarget;
-                          // Nothing polls the box's state until a send waits.
-                          void refresh();
-                          setConfirming(file);
-                        }}
-                      >
-                        {t('device_firmware.send')}
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ) : null}
-
-        {earlier.length > 0 ? (
-          <section>
-            <h3>{t('device_firmware.earlier')}</h3>
-            <ul>
-              {earlier.map((sent) => (
-                <li key={sent.id}>
-                  <div className="device-firmware-card-file">
-                    <span>{sendLine(sent)}</span>
-                    <span className="device-firmware-card-detail">
-                      {sendTime(sent)}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
       </FormCardBody>
 
       <ConfirmDialog
         open={confirming !== null}
         title={t('device_firmware.confirm_title')}
         description={t('device_firmware.confirm_body', {
-          build: confirming?.build,
+          name: confirming ? versionName(confirming.fileName) : '',
           collect,
         })}
         confirmLabel={t('device_firmware.send')}
@@ -337,6 +354,29 @@ export const DeviceFirmwareCard: React.FC<{ deviceId: number }> = ({
           setConfirming(null);
         }}
       />
+      <ConfirmDialog
+        open={naming !== null}
+        title={t('device_firmware.name_title')}
+        confirmLabel={t('device_firmware.name_confirm')}
+        onConfirm={confirmUpload}
+        onCancel={() => {
+          focusNext.current = uploadButton;
+          setNaming(null);
+        }}
+      >
+        <FormField
+          label={t('device_firmware.name_label')}
+          hint={t('device_firmware.name_hint')}
+          htmlFor={nameId}
+        >
+          <Input
+            id={nameId}
+            value={name}
+            maxLength={100}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </FormField>
+      </ConfirmDialog>
     </FormCard>
   );
 };

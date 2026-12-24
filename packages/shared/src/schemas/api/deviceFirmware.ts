@@ -2,6 +2,17 @@ import { type Static, Type } from '@fastify/type-provider-typebox';
 
 const Timestamp = Type.String({ format: 'date-time' });
 
+/**
+ * Why a file is kept: the device runs it, ran it before that, or it was
+ * uploaded since.
+ */
+export const DeviceFirmwareRoleSchema = Type.Union([
+  Type.Literal('running'),
+  Type.Literal('previous'),
+  Type.Literal('uploaded'),
+]);
+export type DeviceFirmwareRole = Static<typeof DeviceFirmwareRoleSchema>;
+
 export const DeviceFirmwareFileSchema = Type.Object({
   id: Type.Integer(),
   /** First 8 hex characters of the image's ELF SHA-256. */
@@ -16,8 +27,7 @@ export const DeviceFirmwareFileSchema = Type.Object({
   /** The uploader's name for the file. */
   fileName: Type.String(),
   uploadedAt: Timestamp,
-  /** Whether this is the build the device last reported. */
-  running: Type.Boolean(),
+  role: DeviceFirmwareRoleSchema,
 });
 export type DeviceFirmwareFileDTO = Static<typeof DeviceFirmwareFileSchema>;
 
@@ -61,6 +71,7 @@ export type DeviceFirmwareSendDTO = Static<typeof DeviceFirmwareSendSchema>;
 export const GetDeviceFirmwareResponseSchema = Type.Object({
   /** The build the device last reported, or null while that is not known. */
   running: Type.Union([Type.String(), Type.Null()]),
+  /** The running one first, then the previous one. */
   files: Type.Array(DeviceFirmwareFileSchema),
   /** Newest first. */
   sends: Type.Array(DeviceFirmwareSendSchema),

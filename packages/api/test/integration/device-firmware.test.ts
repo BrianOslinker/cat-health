@@ -171,13 +171,14 @@ describe('device firmware', () => {
     file_id: number;
     state: 'waiting' | 'installed';
     sent_at: number;
+    build?: string;
   }) =>
     ctx.db
       .insertInto('device_firmware_send')
       .values({
+        build: '11111111',
         ...values,
         device_id: deviceId,
-        build: '11111111',
         code: `secret-${values.id}`,
         reason: null,
         finished_at: null,
@@ -200,7 +201,7 @@ describe('device firmware', () => {
         size: image.length,
         fileName: 'box.ota.bin',
         uploadedAt: '',
-        running: false,
+        role: 'uploaded',
       },
     );
     const names = await onDisk();
@@ -213,6 +214,7 @@ describe('device firmware', () => {
 
   it('stores builds that do not say when they were built', async () => {
     const undated = { date: '', time: '' };
+    report = { project: 'litterbox-2', chip: 9, slot: SLOT, build: '11111111' };
     await uploaded(firmwareImage({ ...undated, build: '11111111' }));
     const body = await uploaded(
       firmwareImage({ ...undated, build: '22222222' }),
@@ -221,8 +223,8 @@ describe('device firmware', () => {
     assert.deepEqual(
       body.files.map(({ build, builtAt }) => [build, builtAt]),
       [
-        ['22222222', null],
         ['11111111', null],
+        ['22222222', null],
       ],
     );
     assert.deepEqual(await listed(), body);
@@ -251,7 +253,7 @@ describe('device firmware', () => {
     report = { project: 'litterbox-2', chip: 9, slot: SLOT, build: '11111111' };
     const body = await uploaded(imageOf('11111111'));
 
-    assert.equal(body.files[0].running, true);
+    assert.equal(body.files[0].role, 'running');
   });
 
   it('stores the same image once', async () => {
@@ -266,6 +268,7 @@ describe('device firmware', () => {
   });
 
   it('keeps both of two different images that name one build', async () => {
+    report = { project: 'litterbox-2', chip: 9, slot: SLOT, build: '11111111' };
     await uploaded(imageOf('11111111'));
     const body = await uploaded(
       firmwareImage({ build: '11111111', size: 2048 }),
@@ -415,48 +418,98 @@ describe('device firmware', () => {
     assert.equal(write.statusCode, 404);
   });
 
-  it('keeps the newest three files', async () => {
-    for (const build of ['11111111', '22222222', '33333333', '44444444']) {
-      await uploaded(imageOf(build));
-    }
+  describe('of the files it was given', () => {
+    const shown = async () =>
+      (await listed()).files.map(({ build, role }) => [build, role]);
 
-    assert.deepEqual(
-      (await listed()).files.map((file) => file.build),
-      ['44444444', '33333333', '22222222'],
-    );
-    assert.equal((await onDisk()).length, 3);
-  });
+    const install = async (build: string, sentAt: number) => {
+      const { files } = await uploaded(imageOf(build));
+      const id = files.find((file) => file.build === build)?.id ?? 0;
+      await insertSend({
+        id: build,
+        file_id: id,
+        build,
+        state: 'installed',
+        sent_at: sentAt,
+      });
+      report = { project: 'litterbox-2', chip: 9, slot: SLOT, build };
+    };
 
-  it('counts a repeated upload as the newest', async () => {
-    for (const build of ['11111111', '22222222', '33333333', '11111111']) {
-      await uploaded(imageOf(build));
-    }
-    await uploaded(imageOf('44444444'));
+    it('keeps the running one and the one before it', async () => {
+      await install('11111111', 1000);
+      await install('22222222', 2000);
+      await install('33333333', 3000);
 
-    assert.deepEqual(
-      (await listed()).files.map((file) => file.build),
-      ['44444444', '11111111', '33333333'],
-    );
-  });
-
-  it('keeps an older file that waits to be sent or is running', async () => {
-    const waiting = (await uploaded(imageOf('11111111'))).files[0].id;
-    await insertSend({
-      id: 'aaaaaaaa',
-      file_id: waiting,
-      state: 'waiting',
-      sent_at: 1000,
+      assert.deepEqual(await shown(), [
+        ['33333333', 'running'],
+        ['22222222', 'previous'],
+      ]);
     });
-    await uploaded(imageOf('22222222'));
-    report = { project: 'litterbox-2', chip: 9, slot: SLOT, build: '22222222' };
-    for (const build of ['33333333', '44444444', '55555555']) {
-      await uploaded(imageOf(build));
-    }
 
-    assert.deepEqual(
-      (await listed()).files.map((file) => file.build),
-      ['55555555', '44444444', '33333333', '22222222', '11111111'],
-    );
+    it('also keeps the newest that was never installed', async () => {
+      await install('11111111', 1000);
+      await install('22222222', 2000);
+      await uploaded(imageOf('33333333'));
+      await uploaded(imageOf('44444444'));
+
+      assert.deepEqual(await shown(), [
+        ['22222222', 'running'],
+        ['11111111', 'previous'],
+        ['44444444', 'uploaded'],
+      ]);
+      assert.equal((await onDisk()).length, 3);
+    });
+
+    it('drops no new upload when the running one is uploaded again', async () => {
+      await install('11111111', 1000);
+      await uploaded(imageOf('22222222'));
+      await uploaded(imageOf('11111111'));
+
+      assert.deepEqual(await shown(), [
+        ['11111111', 'running'],
+        ['22222222', 'uploaded'],
+      ]);
+    });
+
+    it('swaps the two when the box goes back to the one before', async () => {
+      await install('11111111', 1000);
+      await install('22222222', 2000);
+      const { files } = await listed();
+      await insertSend({
+        id: 'aaaaaaaa',
+        file_id: files[1].id,
+        state: 'installed',
+        sent_at: 3000,
+      });
+      report = {
+        project: 'litterbox-2',
+        chip: 9,
+        slot: SLOT,
+        build: '11111111',
+      };
+
+      assert.deepEqual(await shown(), [
+        ['11111111', 'running'],
+        ['22222222', 'previous'],
+      ]);
+    });
+
+    it('keeps an older one the box still has to collect', async () => {
+      const waiting = (await uploaded(imageOf('11111111'))).files[0].id;
+      await insertSend({
+        id: 'aaaaaaaa',
+        file_id: waiting,
+        state: 'waiting',
+        sent_at: 1000,
+      });
+      await uploaded(imageOf('22222222'));
+      await uploaded(imageOf('33333333'));
+
+      assert.deepEqual(await shown(), [
+        ['33333333', 'uploaded'],
+        ['11111111', 'uploaded'],
+      ]);
+    });
   });
 
   it('keeps the history of a pruned file, newest first, without its code', async () => {
@@ -533,6 +586,7 @@ describe('device firmware', () => {
 
   it('stores two uploads sent at once', async () => {
     const builds = ['11111111', '22222222'];
+    report = { project: 'litterbox-2', chip: 9, slot: SLOT, build: '11111111' };
     await Promise.all(builds.map((build) => uploaded(imageOf(build))));
 
     const { files } = await listed();
