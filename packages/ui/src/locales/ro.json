@@ -1444,7 +1444,7 @@
     "reading": "Măsurătoarea din grafic",
     "now": "Acum",
     "point": "{{time}} · {{percent}} · {{volts}}",
-    "hint": "Atinge graficul sau treci cu mouse-ul pentru o măsurătoare",
+    "hint": "Atinge graficul pentru o măsurătoare",
     "empty": "Nicio măsurătoare a bateriei încă",
     "error": "Istoricul bateriei nu a putut fi încărcat"
   },
@@ -1601,7 +1601,7 @@
     "days_other": "{{count}} de zile",
     "all": "Tot",
     "reading": "Măsurătoarea din grafic",
-    "hint": "Atinge graficul ca să citești o zi.",
+    "hint": "Atinge graficul pentru o măsurătoare",
     "reading_value": "{{date}}: {{weight}}",
     "spoken": "Greutatea din {{from}} până în {{to}}: de la {{first}} la {{last}}",
     "goal_line": "Țintă {{weight}}",

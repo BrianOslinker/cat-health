@@ -1507,7 +1507,7 @@
     "reading": "Reading on the chart",
     "now": "Now",
     "point": "{{time}} · {{percent}} · {{volts}}",
-    "hint": "Tap or hover over the chart for a reading",
+    "hint": "Tap the chart for a reading",
     "empty": "No battery readings yet",
     "error": "Couldn't load the battery history"
   },
@@ -1659,7 +1659,7 @@
     "days_other": "{{count}} days",
     "all": "All",
     "reading": "Reading on the chart",
-    "hint": "Tap the chart to read a day.",
+    "hint": "Tap the chart for a reading",
     "reading_value": "{{date}}: {{weight}}",
     "spoken": "Weight from {{from}} to {{to}}: {{first}} to {{last}}",
     "goal_line": "Goal {{weight}}",

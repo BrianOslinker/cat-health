@@ -49,7 +49,7 @@
   }
 
   .time-line-chart-fill-bottom {
-    stop-opacity: 0.1;
+    stop-opacity: 0;
   }
 
   .time-line-chart-estimate path {

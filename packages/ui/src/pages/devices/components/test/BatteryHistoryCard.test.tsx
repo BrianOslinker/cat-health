@@ -225,6 +225,13 @@ describe('BatteryHistoryCard', () => {
     assert.equal(screen.queryAllByRole('img').length, 0);
   });
 
+  it('offers no ranges while they would all show the same', async () => {
+    show(history({ from: '2026-12-20T10:00:00.000Z' }));
+
+    await screen.findByText('61.0%', { selector: 'strong' });
+    assert.equal(screen.queryByRole('radio', { name: '7 days' }), null);
+  });
+
   it('asks for the span that is picked', async () => {
     show(history());
     await screen.findByText('Needs charging in about 36 days at this pace');

@@ -26,6 +26,8 @@ import { useBatteryHistory } from '@/hooks/queries/batteryQueries';
 import { batteryEstimate } from './batteryEstimate';
 import './BatteryHistoryCard.css';
 
+const DEFAULT_DAYS: BatteryHistoryDays = 30;
+const SHORTEST_RANGE_MS = Math.min(...BATTERY_HISTORY_DAYS) * 86_400_000;
 const TIMES_BELOW_MS = 2 * 86_400_000;
 const PERCENT_TICKS = [0, 50, 100];
 /** From where a lithium cell is empty to where it is full. */
@@ -49,7 +51,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
   const { t } = useTranslation();
   const { formatDateTime, formatDayMonth, formatNumber, formatTime } =
     useFormatters();
-  const [days, setDays] = React.useState<BatteryHistoryDays>(30);
+  const [days, setDays] = React.useState<BatteryHistoryDays>(DEFAULT_DAYS);
   const [readAt, setReadAt] = React.useState<number | null>(null);
   const { data, isError } = useBatteryHistory(deviceId, days);
 
@@ -179,6 +181,23 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     return { from, now, edge, spoken };
   };
 
+  const rangeControl = (
+    <SegmentedControl
+      aria-label={t('battery_history.range')}
+      options={BATTERY_HISTORY_DAYS.map((count) => ({
+        value: String(count),
+        label: t('battery_history.days', { count }),
+      }))}
+      value={String(days)}
+      onValueChange={(value) => {
+        const chosen = BATTERY_HISTORY_DAYS.find(
+          (count) => String(count) === value,
+        );
+        if (chosen) setDays(chosen);
+      }}
+    />
+  );
+
   const content = () => {
     if (!data) {
       return (
@@ -189,14 +208,19 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     }
     if (data.points.length === 0) {
       return (
-        <p className="battery-history-card-note">
-          {t('battery_history.empty')}
-        </p>
+        <>
+          <p className="battery-history-card-note">
+            {t('battery_history.empty')}
+          </p>
+          {days !== DEFAULT_DAYS && rangeControl}
+        </>
       );
     }
 
     const { from, now, edge, spoken } = spanOf(data);
     const levels = levelsOf(data);
+    /* While every range would show the same readings there is nothing to pick. */
+    const hasRanges = days !== DEFAULT_DAYS || now - from > SHORTEST_RANGE_MS;
     const expected = outlook(data);
     const estimate = batteryEstimate(data);
     const end = estimate?.at(-1)?.at ?? now;
@@ -247,6 +271,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
         {data.drain && (
           <p className="battery-history-card-note">{drain(data)}</p>
         )}
+        {hasRanges && rangeControl}
         {levels.length > 0 && (
           <div className="battery-history-card-chart">
             <p className="battery-history-card-reading">{reading}</p>
@@ -330,23 +355,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     <section className="battery-history-card">
       <SectionHeader size="compact">{t('battery_history.title')}</SectionHeader>
       <Card>
-        <CardContent>
-          <SegmentedControl
-            aria-label={t('battery_history.range')}
-            options={BATTERY_HISTORY_DAYS.map((count) => ({
-              value: String(count),
-              label: t('battery_history.days', { count }),
-            }))}
-            value={String(days)}
-            onValueChange={(value) => {
-              const chosen = BATTERY_HISTORY_DAYS.find(
-                (count) => String(count) === value,
-              );
-              if (chosen) setDays(chosen);
-            }}
-          />
-          {content()}
-        </CardContent>
+        <CardContent>{content()}</CardContent>
         {data && data.points.length > 0 && details(data)}
       </Card>
     </section>
