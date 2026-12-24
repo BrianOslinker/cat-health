@@ -245,6 +245,8 @@ export interface BoxOrdersCapable {
   /** Both reject what the box could not do, and resolve once it is kept. */
   changeBoxSettings(changes: PatchBoxSettingsBodyDTO): Promise<void>;
   orderBoxClean(what: BoxClean | null): Promise<void>;
+  /** Tells the box what waits for it, or that nothing does. Never rejects. */
+  announceBoxOrders(): Promise<void>;
 }
 
 export function isBoxOrdersCapable(

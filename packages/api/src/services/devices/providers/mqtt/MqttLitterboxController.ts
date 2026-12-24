@@ -176,7 +176,7 @@ export class MqttLitterboxController
     if (!this.contact) this.awaitFirstCheckIn();
     this.stopAnnouncing = this.options.broker.onConnected(() => {
       void this.announceFirmware();
-      void this.announceOrders(BOX_ORDER_KINDS);
+      void this.announceBoxOrders();
     });
   }
 
@@ -271,6 +271,10 @@ export class MqttLitterboxController
     const { db } = this.deps;
     await orderBoxClean(db, this.deviceId, this.orderable(), what);
     await this.announceOrders(['clean']);
+  }
+
+  announceBoxOrders(): Promise<void> {
+    return this.announceOrders(BOX_ORDER_KINDS);
   }
 
   private orderable(): BoxCheckIn {

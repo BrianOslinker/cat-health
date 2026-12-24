@@ -95,6 +95,14 @@ async function dropOrder(
     .execute();
 }
 
+/** Forgets every order of a device, answered or not. */
+export async function dropBoxOrders(
+  db: Kysely<Database>,
+  deviceId: number,
+): Promise<void> {
+  await db.deleteFrom('box_order').where('device_id', '=', deviceId).execute();
+}
+
 /**
  * Adds to what waits, takes back what is null, and gives the whole a new id:
  * the box may be reading the old one right now, and answers for that alone.

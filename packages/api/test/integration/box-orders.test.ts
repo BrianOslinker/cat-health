@@ -90,6 +90,9 @@ describe('what is asked of a sleeping litter box', () => {
     app.inject({ method: 'PATCH', url: url('/settings'), payload });
   const clean = (what: PutBoxCleanBodyDTO['what']) =>
     app.inject({ method: 'PUT', url: url('/clean'), payload: { what } });
+  const deviceUrl = () => `/api/devices/${deviceId}`;
+  const patchDevice = (payload: object) =>
+    app.inject({ method: 'PATCH', url: deviceUrl(), payload });
   /** What the broker was last given to hold on a topic. */
   const held = (topic: string) =>
     broker.received
@@ -334,6 +337,26 @@ describe('what is asked of a sleeping litter box', () => {
     assert.equal(held(CLEAN), '');
     assert.equal((await orders()).clean, null);
   });
+
+  for (const [what, leave] of [
+    ['deleted', () => integrationManager.releaseDevice(deviceId)],
+    ['switched off', () => patchDevice({ enabled: false })],
+    [
+      'pointed at another box',
+      () => patchDevice({ config: { node: 'litterbox3' } }),
+    ],
+  ] as const) {
+    it(`leaves nothing for a box whose device is ${what}`, async () => {
+      await change({ litter_full_kg: 4.6 });
+      await clean('deep_clean');
+      await leave();
+
+      await waitFor(() => held(SETTINGS) === '' && held(CLEAN) === '');
+      const rows = await ctx.db.selectFrom('box_order').selectAll().execute();
+      assert.deepEqual(rows, []);
+      assert.ok(!held('cathealth/litterbox3/cmd/settings'));
+    });
+  }
 
   it('can have its table made twice, and taken away', async () => {
     await up(ctx.db);
