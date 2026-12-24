@@ -10,20 +10,27 @@ import { formatStructuredValue } from '@/lib/formatStructuredValue';
 import { inKilos } from '@/lib/inKilos';
 import { litterboxLabel, litterboxWord } from '@/lib/litterboxEntityGroups';
 
+const HOUR_S = 3600;
+
 /** A connected box's readings as words: what each is called, and what it says. */
-export function useReadingText(entities: readonly EntityDTO[]) {
+export function useReadingText() {
   const { t } = useTranslation();
   const { formatNumber, dateFnsLocale } = useFormatters();
 
   const labelOf = (entity: EntityDTO): string => {
-    const label = litterboxLabel(entity, entities);
-    return label ? t(label.key, { cat: label.cat }) : entity.name;
+    const label = litterboxLabel(entity);
+    return label ? t(label) : entity.name;
   };
 
   const numberText = (
     value: number,
     { unit, accuracyDecimals, deviceClass }: EntityDTO,
   ) => {
+    if (unit === 's' && value >= HOUR_S) {
+      return t('devices.litterbox_page.hours', {
+        value: formatNumber(value / HOUR_S, { maximumFractionDigits: 1 }),
+      });
+    }
     const kilos = inKilos(value, unit);
     if (kilos !== null) return `${formatNumber(kilos)} kg`;
     const shown = formatSensorNumericDisplay(value, {

@@ -14,6 +14,7 @@ import {
   LabelValueRows,
   type LabelValueRow,
 } from '@/components/ui/LabelValueRows';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import {
   type DeviceEntities,
@@ -23,12 +24,12 @@ import {
 import { isReading } from '@/lib/deviceEntityDashboard';
 import { isOffline, rankLitterboxContents } from '@/lib/deviceSignalRanking';
 import {
+  beyondCards,
   beyondSignals,
   groupLitterboxEntities,
   type LitterboxGroupId,
 } from '@/lib/litterboxEntityGroups';
 import { signalStrengthText } from '@/lib/signalQuality';
-import type { TranslationKey } from '@/lib/translationKey';
 import { cn } from '@/lib/utils';
 import { BatteryHistoryCard } from '../BatteryHistoryCard';
 import { CleanCorrections } from './CleanCorrections';
@@ -38,14 +39,6 @@ import { LitterCard } from './LitterCard';
 import { useReadingText } from './useReadingText';
 import './LitterboxPage.css';
 
-const GROUP_TITLES: Record<LitterboxGroupId, TranslationKey> = {
-  scale: 'devices.litterbox_page.scale',
-  cats: 'devices.litterbox_page.cats',
-  last_visit: 'devices.litterbox_page.last_visit',
-  box: 'devices.litterbox_page.in_the_box',
-  sensors: 'devices.litterbox_page.sensors',
-};
-
 /** Signals the header, the status line or a card of their own already gives. */
 const SHOWN_ELSEWHERE: ReadonlySet<string> = new Set([
   DEVICE_SIGNAL_KEYS.OFFLINE,
@@ -53,6 +46,13 @@ const SHOWN_ELSEWHERE: ReadonlySet<string> = new Set([
   DEVICE_SIGNAL_KEYS.SLEEP,
   DEVICE_SIGNAL_KEYS.SCALE_FAULT,
   DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY,
+  DEVICE_SIGNAL_KEYS.SCALE_MISSED_CHECKS,
+]);
+
+/** Signals the Battery card gives, on a box that has one. */
+const ON_BATTERY_CARD: ReadonlySet<string> = new Set([
+  DEVICE_SIGNAL_KEYS.BATTERY,
+  DEVICE_SIGNAL_KEYS.BATTERY_VOLTAGE,
 ]);
 
 const NOT_INSIDE: ReadonlySet<unknown> = new Set([null, '', 'empty']);
@@ -69,7 +69,7 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
 }) => {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatters();
-  const { labelOf, valueOf } = useReadingText(entities);
+  const { labelOf, valueOf } = useReadingText();
 
   const signals = device.signals ?? [];
   const offline = isOffline(signals);
@@ -85,9 +85,8 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
   const hasBattery = device.provider === 'mqtt';
 
   const { groups, rest } = groupLitterboxEntities(
-    beyondSignals(entities.filter(isReading), signals),
+    beyondSignals(beyondCards(entities.filter(isReading)), signals),
   );
-  const scale = groups.find(({ id }) => id === 'scale');
   const inLitterCard = new Set(
     rankLitterboxContents(signals).map(({ signal }) => signal.key),
   );
@@ -105,6 +104,15 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
     ),
   });
 
+  const rowsOf = (id: LitterboxGroupId) =>
+    groups.find((group) => group.id === id)?.entities.map(entityRow) ?? [];
+  const scaleRows = rowsOf('scale');
+  const boxRows = rowsOf('box');
+  const sensorRows = rowsOf('sensors');
+  const missedRows = signals
+    .filter(({ key }) => key === DEVICE_SIGNAL_KEYS.SCALE_MISSED_CHECKS)
+    .map(signalRow);
+
   const deviceRows: LabelValueRow[] = [
     ...(device.last_seen
       ? [
@@ -120,7 +128,7 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
         ({ key }) =>
           !SHOWN_ELSEWHERE.has(key) &&
           !inLitterCard.has(key) &&
-          !(hasBattery && key === DEVICE_SIGNAL_KEYS.BATTERY),
+          !(hasBattery && ON_BATTERY_CARD.has(key)),
       )
       .map(signalRow),
     ...rest.map(entityRow),
@@ -160,50 +168,49 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
         scaleUnsteady={unsteady !== undefined}
         catInside={catInside}
       />
-      <div className="litterbox-page-columns">
-        <div className="litterbox-page-column">
-          <LitterCard signals={signals} stale={offline}>
-            <CleanCorrections
-              deviceId={device.id}
-              actions={device.controls?.actions ?? []}
-              readings={readings}
-              offline={offline}
-              blockedBy={scoopBlockedBy()}
-            />
-          </LitterCard>
-          <LastVisitCard deviceId={device.id} />
-        </div>
-        <div className="litterbox-page-column">
-          {hasBattery && <BatteryHistoryCard deviceId={device.id} />}
+      <div className="litterbox-page-row litterbox-page-now">
+        <LitterCard signals={signals} stale={offline}>
+          <CleanCorrections
+            deviceId={device.id}
+            actions={device.controls?.actions ?? []}
+            readings={readings}
+            offline={offline}
+            blockedBy={scoopBlockedBy()}
+          />
+        </LitterCard>
+        <LastVisitCard deviceId={device.id} />
+      </div>
+      <div className="litterbox-page-row">
+        {hasBattery && <BatteryHistoryCard deviceId={device.id} />}
+        <section>
+          <SectionHeader size="compact">
+            {t('devices.litterbox_page.readings')}
+          </SectionHeader>
           <FoldCard>
             <Fold
               title={t('devices.litterbox_page.scale')}
               status={scaleStatus()}
               open={scaleTrouble !== undefined}
             >
-              {scale ? (
-                <LabelValueRows rows={scale.entities.map(entityRow)} />
-              ) : (
+              {scaleRows.length === 0 && (
                 <p>
                   {scaleTrouble
                     ? t('devices.litterbox_page.scale_fault_detail')
                     : t('devices.litterbox_page.scale_fine_detail')}
                 </p>
               )}
+              <LabelValueRows rows={[...scaleRows, ...missedRows]} />
             </Fold>
             <Fold title={t('devices.litterbox_page.technical')}>
-              <LabelValueRows rows={deviceRows} />
-              {groups
-                .filter((group) => group !== scale)
-                .map(({ id, entities: shown }) => (
-                  <React.Fragment key={id}>
-                    <h3>{t(GROUP_TITLES[id])}</h3>
-                    <LabelValueRows rows={shown.map(entityRow)} />
-                  </React.Fragment>
-                ))}
+              <LabelValueRows rows={[...boxRows, ...deviceRows]} />
             </Fold>
+            {sensorRows.length > 0 && (
+              <Fold title={t('devices.litterbox_page.sensors')}>
+                <LabelValueRows rows={sensorRows} />
+              </Fold>
+            )}
           </FoldCard>
-        </div>
+        </section>
       </div>
     </div>
   );

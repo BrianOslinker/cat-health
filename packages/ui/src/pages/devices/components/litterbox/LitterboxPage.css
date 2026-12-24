@@ -4,17 +4,11 @@
   gap: var(--space-md);
   padding: var(--space-md) var(--space-sm);
 
-  .litterbox-page-columns,
-  .litterbox-page-column {
-    display: flex;
-    flex-direction: column;
+  .litterbox-page-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
     gap: var(--space-md);
-    min-width: 0;
-  }
-
-  h3 {
-    margin: var(--space-md) 0 var(--space-2xs);
-    font-size: var(--text-sm);
   }
 
   .fold-body p {
@@ -45,11 +39,14 @@
   }
 
   @media (min-width: 900px) {
-    .litterbox-page-columns {
-      display: grid;
+    .litterbox-page-row {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: start;
-      gap: var(--space-xl);
+      column-gap: var(--space-xl);
+    }
+
+    /* Two cards of much the same height, so they end on one line. */
+    .litterbox-page-now {
+      align-items: stretch;
     }
   }
 }

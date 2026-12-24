@@ -1,4 +1,11 @@
 .last-visit-card {
+  display: flex;
+  flex-direction: column;
+
+  > .card {
+    flex: 1;
+  }
+
   p {
     margin: 0;
   }

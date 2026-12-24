@@ -721,6 +721,17 @@ describe('battery litter box over MQTT', () => {
       );
     });
 
+    it('counts the scale checks that gave no reading', async () => {
+      await say(`${NODE}/stats`, checkIn({ checks: 1000, timeouts: 3 }));
+
+      assert.deepEqual((await signal('scale_missed_checks'))?.value, {
+        kind: 'number',
+        value: 3,
+        unit: undefined,
+        decimals: undefined,
+      });
+    });
+
     it('shows what is in the box, as the mains box does', async () => {
       await say(
         `${NODE}/stats`,

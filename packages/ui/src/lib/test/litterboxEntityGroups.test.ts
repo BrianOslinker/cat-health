@@ -3,8 +3,8 @@ import { describe, it } from 'node:test';
 import type { EntityDTO } from 'shared';
 
 import {
+  beyondCards,
   groupLitterboxEntities,
-  litterboxLabel,
   litterboxWord,
 } from '../litterboxEntityGroups.ts';
 
@@ -18,34 +18,6 @@ const entity = (name: string, type = 'sensor'): EntityDTO => ({
 const namesOf = (entities: EntityDTO[]) => entities.map(({ name }) => name);
 
 describe('groupLitterboxEntities', () => {
-  it("puts each cat's readings together, and no other weight with them", () => {
-    const { groups } = groupLitterboxEntities(
-      [
-        'Milo Weight',
-        'Luna Weight',
-        'Raw Weight',
-        'Luna Daily Visits',
-        'Milo Daily Visits',
-      ].map((name) => entity(name)),
-    );
-
-    assert.deepEqual(
-      groups.map(({ id, entities }) => [id, namesOf(entities)]),
-      [
-        [
-          'cats',
-          [
-            'Luna Weight',
-            'Luna Daily Visits',
-            'Milo Weight',
-            'Milo Daily Visits',
-          ],
-        ],
-        ['sensors', ['Raw Weight']],
-      ],
-    );
-  });
-
   it('leaves a reading it does not know to the rest', () => {
     const { groups, rest } = groupLitterboxEntities(
       ['WiFi Signal', 'Waste Weight'].map((name) => entity(name)),
@@ -56,28 +28,31 @@ describe('groupLitterboxEntities', () => {
   });
 });
 
-describe('litterboxLabel', () => {
-  it("names a cat's reading after her, and leaves a name it does not know", () => {
-    const entities = ['Luna Daily Visits', 'Luna Weight', 'WiFi Signal'].map(
-      (name) => entity(name),
+describe('beyondCards', () => {
+  it("leaves out each cat's readings, and no other weight with them", () => {
+    const shown = beyondCards(
+      ['Milo Weight', 'Milo Daily Visits', 'Raw Weight'].map((name) =>
+        entity(name),
+      ),
     );
 
-    assert.deepEqual(
-      entities.map((shown) => litterboxLabel(shown, entities)),
-      [
-        { key: 'devices.litterbox_page.cat_visits', cat: 'Luna' },
-        { key: 'devices.litterbox_page.cat_weight', cat: 'Luna' },
-        null,
-      ],
+    assert.deepEqual(namesOf(shown), ['Raw Weight']);
+  });
+
+  it("leaves out the box's own verdict on the last visit", () => {
+    const shown = beyondCards(
+      ['Elimination Type', 'Uptime'].map((name) => entity(name)),
     );
+
+    assert.deepEqual(namesOf(shown), ['Uptime']);
   });
 });
 
 describe('litterboxWord', () => {
   it('has words for a raw value, and none for a sentence', () => {
     assert.equal(
-      litterboxWord(entity('Elimination Type'), 'no_elimination'),
-      'overview.no_elimination',
+      litterboxWord(entity('State Machine'), 'empty'),
+      'devices.litterbox_page.no_cat',
     );
     assert.equal(litterboxWord(entity('Calibration Step'), 'Calibrated'), null);
   });

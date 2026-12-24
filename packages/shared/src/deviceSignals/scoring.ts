@@ -52,6 +52,8 @@ export const DEVICE_SIGNAL_KEYS = {
   RECORDING: 'recording',
   /** The battery's voltage, a diagnostic beside the charge in percent. */
   BATTERY_VOLTAGE: 'battery_voltage',
+  /** Scale checks that gave no usable reading, since the device last restarted. A few are normal; `scale_fault` says when they are not. */
+  SCALE_MISSED_CHECKS: 'scale_missed_checks',
   /** Which build of its firmware the device runs. Not an available update. */
   FIRMWARE: 'firmware',
   /**

@@ -459,6 +459,7 @@ function checkInSignals({
   battery_pct: percent,
   battery_v: volts,
   rssi,
+  timeouts,
   fw,
 }: BoxCheckIn): DeviceSignal[] {
   const signals: DeviceSignal[] = [];
@@ -478,6 +479,18 @@ function checkInSignals({
   }
   if (rssi != null) {
     signals.push(signalStrengthSignal(rssi, WIFI_RSSI_LADDER));
+  }
+  if (timeouts != null) {
+    signals.push(
+      measureSignal(
+        {
+          key: DEVICE_SIGNAL_KEYS.SCALE_MISSED_CHECKS,
+          icon: 'scale',
+          category: 'drawer',
+        },
+        timeouts,
+      ),
+    );
   }
   signals.push({
     key: DEVICE_SIGNAL_KEYS.FIRMWARE,

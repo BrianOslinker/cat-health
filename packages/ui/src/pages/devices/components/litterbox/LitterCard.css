@@ -1,4 +1,11 @@
 .litter-card {
+  display: flex;
+  flex-direction: column;
+
+  > .card {
+    flex: 1;
+  }
+
   .litter-card-lead {
     display: flex;
     flex-direction: column;
@@ -51,7 +58,7 @@
   }
 
   .card > .fold {
-    margin: 0 calc(-1 * var(--card-padding)) calc(-1 * var(--card-padding));
+    margin: auto calc(-1 * var(--card-padding)) calc(-1 * var(--card-padding));
     border-top: 1px solid var(--color-border);
   }
 

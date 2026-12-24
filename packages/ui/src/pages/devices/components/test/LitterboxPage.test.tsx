@@ -328,7 +328,24 @@ describe('the folded sections', () => {
 
   it('says a missing reading is missing', async () => {
     await showBox({ entities: [entity('Raw Weight', null, 'sensor', 'kg')] });
-    assert.ok(within(fold('Technical readings')).getByText('No reading'));
+    assert.ok(within(fold('Raw sensor values')).getByText('No reading'));
+  });
+
+  it('counts the scale checks that gave no reading', async () => {
+    const missed = signal(
+      'scale_missed_checks',
+      { kind: 'number', value: 3 },
+      { category: 'drawer' },
+    );
+    await showBox({ signals: [litter, missed], provider: 'mqtt' });
+    const row = within(fold('Scale health'));
+    assert.ok(row.getByText('Checks without a reading'));
+    assert.ok(row.getByText('3'));
+  });
+
+  it('gives a long running time in hours', async () => {
+    await showBox({ entities: [entity('Uptime', 7560, 'sensor', 's')] });
+    assert.ok(within(fold('Technical readings')).getByText('2.1 h'));
   });
 
   it('offers no corrections for a box that takes none', async () => {

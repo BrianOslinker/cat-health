@@ -59,6 +59,7 @@ const LIVE_ICON_CLASSES: ReadonlySet<unknown> = new Set([
 const OFF_BY_DEFAULT: ReadonlySet<DeviceSignalKey> = new Set([
   'signal_strength',
   'battery_voltage',
+  'scale_missed_checks',
   'last_refreshed',
 ]);
 

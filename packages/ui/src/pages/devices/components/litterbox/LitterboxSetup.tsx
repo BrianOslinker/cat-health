@@ -36,7 +36,7 @@ export const LitterboxSetup: React.FC<{ device: GetDeviceResponseDTO }> = ({
   const { t } = useTranslation();
   const readings = deviceEntities(device);
   const { entities = [] } = readings;
-  const { valueOf } = useReadingText(entities);
+  const { valueOf } = useReadingText();
   const [catKg, setCatKg] = React.useState('');
   const [isInvalid, setIsInvalid] = React.useState(false);
   const inputId = React.useId();

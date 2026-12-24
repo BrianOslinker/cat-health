@@ -41,6 +41,7 @@ const DRAWER = new Set(['drawer', 'drawer_ranked']);
 /** Diagnostics for the device's own page: the card has no glyph that reads them. */
 const PAGE_ONLY: ReadonlySet<string> = new Set([
   DEVICE_SIGNAL_KEYS.BATTERY_VOLTAGE,
+  DEVICE_SIGNAL_KEYS.SCALE_MISSED_CHECKS,
   DEVICE_SIGNAL_KEYS.FIRMWARE,
 ]);
 
