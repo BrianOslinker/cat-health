@@ -18,6 +18,7 @@ import {
 } from '@/components/charts/TimeLineLayers';
 import type { TimePoint } from '@/components/charts/timePath';
 import { Card, CardContent } from '@/components/ui/Card';
+import { Fold } from '@/components/ui/Fold';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
@@ -30,6 +31,12 @@ const PERCENT_TICKS = [0, 50, 100];
 /** From where a lithium cell is empty to where it is full. */
 const VOLT_TICKS = [3, 3.6, 4.2];
 const NOW_LABEL_MAX_SHARE = 0.8;
+/** The levels a gauge gave; a box without one gives only volts. */
+const levelsOf = ({ points }: GetBatteryHistoryResponseDTO): TimePoint[] =>
+  points.flatMap(({ at, percent }) =>
+    percent === null ? [] : [{ at: Date.parse(at), value: percent }],
+  );
+
 const CHARGE_ICON = <Zap size={14} aria-hidden="true" />;
 
 /** A battery box's level over time, and how long it may last. */
@@ -50,6 +57,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
         maximumFractionDigits: digits,
       }),
     });
+  const moment = (date: Date) => `${formatDayMonth(date)}, ${formatTime(date)}`;
   const volts = (value: number, digits: number) =>
     t('battery_history.volts', {
       value: formatNumber(value, {
@@ -58,13 +66,24 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
       }),
     });
 
-  const outlook = ({ silentSince, daysLeft }: GetBatteryHistoryResponseDTO) => {
+  /** What to expect of the battery, or null while there is no telling. */
+  const outlook = ({
+    silentSince,
+    daysLeft,
+    latest,
+    reservePercent,
+  }: GetBatteryHistoryResponseDTO) => {
     if (silentSince !== null) {
       return t('battery_history.silent', {
         time: formatDateTime(new Date(silentSince)),
       });
     }
-    if (daysLeft === null) return t('battery_history.days_left_unknown');
+    const isDue =
+      latest !== null &&
+      latest.percent !== null &&
+      latest.percent <= reservePercent;
+    if (isDue) return t('battery_history.charge_now');
+    if (daysLeft === null) return null;
     const count = Math.round(daysLeft);
     return count === 0
       ? t('battery_history.charge_now')
@@ -133,6 +152,29 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
       : percent(latest.percent);
   };
 
+  const spanOf = (history: GetBatteryHistoryResponseDTO) => {
+    const from = Date.parse(history.from);
+    const now = Date.parse(history.to);
+    const edge = (at: number) => {
+      const date = new Date(at);
+      // In a short span both ends can fall on one day, so the time tells more.
+      return now - from < TIMES_BELOW_MS ? moment(date) : formatDayMonth(date);
+    };
+    const spoken = (
+      name: string,
+      points: readonly TimePoint[],
+      say: (value: number) => string,
+    ) =>
+      t('battery_history.spoken', {
+        name,
+        from: edge(from),
+        to: edge(now),
+        first: say(points[0].value),
+        last: say(points[points.length - 1].value),
+      });
+    return { from, now, edge, spoken };
+  };
+
   const content = () => {
     if (!data) {
       return (
@@ -149,35 +191,9 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
       );
     }
 
-    const from = Date.parse(data.from);
-    const now = Date.parse(data.to);
-    const edge = (at: number) => {
-      const date = new Date(at);
-      const day = formatDayMonth(date);
-      // In a short span both ends can fall on one day, so the time tells more.
-      return now - from < TIMES_BELOW_MS ? `${day}, ${formatTime(date)}` : day;
-    };
-    const levels = data.points.flatMap((point): TimePoint[] =>
-      point.percent === null
-        ? []
-        : [{ at: Date.parse(point.at), value: point.percent }],
-    );
-    const voltages = data.points.map(
-      (point): TimePoint => ({ at: Date.parse(point.at), value: point.volts }),
-    );
-    const spoken = (
-      name: string,
-      points: readonly TimePoint[],
-      say: (value: number) => string,
-    ) =>
-      t('battery_history.spoken', {
-        name,
-        from: edge(from),
-        to: edge(now),
-        first: say(points[0].value),
-        last: say(points[points.length - 1].value),
-      });
-
+    const { from, now, edge, spoken } = spanOf(data);
+    const levels = levelsOf(data);
+    const expected = outlook(data);
     const estimate = batteryEstimate(data);
     const end = estimate?.at(-1)?.at ?? now;
     const charges = data.charges.map((at) => Date.parse(at));
@@ -191,8 +207,15 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
         })
       : t('battery_history.hint');
     const legend: ChartLegendItem[] = [
-      ...(charges.length > 0
-        ? [{ label: t('battery_history.charged'), swatch: CHARGE_ICON }]
+      ...(lastCharge
+        ? [
+            {
+              label: t('battery_history.last_charged', {
+                time: moment(new Date(lastCharge)),
+              }),
+              swatch: CHARGE_ICON,
+            },
+          ]
         : []),
       ...(estimate
         ? [
@@ -210,8 +233,13 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
       <>
         <p className="battery-history-card-headline">
           <strong>{latestLevel(data)}</strong>
-          <span>{outlook(data)}</span>
+          {expected && <span>{expected}</span>}
         </p>
+        {!expected && (
+          <Fold title={t('battery_history.too_soon')} isQuiet>
+            <p>{t('battery_history.days_left_unknown')}</p>
+          </Fold>
+        )}
         {data.drain && (
           <p className="battery-history-card-note">{drain(data)}</p>
         )}
@@ -254,41 +282,43 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
             {legend.length > 0 && (
               <ChartLegend items={legend} variant="inline" />
             )}
-            {lastCharge && (
-              <p className="battery-history-card-note">
-                {t('battery_history.last_charged', {
-                  time: formatDateTime(new Date(lastCharge)),
-                })}
-              </p>
-            )}
           </div>
         )}
-        <details
-          className="battery-history-card-details"
-          open={levels.length === 0}
-        >
-          <summary>{t('battery_history.details')}</summary>
-          {wakeTable(data)}
-          <h3>{t('battery_history.voltage')}</h3>
-          <TimeLineChart
-            points={voltages}
-            from={from}
-            to={now}
-            ticks={VOLT_TICKS.map((value) => ({
-              value,
-              label: volts(value, 1),
-            }))}
-            gapMs={data.gapMs}
-            spoken={spoken(t('battery_history.voltage'), voltages, (value) =>
-              volts(value, 2),
-            )}
-          />
-          <div className="battery-history-card-axis" aria-hidden="true">
-            <span>{edge(from)}</span>
-            <span>{edge(now)}</span>
-          </div>
-        </details>
       </>
+    );
+  };
+
+  const details = (history: GetBatteryHistoryResponseDTO) => {
+    const { from, now, edge, spoken } = spanOf(history);
+    const voltages = history.points.map(
+      (point): TimePoint => ({ at: Date.parse(point.at), value: point.volts }),
+    );
+    return (
+      <Fold
+        title={t('battery_history.details')}
+        open={levelsOf(history).length === 0}
+        isQuiet
+      >
+        {wakeTable(history)}
+        <h3>{t('battery_history.voltage')}</h3>
+        <TimeLineChart
+          points={voltages}
+          from={from}
+          to={now}
+          ticks={VOLT_TICKS.map((value) => ({
+            value,
+            label: volts(value, 1),
+          }))}
+          gapMs={history.gapMs}
+          spoken={spoken(t('battery_history.voltage'), voltages, (value) =>
+            volts(value, 2),
+          )}
+        />
+        <div className="battery-history-card-axis" aria-hidden="true">
+          <span>{edge(from)}</span>
+          <span>{edge(now)}</span>
+        </div>
+      </Fold>
     );
   };
 
@@ -313,6 +343,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
           />
           {content()}
         </CardContent>
+        {data && data.points.length > 0 && details(data)}
       </Card>
     </section>
   );

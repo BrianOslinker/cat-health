@@ -146,8 +146,7 @@ describe('BatteryHistoryCard', () => {
   it('says when it was last charged', async () => {
     show(history({ charges: ['2026-12-05T10:00:00.000Z'] }));
 
-    await screen.findByText(/^Last charged .*Dec 5/);
-    assert.ok(screen.getByText('Charged'));
+    await screen.findByText(/^Last charged Dec 5, /);
   });
 
   it('draws no estimate before there is a pace', async () => {
@@ -157,12 +156,26 @@ describe('BatteryHistoryCard', () => {
     assert.equal(screen.queryByText(/^Estimate/), null);
   });
 
-  it('promises no number of days before there is a pace', async () => {
+  it('folds away that it is too soon for a number of days', async () => {
     show(history({ daysLeft: null }));
 
-    await screen.findByText(
-      'Days left will show after a few days and a 5% drop',
+    const fold = (await screen.findByText('Too soon to estimate')).closest(
+      'details',
     );
+    assert.equal(fold?.open, false);
+    assert.match(fold?.textContent ?? '', /after a few days and a 5% drop/);
+  });
+
+  it('says to charge a nearly empty battery whose pace is unknown', async () => {
+    show(
+      history({
+        daysLeft: null,
+        latest: { at: '2026-12-21T10:00:00.000Z', volts: 3.4, percent: 9.6 },
+      }),
+    );
+
+    await screen.findByText('Charge it now');
+    assert.equal(screen.queryByText('Too soon to estimate'), null);
   });
 
   it('says when a silent box was last read, and when to charge now', async () => {
