@@ -8,7 +8,8 @@ import {
   CardListItem,
 } from '@/components/ui/CardList';
 import { useProviders } from '@/hooks/queries/deviceQueries';
-import { deviceConfigSettings } from '@/lib/deviceDetailsTabs';
+import { deviceConfigSettings, hasCamera } from '@/lib/deviceDetailsTabs';
+import { isMonitoringDevice } from '@/lib/deviceMonitoring';
 import { DeviceFirmwareCard } from '@/pages/settings/components/DeviceFirmwareCard';
 import { DeviceGeneralForm } from './DeviceGeneralForm';
 import FeederSettingsTab from './FeederSettingsTab';
@@ -19,6 +20,7 @@ import './DeviceSettingsTab.css';
 interface DeviceSettingsTabProps {
   device: GetDeviceResponseDTO;
   onDirtyChange: (dirty: boolean) => void;
+  onAddCamera: () => void;
 }
 
 /**
@@ -39,6 +41,7 @@ function useLastReported(device: GetDeviceResponseDTO): GetDeviceResponseDTO {
 const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
   device,
   onDirtyChange,
+  onAddCamera,
 }) => {
   const { t } = useTranslation();
   const { data: providers = [] } = useProviders();
@@ -97,6 +100,16 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
       )}
       {capabilities?.supports_firmware && (
         <DeviceFirmwareCard deviceId={device.id} />
+      )}
+      {isMonitoringDevice(device) && !hasCamera(device) && (
+        <CardList>
+          <CardListItem onClick={onAddCamera}>
+            <CardListContent
+              title={t('camera_link.add')}
+              description={t('camera_link.add_help')}
+            />
+          </CardListItem>
+        </CardList>
       )}
     </div>
   );

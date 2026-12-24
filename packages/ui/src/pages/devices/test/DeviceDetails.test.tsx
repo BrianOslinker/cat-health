@@ -136,6 +136,17 @@ describe('device settings', () => {
     assert.ok(await screen.findByDisplayValue('Hall box 2'));
   });
 
+  it('add a camera to a device without one', async () => {
+    const { user } = await open('/devices/7?tab=settings');
+    assert.equal(screen.queryByRole('button', { name: 'Camera' }), null);
+
+    await user.click(
+      await screen.findByRole('button', { name: /Add a camera/ }),
+    );
+
+    assert.ok(await screen.findByRole('button', { name: 'Camera' }));
+  });
+
   it('ask before another tab throws an edit away', async () => {
     const { user } = await open('/devices/7?tab=settings');
 

@@ -830,6 +830,8 @@
     "unknown_error": "Eroare necunoscută"
   },
   "camera_link": {
+    "add": "Adaugă o cameră",
+    "add_help": "Pentru video în direct și ca să îți deosebești animalele",
     "title": "Cameră",
     "source_subtitle": "Sursă, cadraj și rotație",
     "change_source": "Schimbă",

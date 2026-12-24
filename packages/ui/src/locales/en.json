@@ -871,6 +871,8 @@
     "unknown_error": "Unknown error"
   },
   "camera_link": {
+    "add": "Add a camera",
+    "add_help": "For live video and telling your pets apart",
     "title": "Camera",
     "source_subtitle": "Source, framing & rotation",
     "change_source": "Change",
