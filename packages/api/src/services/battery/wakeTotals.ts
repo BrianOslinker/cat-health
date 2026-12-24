@@ -2,7 +2,9 @@ import type { BatteryWakesDTO } from 'shared';
 
 const DAY_MS = 86_400_000;
 /** How far back the reading that opens the last day may lie. */
-const OPENING_MS = 1.5 * DAY_MS;
+const OPENING_MS = DAY_MS + 2 * 3_600_000;
+/** Within this, the box's clock may put check-ins in the wrong order. */
+const CLOCK_MS = 10 * 60_000;
 
 export interface WakeReading {
   at: number;
@@ -12,6 +14,24 @@ export interface WakeReading {
 }
 
 type Total = 'visit_wakes' | 'false_wakes' | 'awake_s';
+
+const sameTotals = (a: WakeReading, b: WakeReading) =>
+  a.visit_wakes === b.visit_wakes &&
+  a.false_wakes === b.false_wakes &&
+  a.awake_s === b.awake_s;
+
+/**
+ * Leaves out what a check-in just before already said. Stored after a newer
+ * one, it would pass for totals that started again.
+ */
+const withoutRepeats = (readings: readonly WakeReading[]) =>
+  readings.filter((reading, i) => {
+    for (let j = i - 1; j >= 0; j -= 1) {
+      if (reading.at - readings[j].at > CLOCK_MS) return true;
+      if (sameTotals(reading, readings[j])) return false;
+    }
+    return true;
+  });
 
 /**
  * How much a running total rose, or null if the box doesn't keep it. A total
@@ -32,8 +52,9 @@ function wakes(
   readings: readonly WakeReading[],
   days: number,
 ): BatteryWakesDTO {
+  const told = withoutRepeats(readings);
   const perDay = (total: Total) => {
-    const sum = rise(readings, total);
+    const sum = rise(told, total);
     return sum === null ? null : sum / days;
   };
   return {

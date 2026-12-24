@@ -88,6 +88,7 @@ export async function getBatteryHistory(
         awake: false,
       });
   const paced = readings.filter(({ at }) => at >= nowMs - PACE_DAYS * DAY_MS);
+  const wakes = wakesIn(shown, nowMs);
   const longestBeat = Math.max(0, ...shown.map((row) => row.heartbeat_s));
   return {
     from: new Date(from).toISOString(),
@@ -102,7 +103,7 @@ export async function getBatteryHistory(
     charges: chargesIn(readings)
       .filter((at) => at >= from)
       .map((at) => new Date(at).toISOString()),
-    wakes: wakesIn(shown, nowMs),
+    wakes: { ...wakes, lastDay: silent ? null : wakes.lastDay },
   };
 }
 

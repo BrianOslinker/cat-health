@@ -106,11 +106,18 @@ describe('BatteryHistoryCard', () => {
         [...row.children].map((cell) => cell.textContent),
       ),
       [
-        ['For a visit', '9', '5.3'],
-        ['For nothing', '2', '–'],
+        ['Weight change', '9', '5.3'],
+        ['False alarm', '2', '–'],
         ['Time awake', '13 min', '4.8 min'],
       ],
     );
+  });
+
+  it('still shows the level when an older server answers', async () => {
+    const { wakes: _wakes, drain: _drain, ...older } = history();
+    show(older as GetBatteryHistoryResponseDTO);
+
+    await screen.findByText('61.0%', { selector: 'strong' });
   });
 
   it('leaves the wake-ups out until a day of them is known', async () => {

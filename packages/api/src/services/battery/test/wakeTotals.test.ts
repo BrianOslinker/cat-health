@@ -40,6 +40,48 @@ describe('wakesIn', () => {
     assert.equal(wakesIn(readings, 48 * HOUR).lastDay?.visitWakes, 3);
   });
 
+  it('is not fooled by a check-in stored out of its order', () => {
+    const MINUTE = HOUR / 60;
+    const row = (at: number, visit_wakes: number, awake_s: number) => ({
+      at,
+      visit_wakes,
+      false_wakes: 0,
+      awake_s,
+    });
+    // As on 24 December 2026: a new firmware starts at 0, and a last check-in
+    // from the old one is stored after its first.
+    const update = [
+      row(0, 0, 0),
+      row(23 * HOUR, 3, 334),
+      row(23 * HOUR + MINUTE / 3, 0, 0),
+      row(23 * HOUR + MINUTE, 3, 334),
+      row(23 * HOUR + 1.2 * MINUTE, 0, 0),
+      row(24 * HOUR, 0, 61),
+    ];
+    assert.deepEqual(wakesIn(update, 24 * HOUR).lastDay, {
+      visitWakes: 3,
+      falseWakes: 0,
+      awakeS: 395,
+    });
+
+    // The box's clock was corrected between two check-ins.
+    const swapped = [
+      row(0, 100, 0),
+      row(23 * HOUR, 101, 0),
+      row(23 * HOUR + MINUTE, 102, 0),
+      row(23 * HOUR + 2 * MINUTE, 101, 0),
+      row(24 * HOUR, 102, 0),
+    ];
+    assert.equal(wakesIn(swapped, 24 * HOUR).lastDay?.visitWakes, 2);
+  });
+
+  it('calls nothing the last 24 hours that covers many more', () => {
+    const readings = hourly(48).filter(
+      ({ at }) => at <= 18 * HOUR || at >= 30 * HOUR,
+    );
+    assert.equal(wakesIn(readings, 48 * HOUR).lastDay, null);
+  });
+
   it('says nothing of a day it has not seen', () => {
     const none = { lastDay: null, perDay: null };
     assert.deepEqual(wakesIn([], DAY), none);

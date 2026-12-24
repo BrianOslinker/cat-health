@@ -135,6 +135,8 @@ describe('drainOf', () => {
     assert.equal(drain([]), null);
     assert.equal(drain(hourly(30, (hour) => 90 - hour / 4)), null);
     assert.equal(drain(hourly(240, () => 81)), null);
+    // The gauge's own wobble is no drain.
+    assert.equal(drain(hourly(240, (hour) => 81 - hour / 1000)), null);
     assert.equal(drain(hourly(240, (hour) => 40 + hour / 6)), null);
   });
 });

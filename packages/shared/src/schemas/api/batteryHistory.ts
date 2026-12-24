@@ -21,8 +21,9 @@ const Count = Type.Union([Type.Number(), Type.Null()]);
 
 /** Over one day; null for what the box doesn't count. */
 export const BatteryWakesSchema = Type.Object({
+  /** Woken by a lasting change of weight: a visit, a scoop, a top-up. */
   visitWakes: Count,
-  /** Woken by something that turned out not to be a visit. */
+  /** Woken by a change that was gone when it looked again. */
   falseWakes: Count,
   /** Seconds fully awake, the checks while asleep left out. */
   awakeS: Count,

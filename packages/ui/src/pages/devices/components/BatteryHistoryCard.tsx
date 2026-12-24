@@ -77,11 +77,10 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
       percent: percent(drain.percentPerDay),
     });
 
-  const wakeTable = ({
-    lastDay,
-    perDay,
-  }: GetBatteryHistoryResponseDTO['wakes']) => {
-    if (lastDay === null && perDay === null) return null;
+  /** Without `wakes` when the server is older than this page. */
+  const wakeTable = ({ wakes }: Partial<GetBatteryHistoryResponseDTO>) => {
+    if (!wakes || (!wakes.lastDay && !wakes.perDay)) return null;
+    const { lastDay, perDay } = wakes;
     const count = (value: number | null | undefined) =>
       value == null ? '–' : formatNumber(value, { maximumFractionDigits: 1 });
     const minutes = (seconds: number | null | undefined) =>
@@ -269,7 +268,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
           open={levels.length === 0}
         >
           <summary>{t('battery_history.details')}</summary>
-          {wakeTable(data.wakes)}
+          {wakeTable(data)}
           <h3>{t('battery_history.voltage')}</h3>
           <TimeLineChart
             points={voltages}

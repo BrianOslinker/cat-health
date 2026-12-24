@@ -14,6 +14,7 @@ const MIN_PACE_DAYS = 3;
 const MIN_PACE_PERCENT = 5;
 /** Enough for a figure that is called rough. */
 const MIN_ROUGH_DAYS = 1;
+const MIN_ROUGH_PERCENT = 0.5;
 /** Looked at on their own, so a drain that speeds up is not averaged away. */
 const RECENT_DAYS = [3, 7];
 /**
@@ -187,7 +188,7 @@ function paceOf(readings: readonly BatteryReading[]): Pace | null {
     return { last, percentPerDay: Math.max(...paces), rough: false };
   }
   const { days, used } = since(run[0]);
-  return days >= MIN_ROUGH_DAYS && used > 0
+  return days >= MIN_ROUGH_DAYS && used >= MIN_ROUGH_PERCENT
     ? { last, percentPerDay: used / days, rough: true }
     : null;
 }

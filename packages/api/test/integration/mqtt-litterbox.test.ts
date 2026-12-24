@@ -958,10 +958,34 @@ describe('battery litter box over MQTT', () => {
 
       assert.equal(history.daysLeft, null);
       assert.equal(history.drain, null);
+      assert.equal(history.wakes.lastDay, null);
       assert.equal(
         history.silentSince,
         new Date(now - 10 * 24 * HOUR).toISOString(),
       );
+    });
+
+    it('gives no last day once the box has gone silent within it', async () => {
+      const now = Date.now();
+      await ctx.db
+        .insertInto('battery_reading')
+        .values(
+          Array.from({ length: 40 }, (_, hour) => ({
+            device_id: deviceId,
+            at: now - (45 - hour) * HOUR,
+            volts: 4,
+            percent: 80,
+            heartbeat_s: 3600,
+            visit_wakes: hour,
+            false_wakes: 0,
+            awake_s: 60 * hour,
+          })),
+        )
+        .execute();
+      const { wakes } = await getBatteryHistory(ctx.db, deviceId, 30, now);
+
+      assert.equal(wakes.lastDay, null);
+      assert.equal(wakes.perDay?.visitWakes, 24);
     });
 
     it('is served for the span asked for, and only for a device there is', async () => {
