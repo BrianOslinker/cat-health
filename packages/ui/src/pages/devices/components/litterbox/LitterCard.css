@@ -32,6 +32,10 @@
     display: block;
   }
 
+  .litter-card-note {
+    font-size: var(--text-sm);
+  }
+
   .litter-card-label {
     display: inline-flex;
     align-items: center;
@@ -62,6 +66,7 @@
     border-top: 1px solid var(--color-border);
   }
 
+  .litter-card-note,
   .litter-card-empty {
     margin: 0;
     color: var(--color-text-light);

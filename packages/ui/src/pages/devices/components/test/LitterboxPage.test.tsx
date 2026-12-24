@@ -245,6 +245,19 @@ describe('the litter card', () => {
     assert.ok(screen.getByText('2.9 kg · 66%').closest('.litter-card-lead'));
   });
 
+  it('doubts a litter reading well above full', async () => {
+    const over = signal('litter_remaining', {
+      kind: 'number',
+      value: 4.8,
+      unit: 'kg',
+      decimals: 1,
+      percent: 110,
+    });
+    await showBox({ signals: [over, waste] });
+    const label = screen.getByText('Litter above full');
+    assert.ok(label.closest('.litter-card-lead'));
+  });
+
   it('leads with what is due', async () => {
     const due = signal(
       'deep_clean',

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { DeviceSignal } from 'shared';
+import { DEVICE_SIGNAL_KEYS, type DeviceSignal } from 'shared';
 import { SignalValue } from '@/components/devices/SignalValue';
 import { AttentionIcon } from '@/components/ui/AttentionIcon';
 import { Card } from '@/components/ui/Card';
@@ -24,6 +24,14 @@ interface LitterCardProps {
   children?: React.ReactNode;
 }
 
+/** A generous fill reads a little over 100; past this the reading is in doubt. */
+const OVERFULL_PERCENT = 105;
+
+const isOverfull = ({ key, value }: DeviceSignal): boolean =>
+  key === DEVICE_SIGNAL_KEYS.LITTER_REMAINING &&
+  value.kind === 'number' &&
+  (value.percent ?? 0) > OVERFULL_PERCENT;
+
 /** What is in the box, led by whatever is due and otherwise by the litter. */
 export const LitterCard: React.FC<LitterCardProps> = ({
   signals,
@@ -31,7 +39,10 @@ export const LitterCard: React.FC<LitterCardProps> = ({
   children,
 }) => {
   const { t } = useTranslation();
-  const [lead, ...rest] = rankLitterboxContents(signals);
+  const [lead, ...rest] = rankLitterboxContents(signals).map((entry) =>
+    isOverfull(entry.signal) ? { ...entry, tone: 'soon' as const } : entry,
+  );
+  const overfull = !stale && signals.some(isOverfull);
 
   const toneOf = ({ tone }: RankedSignal) => (stale ? 'stale' : tone);
 
@@ -43,7 +54,11 @@ export const LitterCard: React.FC<LitterCardProps> = ({
           label={t(`devices.attention.${entry.tone}`)}
         />
       )}
-      {t(signalLabelKey(entry))}
+      {t(
+        isOverfull(entry.signal)
+          ? 'devices.litterbox_page.overfull'
+          : signalLabelKey(entry),
+      )}
     </>
   );
 
@@ -83,6 +98,11 @@ export const LitterCard: React.FC<LitterCardProps> = ({
         ) : (
           <p className="litter-card-empty">
             {t('devices.signals.no_readings')}
+          </p>
+        )}
+        {overfull && (
+          <p className="litter-card-note">
+            {t('devices.litterbox_page.overfull_help')}
           </p>
         )}
         <LabelValueRows
