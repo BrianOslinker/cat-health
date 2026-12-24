@@ -1415,6 +1415,17 @@
     "empty": "Nicio măsurătoare a bateriei încă",
     "error": "Istoricul bateriei nu a putut fi încărcat"
   },
+  "stay_awake": {
+    "title": "Rămâi treaz",
+    "help": "Ține litiera pornită circa 30 min, ca să îi poți deschide pagina web",
+    "waiting": "Se așteaptă litiera",
+    "waiting_due": "Se așteaptă litiera, la {{time}}",
+    "awake_until": "Trează până pe la {{time}}",
+    "up_for_now": "Litiera e trează acum, dar poate adormi oricând",
+    "open_page": "Deschide pagina web a litierei",
+    "change_error": "Litiera nu a putut fi anunțată.",
+    "load_error": "Starea litierei nu a putut fi încărcată."
+  },
   "device_firmware": {
     "title": "Firmware",
     "help": "Litiera testează o versiune nouă și revine singură la cea veche dacă testul eșuează. Fișierul nu este semnat, așa că încarcă doar fișiere compilate de tine.",

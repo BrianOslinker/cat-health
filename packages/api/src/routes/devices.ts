@@ -42,6 +42,8 @@ import {
   GetBatteryHistoryResponseSchema,
   GetDeviceFirmwareResponseSchema,
   PostDeviceFirmwareResponseSchema,
+  PutStayAwakeBodySchema,
+  StayAwakeSchema,
   SendDeviceFirmwareParamsSchema,
   DeviceWriteAppliedSchema,
   WriteFailureSchema,
@@ -76,12 +78,14 @@ import type {
   FirmwareReport,
   FirmwareUpdatable,
   LiveControllerFailure,
+  StayAwakeCapable,
 } from '../services/devices/types.ts';
 import type { ControlResult } from '../services/devices/control/DeviceControl.ts';
 import {
   isCamera,
   isFirmwareUpdatable,
   isLiveStreamCapable,
+  isStayAwakeCapable,
 } from '../services/devices/types.ts';
 import { isDeviceReachable } from '../services/devices/deviceEnablement.ts';
 import {
@@ -1272,6 +1276,62 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .executeTakeFirst();
       if (!device) return sendControllerFailure(reply, id, 'missing');
       return getBatteryHistory(db, id, request.query.days ?? 30);
+    },
+  );
+
+  async function resolveStayAwake(
+    id: number,
+  ): Promise<
+    | { ok: true; controller: StayAwakeCapable }
+    | { ok: false; reason: LiveControllerFailure }
+  > {
+    const resolved = await integrationManager.resolveLiveController(id);
+    if (!resolved.ok) return resolved;
+    const { controller } = resolved;
+    return isStayAwakeCapable(controller)
+      ? { ok: true, controller }
+      : { ok: false, reason: 'unavailable' };
+  }
+
+  fastify.get(
+    '/:id/stay-awake',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        response: {
+          '200': StayAwakeSchema,
+          '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const device = await resolveStayAwake(id);
+      if (!device.ok) return sendControllerFailure(reply, id, device.reason);
+      return device.controller.stayAwake();
+    },
+  );
+
+  fastify.put(
+    '/:id/stay-awake',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        body: PutStayAwakeBodySchema,
+        response: {
+          '200': StayAwakeSchema,
+          '400': Http400BadRequestSchema,
+          '404': Http404NotFoundSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const device = await resolveStayAwake(id);
+      if (!device.ok) return sendControllerFailure(reply, id, device.reason);
+      await device.controller.setStayAwake(request.body.on);
+      return device.controller.stayAwake();
     },
   );
 

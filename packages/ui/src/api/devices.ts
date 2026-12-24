@@ -31,6 +31,7 @@ import type {
   LitterboxRulesPreviewDTO,
   GetBatteryHistoryResponseDTO,
   GetDeviceFirmwareResponseDTO,
+  StayAwakeDTO,
 } from 'shared';
 import apiClient from './apiClient';
 
@@ -396,6 +397,21 @@ export async function sendDeviceFirmware(deviceId: number, fileId: number) {
 export async function cancelDeviceFirmwareSend(deviceId: number) {
   const { data } = await apiClient.delete<GetDeviceFirmwareResponseDTO>(
     `/devices/${deviceId}/firmware/send`,
+  );
+  return data;
+}
+
+export async function getStayAwake(deviceId: number) {
+  const { data } = await apiClient.get<StayAwakeDTO>(
+    `/devices/${deviceId}/stay-awake`,
+  );
+  return data;
+}
+
+export async function setStayAwake(deviceId: number, on: boolean) {
+  const { data } = await apiClient.put<StayAwakeDTO>(
+    `/devices/${deviceId}/stay-awake`,
+    { on },
   );
   return data;
 }

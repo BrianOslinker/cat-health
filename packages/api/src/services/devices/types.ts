@@ -11,6 +11,7 @@ import type {
   PostLiveFeedSignalResponseDTO,
   ProviderCapabilities,
   ProviderCategory,
+  StayAwakeDTO,
 } from 'shared';
 import type { Database } from '../../database/index.ts';
 import type { Device } from '../../database/types/DeviceTable.ts';
@@ -225,6 +226,21 @@ export function isFirmwareUpdatable(
   return (
     'firmwareReport' in controller &&
     typeof controller.firmwareReport === 'function'
+  );
+}
+
+/** A controller of a device that sleeps and can be asked to stay up. */
+export interface StayAwakeCapable {
+  stayAwake(): StayAwakeDTO;
+  setStayAwake(on: boolean): Promise<void>;
+}
+
+export function isStayAwakeCapable(
+  controller: DeviceController,
+): controller is DeviceController & StayAwakeCapable {
+  return (
+    'setStayAwake' in controller &&
+    typeof controller.setStayAwake === 'function'
   );
 }
 

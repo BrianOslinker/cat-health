@@ -1478,6 +1478,17 @@
     "empty": "No battery readings yet",
     "error": "Couldn't load the battery history"
   },
+  "stay_awake": {
+    "title": "Stay awake",
+    "help": "Keeps the box on for about 30 min, so you can open its web page",
+    "waiting": "Waiting for the box",
+    "waiting_due": "Waiting for the box, due at {{time}}",
+    "awake_until": "Awake until about {{time}}",
+    "up_for_now": "The box is awake now, but may go to sleep at any time",
+    "open_page": "Open the box's web page",
+    "change_error": "The box could not be told.",
+    "load_error": "The box's state could not be loaded."
+  },
   "device_firmware": {
     "title": "Firmware",
     "help": "The box tests a new version and goes back by itself if it fails. The file isn't signed, so only upload files you built yourself.",

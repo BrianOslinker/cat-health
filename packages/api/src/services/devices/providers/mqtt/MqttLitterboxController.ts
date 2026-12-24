@@ -7,6 +7,7 @@ import {
   type DeviceSignal,
   type DeviceStatus,
   type LitterboxVisitTrailer,
+  type StayAwakeDTO,
 } from 'shared';
 import {
   firmwareNotice,
@@ -36,6 +37,7 @@ import type {
   MqttTransport,
   NoticeReading,
   ProviderDeps,
+  StayAwakeCapable,
 } from '../../types.ts';
 import {
   checkInTimeMs,
@@ -56,6 +58,7 @@ import {
   type HeardCheckIn,
 } from './heardBoxes.ts';
 import type { ScaleFaultWatch } from './scaleFault.ts';
+import type { StayAwake } from './stayAwake.ts';
 
 const DAY_MS = 86_400_000;
 const VISIT_RECORD_TOPIC = 'visit/last';
@@ -67,6 +70,8 @@ const NOTICE_WAIT_MS = 2_000;
 const DEFAULT_HEARTBEAT_S = 3600;
 /** How long the broker has to replay a check-in before the stored one counts. */
 const FIRST_CHECK_IN_WAIT_MS = 60_000;
+/** An ESPHome node name, which is also the box's name on the home network. */
+const HOST_NAME = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i;
 
 export interface MqttLitterboxOptions {
   /** `<prefix>/<node>`, the root of everything the box publishes. */
@@ -75,6 +80,7 @@ export interface MqttLitterboxOptions {
   heard?: HeardBox;
   /** Outlives the controller, so a restart does not forget a known fault. */
   scale: ScaleFaultWatch;
+  stayAwake: StayAwake;
   broker: Pick<MqttTransport, 'publish' | 'onConnected'>;
 }
 
@@ -85,7 +91,7 @@ export interface MqttLitterboxOptions {
  * of a box that stays connected.
  */
 export class MqttLitterboxController
-  implements DeviceController, FirmwareUpdatable
+  implements DeviceController, FirmwareUpdatable, StayAwakeCapable
 {
   readonly deviceId: number;
   private readonly deps: ProviderDeps;
@@ -185,6 +191,27 @@ export class MqttLitterboxController
     const atMs =
       checkInTimeMs(checkIn, receivedAtMs) ?? (replayed ? null : receivedAtMs);
     return atMs === null ? null : { send: checkIn.ota_send, atMs };
+  }
+
+  stayAwake(): StayAwakeDTO {
+    const phase = this.options.stayAwake.phase();
+    const { contact } = this;
+    const online = this.getStatus() === 'online';
+    const project = this.lastCheckIn()?.project ?? '';
+    const isReachable = online && contact?.awake && HOST_NAME.test(project);
+    const dueMs = contact && !contact.awake ? nextCheckInMs(contact) : 0;
+    return {
+      state: phase.kind,
+      until:
+        phase.kind === 'awake' ? new Date(phase.untilMs).toISOString() : null,
+      nextCheckIn: dueMs > Date.now() ? new Date(dueMs).toISOString() : null,
+      webPage: isReachable ? `http://${project}.local/` : null,
+    };
+  }
+
+  setStayAwake(on: boolean): Promise<void> {
+    const { stayAwake } = this.options;
+    return on ? stayAwake.start() : stayAwake.cancel();
   }
 
   announceFirmware(): Promise<void> {

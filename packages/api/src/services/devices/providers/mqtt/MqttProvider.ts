@@ -23,6 +23,7 @@ export class MqttProvider implements DeviceProvider {
     supported_device_types: ['litterbox'],
     supports_visit_rules: true,
     supports_firmware: true,
+    supports_stay_awake: true,
     offers_mqtt_transport: true,
   };
   /** A broker on the LAN: come back quickly, and nobody upstream to spare. */

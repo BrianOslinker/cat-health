@@ -54,6 +54,15 @@ export const BoxCheckInSchema = Type.Object({
    */
   missing_cells_mask: Type.Optional(orNull(Type.Integer())),
   full_awake_s: Type.Optional(orNull(Type.Number())),
+  /** Why the box is up: `maintenance` is the one that keeps it up. */
+  mode: Type.Optional(orNull(Type.String())),
+  /**
+   * Where the scale stands, in grams: at the checks while asleep, when it last
+   * went to sleep, and the difference the cold makes, as the box has learned it.
+   */
+  base_g: Type.Optional(orNull(Type.Number())),
+  warm_g: Type.Optional(orNull(Type.Number())),
+  cold_offset_g: Type.Optional(orNull(Type.Number())),
   /** What is in the box. Firmware before 23 December 2026 sends none of it. */
   waste_g: Type.Optional(orNull(Type.Number())),
   litter_kg: Type.Optional(orNull(Type.Number())),

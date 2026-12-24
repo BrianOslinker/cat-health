@@ -884,7 +884,13 @@ describe('battery litter box over MQTT', () => {
 
     it('keeps one reading for each check-in, however often it comes', async () => {
       const at = secondsAt(Date.now() - HOUR);
-      const wakes = { checks: 720, false_wakes: 3, full_awake_s: 95 };
+      const wakes = {
+        checks: 720,
+        false_wakes: 3,
+        full_awake_s: 95,
+        warm_g: 5118.2,
+        cold_offset_g: null,
+      };
       await say(`${NODE}/stats`, checkIn({ at, ...wakes }));
       await say(`${NODE}/stats`, checkIn({ at, ...wakes }), true);
       await say(`${NODE}/stats`, checkIn({ battery_v: 3.9 }));
@@ -904,6 +910,9 @@ describe('battery litter box over MQTT', () => {
           visit_wakes: null,
           false_wakes: 3,
           awake_s: 95,
+          base_g: 5120.4,
+          warm_g: 5118.2,
+          cold_offset_g: null,
         },
       );
       assert.equal(second.volts, 3.9);

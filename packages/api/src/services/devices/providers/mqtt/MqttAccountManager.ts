@@ -43,6 +43,7 @@ import { HeldCommandGate } from './HeldCommandGate.ts';
 import { HeardBoxes } from './heardBoxes.ts';
 import { MqttLitterboxController } from './MqttLitterboxController.ts';
 import { ScaleFaultWatch } from './scaleFault.ts';
+import { StayAwake } from './stayAwake.ts';
 import { ProviderPermanentError } from '../../providerFailure.ts';
 
 const OFFLINE_ANNOUNCE_TIMEOUT_MS = 1_000;
@@ -71,6 +72,8 @@ export class MqttAccountManager implements AccountManager {
   private readonly heardBoxes: HeardBoxes;
   /** What is known of each box's scale, by its node. */
   private readonly scales = new Map<string, ScaleFaultWatch>();
+  /** Every box's request to stay up, by its node, whether or not it is registered. */
+  private readonly stayAwakes = new Map<string, StayAwake>();
   /** Settles once the broker has had time to replay what it retains. */
   private replayed: Promise<void> = Promise.resolve();
 
@@ -168,6 +171,7 @@ export class MqttAccountManager implements AccountManager {
       };
       // Before the bus, so a controller made while it runs is handed this too.
       this.heardBoxes.note(event, Date.now());
+      this.hearForStayAwake(event);
       this.deps.eventBus.publish('mqtt.message', event);
     });
     // Queued until CONNACK and re-sent by MQTT.js after every reconnect.
@@ -184,6 +188,27 @@ export class MqttAccountManager implements AccountManager {
     });
     this.client = client;
     this.transport = this.lend(client, availability);
+  }
+
+  private hearForStayAwake(event: MqttMessageEvent): void {
+    const root = `${topicPrefixOf(this.config)}/`;
+    if (!event.topic.startsWith(root)) return;
+    const [node] = event.topic.slice(root.length).split('/');
+    if (isValidMqttNode(node)) this.stayAwakeOf(node).hear(event);
+  }
+
+  private stayAwakeOf(node: string): StayAwake {
+    const known = this.stayAwakes.get(node);
+    if (known) return known;
+    const stayAwake = new StayAwake({
+      topicRoot: `${topicPrefixOf(this.config)}/${node}`,
+      publish: (topic, payload, options) =>
+        this.publish(topic, payload, options),
+      warn: (message) =>
+        this.deps.logger.warn(`MQTT account ${this.accountId}: ${message}`),
+    });
+    this.stayAwakes.set(node, stayAwake);
+    return stayAwake;
   }
 
   /**
@@ -286,6 +311,7 @@ export class MqttAccountManager implements AccountManager {
    * `offline` itself before hanging up. The controllers listen until it has.
    */
   async shutdown(): Promise<void> {
+    for (const stayAwake of this.stayAwakes.values()) stayAwake.stop();
     await this.disconnect();
     for (const controller of this.controllers.values()) {
       await controller.disconnect();
@@ -418,6 +444,7 @@ export class MqttAccountManager implements AccountManager {
       topicRoot: `${topicPrefixOf(this.config)}/${node}`,
       heard: this.heardBoxes.get(node),
       scale,
+      stayAwake: this.stayAwakeOf(node),
       broker: this,
     });
     this.controllers.set(device.id, controller);

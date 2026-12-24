@@ -13,6 +13,7 @@ import { DeviceFirmwareCard } from '@/pages/settings/components/DeviceFirmwareCa
 import { DeviceGeneralForm } from './DeviceGeneralForm';
 import FeederSettingsTab from './FeederSettingsTab';
 import { LitterboxSetup } from './litterbox/LitterboxSetup';
+import { StayAwakeCard } from './StayAwakeCard';
 import './DeviceSettingsTab.css';
 
 interface DeviceSettingsTabProps {
@@ -90,6 +91,9 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
       {own()}
       {device.provider === 'esphome' && device.type === 'litterbox' && (
         <LitterboxSetup device={device} />
+      )}
+      {capabilities?.supports_stay_awake && (
+        <StayAwakeCard deviceId={device.id} />
       )}
       {capabilities?.supports_firmware && (
         <DeviceFirmwareCard deviceId={device.id} />

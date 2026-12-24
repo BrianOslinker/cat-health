@@ -15,4 +15,11 @@ export interface BatteryReadingTable {
   visit_wakes: number | null;
   false_wakes: number | null;
   awake_s: number | null;
+  /*
+   * Where the scale stood, in grams: at the checks while asleep, when the box
+   * last went to sleep, and what it has learned the cold to make of it.
+   */
+  base_g: number | null;
+  warm_g: number | null;
+  cold_offset_g: number | null;
 }

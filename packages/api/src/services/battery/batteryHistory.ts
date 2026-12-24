@@ -17,7 +17,10 @@ const NO_BATTERY_V = 2.5;
 /** How far back the pace is looked for, whatever span is drawn. */
 const PACE_DAYS = 90;
 
-/** Keeps what a check-in says of the battery, if it says anything. */
+/**
+ * Keeps what a check-in says of the battery, if it says anything, and with it
+ * where the scale stood.
+ */
 export async function saveBatteryReading(
   db: Kysely<Database>,
   deviceId: number,
@@ -38,6 +41,9 @@ export async function saveBatteryReading(
       visit_wakes: checkIn.visit_wakes ?? null,
       false_wakes: checkIn.false_wakes ?? null,
       awake_s: checkIn.full_awake_s ?? null,
+      base_g: checkIn.base_g ?? null,
+      warm_g: checkIn.warm_g ?? null,
+      cold_offset_g: checkIn.cold_offset_g ?? null,
     })
     .onConflict((conflict) => conflict.doNothing())
     .execute();
