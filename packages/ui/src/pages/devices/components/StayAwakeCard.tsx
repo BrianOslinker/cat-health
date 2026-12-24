@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StayAwakeDTO } from 'shared';
-import { ExternalLink } from 'lucide-react';
 import { apiErrorMessage } from '@/api/apiClient';
 import { Callout } from '@/components/ui/Callout';
 import {
@@ -17,7 +16,7 @@ import {
 } from '@/hooks/queries/stayAwakeQueries';
 import './StayAwakeCard.css';
 
-/** Keeps a sleeping box up for a while, and links to its web page while it is. */
+/** Keeps a sleeping box up for a while. */
 export const StayAwakeCard: React.FC<{ deviceId: number }> = ({ deviceId }) => {
   const { t } = useTranslation();
   const { formatTime } = useFormatters();
@@ -74,14 +73,6 @@ export const StayAwakeCard: React.FC<{ deviceId: number }> = ({ deviceId }) => {
             }
           />
         </CardListItem>
-        {data?.webPage ? (
-          <CardListItem>
-            <a href={data.webPage} target="_blank" rel="noreferrer">
-              {t('stay_awake.open_page')}
-              <ExternalLink size={16} aria-hidden="true" />
-            </a>
-          </CardListItem>
-        ) : null}
       </CardList>
       <Callout tone="error" message={failure()} />
     </section>

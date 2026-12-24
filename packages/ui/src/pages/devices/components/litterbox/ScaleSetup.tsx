@@ -145,7 +145,10 @@ export const ScaleSetup: React.FC<ScaleSetupProps> = ({
   const lidLabel = t('devices.litterbox_page.lid');
 
   return (
-    <SetupFold open={step === WAITS_FOR_WEIGHT}>
+    <SetupFold
+      title={t('devices.litterbox_page.setup')}
+      open={step === WAITS_FOR_WEIGHT}
+    >
       <div className="scale-setup">
         <div>
           {calibrate && (

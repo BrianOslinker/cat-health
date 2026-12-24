@@ -87,14 +87,11 @@ describe('StayAwakeCard', () => {
   };
   const toggle = () =>
     screen.getByRole<HTMLInputElement>('switch', { name: 'Stay awake' });
-  const link = () =>
-    screen.queryByRole('link', { name: "Open the box's web page" });
 
-  it('is off, with no link, while the box sleeps', async () => {
+  it('is off while the box sleeps', async () => {
     await renderCard();
 
     assert.equal(toggle().checked, false);
-    assert.equal(link(), null);
   });
 
   it('waits for the box once switched on', async () => {
@@ -123,12 +120,11 @@ describe('StayAwakeCard', () => {
     assert.notEqual(screen.queryByText('Waiting for the box'), null);
   });
 
-  it('says until when, and links to the web page, while it is awake', async () => {
+  it('says until when while it is awake', async () => {
     state = AWAKE;
     await renderCard();
 
     assert.notEqual(screen.queryByText('Awake until about 11:36'), null);
-    assert.equal(link()?.getAttribute('href'), 'http://litterbox-2.local/');
   });
 
   it('says why it could not be switched on', async () => {

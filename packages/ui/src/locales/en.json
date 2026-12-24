@@ -1536,6 +1536,22 @@
     "clean_changed": "Not done, because the box counted a visit or a scoop first. Check the readings before trying again.",
     "clean_refused": "The box didn't accept this."
   },
+  "box_setup": {
+    "open": "Open",
+    "needs_awake": "These need the box awake. Turn on Stay awake, then lift the lid to wake the box now, or wait for its next check-in.",
+    "on_the_scale": "On the scale",
+    "at_check_in": "{{weight}} at the last check-in",
+    "box_explanation": "The empty box with its lid on, in grams.",
+    "lid_explanation": "In grams. 0 if the box has no lid.",
+    "calibration_help": "On the box's own page",
+    "advanced": "Advanced",
+    "diagnostics": "Diagnostics",
+    "diagnostics_help": "What the box is doing now, on its own page",
+    "all_settings": "All the box's settings",
+    "all_settings_help": "Check times, wake weight and tests. Wrong values can make it miss visits.",
+    "litter_now": "The litter weighs {{weight}} now. That becomes the full weight.",
+    "not_steady": "Wait until the box stands still with its lid on."
+  },
   "stay_awake": {
     "title": "Stay awake",
     "help": "Keeps the box on for about 30 min, so you can calibrate it or set its weights on its web page",
@@ -1543,7 +1559,6 @@
     "waiting_due": "Waiting for the box, due at {{time}}",
     "awake_until": "Awake until about {{time}}",
     "up_for_now": "The box is awake now, but may go to sleep at any time",
-    "open_page": "Open the box's web page",
     "change_error": "The box could not be told.",
     "load_error": "The box's state could not be loaded."
   },

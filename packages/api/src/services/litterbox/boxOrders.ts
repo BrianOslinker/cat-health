@@ -207,7 +207,7 @@ export async function getBoxOrders(
   deviceId: number,
   checkIn: BoxCheckIn,
   readAtMs: number | null,
-): Promise<Omit<BoxOrdersDTO, 'nextCheckIn' | 'isLate'>> {
+): Promise<Omit<BoxOrdersDTO, 'live' | 'nextCheckIn' | 'isLate'>> {
   const [settings, clean] = await Promise.all([
     orderRow(db, deviceId, 'settings'),
     orderRow(db, deviceId, 'clean'),
@@ -235,6 +235,9 @@ export async function getBoxOrders(
     current: {
       litter_full_kg: checkIn.litter_full_kg || null,
       deep_clean_days: checkIn.deep_clean_days ?? null,
+      box_g: checkIn.box_g ?? null,
+      lid_g: checkIn.lid_g ?? null,
+      scale_kg: checkIn.warm_g != null ? checkIn.warm_g / 1000 : null,
     },
     isAtZero:
       Math.round(checkIn.waste_g ?? NaN) === 0 &&

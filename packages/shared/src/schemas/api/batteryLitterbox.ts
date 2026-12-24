@@ -80,6 +80,9 @@ export const BoxCheckInSchema = Type.Object({
   cat1_kg: Type.Optional(orNull(Type.Number())),
   cat2: Type.Optional(orNull(Type.String())),
   cat2_kg: Type.Optional(orNull(Type.Number())),
+  /** Its Empty Box Weight and Lid Weight; null while not set. */
+  box_g: Type.Optional(orNull(Type.Number())),
+  lid_g: Type.Optional(orNull(Type.Number())),
   /**
    * The last orders the box dealt with, and what came of them. Absent from
    * firmware that takes none. Results are open words, as `ota_result` is.

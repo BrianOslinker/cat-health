@@ -18,7 +18,7 @@ import { CatWeightSettings } from './litterbox/CatWeightSettings';
 import { LitterSettings } from './litterbox/LitterSettings';
 import { ScaleSetup } from './litterbox/ScaleSetup';
 import { SleepingBoxSettings } from './litterbox/SleepingBoxSettings';
-import { StayAwakeSetup } from './litterbox/StayAwakeSetup';
+import { SleepingBoxSetup } from './litterbox/SleepingBoxSetup';
 import './DeviceSettingsTab.css';
 
 interface DeviceSettingsTabProps {
@@ -137,7 +137,7 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
         <ScaleSetup device={reported} onDirtyChange={setOwnDirty} />
       )}
       {capabilities?.supports_stay_awake && (
-        <StayAwakeSetup deviceId={device.id} />
+        <SleepingBoxSetup deviceId={device.id} />
       )}
       {capabilities?.supports_firmware && (
         <DeviceFirmwareCard deviceId={device.id} />
