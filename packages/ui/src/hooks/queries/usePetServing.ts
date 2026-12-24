@@ -13,10 +13,12 @@ export function usePetServing(petId: number): {
 } {
   const { data: needs } = usePetDietaryNeeds(petId);
   const { data: foods } = useFoods();
-  const { data: statuses, isPending } = useWeightStatuses();
+  const { data: statuses, isPending, isError } = useWeightStatuses();
 
   const fastLoss = (): FastLossCheck => {
     if (isPending) return 'checking';
+    /* A failed refetch keeps the old answer, which may have missed a loss. */
+    if (isError) return 'unknown';
     const status = statuses?.find((one) => one.pet_id === petId);
     if (!status) return 'unknown';
     return status.alert ? 'losing_fast' : 'clear';

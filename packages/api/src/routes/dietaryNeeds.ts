@@ -14,6 +14,7 @@ import {
   loadMainFoodId,
   saveMainFoodId,
 } from '../services/nutrition/mainFood.ts';
+import { exactBodyValidator } from '../schemaCompilers.ts';
 import { Http404NotFoundSchema } from './httpErrorSchemas.ts';
 import { dietaryNeedsToDto } from './mappers/dietaryNeeds.ts';
 import { PET_NOT_FOUND } from './pets.ts';
@@ -51,6 +52,7 @@ export const dietaryNeedsRoutes: FastifyPluginAsyncTypebox = async (
   fastify.put(
     '/:id/dietary-needs',
     {
+      validatorCompiler: exactBodyValidator,
       schema: {
         params: DietaryNeedsParamsSchema,
         querystring: DietaryNeedsQuerySchema,

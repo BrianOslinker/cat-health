@@ -14,7 +14,6 @@ import {
   AppHeaderBar,
   AppHeaderRow,
 } from '@/components/ui/AppHeader';
-import type { Readout } from '@/components/ui/ReadoutGrid';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import PetSelector from '@/components/navigation/PetSelector';
 import { usePetContext } from '@/hooks/context/usePetContext';
@@ -34,6 +33,7 @@ import { formatCalendarDate } from '@/lib/utils';
 
 import {
   DietaryNeedsSummary,
+  type CardReadout,
   type DietaryNeedsCard,
 } from './components/DietaryNeedsSummary';
 import { FoodBandSheet } from './components/FoodBandSheet';
@@ -116,7 +116,7 @@ const Health: React.FC = () => {
       }
       return t(FOOD_GOAL_KEYS[food.setting.preset]);
     };
-    const readouts: Readout[] = [
+    const readouts: CardReadout[] = [
       {
         key: 'goal',
         label: t('health.dietary_needs.readout_label_goal'),
@@ -184,7 +184,7 @@ const Health: React.FC = () => {
       'preset' in water.setting
         ? t(WATER_PROFILE_KEYS[water.setting.preset])
         : t('health.dietary_needs.option_custom');
-    const readouts: Readout[] = [
+    const readouts: CardReadout[] = [
       {
         key: 'profile',
         label: t('health.dietary_needs.readout_label_profile'),

@@ -236,6 +236,21 @@ describe('the food card on Health', () => {
     assert.ok(!card.textContent?.includes('52g a day'));
   });
 
+  it('takes the grams away when a later weight check fails', async () => {
+    await show();
+    await foodCardWith('52g a day');
+    weightCheck = 'fails';
+    await client.refetchQueries({ queryKey: ['weightStatus'] });
+    const card = await foodCardWith('Could not check for fast weight loss');
+    assert.ok(!card.textContent?.includes('52g a day'));
+  });
+
+  it('tells a screen reader what is missing', async () => {
+    foods = [KIBBLE, POUCH];
+    await show();
+    await screen.findByRole('button', { name: /Choose a main food/ });
+  });
+
   it('has no grams when her food is not tracked', async () => {
     needs = { ...NEEDS, food: { ...NEEDS.food, tracked: false } };
     await show();

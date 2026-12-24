@@ -7,6 +7,12 @@ import { cn } from '@/lib/utils';
 
 import './DietaryNeedsSummary.css';
 
+/** A readout in words, so it can be spoken as well as drawn. */
+interface CardReadout extends Readout {
+  label: string;
+  value: string;
+}
+
 interface DietaryNeedsCard {
   kind: IntakeKind;
   icon: React.ReactNode;
@@ -17,7 +23,7 @@ interface DietaryNeedsCard {
   unit: string | null;
   /** What the leading number is of, under it. */
   detail?: string;
-  readouts: readonly Readout[];
+  readouts: readonly CardReadout[];
   /** A warning above the numbers. */
   warning?: string;
   /** What pressing the card does, which its accessible name ends with. */
@@ -30,11 +36,12 @@ interface DietaryNeedsSummaryProps {
   onOpen: (kind: DietaryNeedsCard['kind']) => void;
 }
 
-/** What the card leads with, then what pressing it does: a button's name hides its contents. */
+/** What the card says, then what pressing it does: a button's name hides its contents. */
 function accessibleName(card: DietaryNeedsCard): string {
-  const { title, range, unit, detail, warning, openLabel } = card;
+  const { title, range, unit, detail, warning, readouts, openLabel } = card;
   const lead = `${title}: ${unit === null ? range : `${range} ${unit}`}`;
-  return [lead, detail, warning, openLabel]
+  const rest = readouts.map(({ label, value }) => `${label}: ${value}`);
+  return [lead, warning, detail, ...rest, openLabel]
     .filter((part) => part !== undefined)
     .join('. ');
 }
@@ -87,4 +94,5 @@ export {
   DietaryNeedsSummary,
   type DietaryNeedsSummaryProps,
   type DietaryNeedsCard,
+  type CardReadout,
 };

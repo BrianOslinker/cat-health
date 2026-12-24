@@ -263,6 +263,20 @@ describe('pet dietary needs', () => {
       assert.equal(needs.main_food_id, null);
     });
 
+    for (const value of [0, false, '', true, 1.5]) {
+      it(`refuses ${JSON.stringify(value)} as a main food`, async () => {
+        const petId = await weighedPet(4210);
+        await putNeeds(petId, { main_food_id: 7 });
+        const res = await app.inject({
+          method: 'PUT',
+          url: `/api/pets/${petId}/dietary-needs`,
+          payload: { main_food_id: value },
+        });
+        const needs = await getNeeds(petId);
+        assert.deepEqual([res.statusCode, needs.main_food_id], [400, 7]);
+      });
+    }
+
     it('keeps the main food when something else is saved', async () => {
       const petId = await weighedPet(4210);
       await putNeeds(petId, { main_food_id: 7 });
