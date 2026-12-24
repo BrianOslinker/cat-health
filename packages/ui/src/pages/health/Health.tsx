@@ -22,10 +22,13 @@ import {
   useFormatters,
   useRegionalPreferences,
 } from '@/hooks/context/useRegionalPreferences';
+import { useFoods } from '@/hooks/queries/foodQueries';
+import { usePetServing } from '@/hooks/queries/usePetServing';
 import {
   usePetDietaryNeeds,
   useSavePetDietaryNeeds,
 } from '@/hooks/queries/petQueries';
+import { foodTitle } from '@/lib/petServing';
 import type { TranslationKey } from '@/lib/translationKey';
 import { formatCalendarDate } from '@/lib/utils';
 
@@ -73,6 +76,8 @@ const Health: React.FC = () => {
   const { formatNumber } = useFormatters();
   const petId = selectedPet?.id ?? 0;
   const { data: needs } = usePetDietaryNeeds(petId);
+  const { data: foods } = useFoods();
+  const { serving, isLosingFast } = usePetServing(petId);
   const saveMutation = useSavePetDietaryNeeds(petId);
   const [editing, setEditing] = React.useState<IntakeKind | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -118,6 +123,8 @@ const Health: React.FC = () => {
         value: goal(),
       },
     ];
+    const amount = servingReadout();
+    if (amount) readouts.push(amount);
     return {
       kind: 'food',
       icon: <Drumstick />,
@@ -127,7 +134,37 @@ const Health: React.FC = () => {
         : t('health.dietary_needs.no_target'),
       unit: band ? t('health.dietary_needs.kcal_a_day') : null,
       readouts,
+      warning:
+        serving?.kind === 'grams' && isLosingFast
+          ? t('serving.losing_fast')
+          : undefined,
       openLabel: t('health.dietary_needs.edit_food_label'),
+    };
+  };
+
+  /** How much of her main food her band comes to, or what is missing to say. */
+  const servingReadout = (): Readout | null => {
+    if (!serving) return null;
+    const key = 'serving';
+    if (serving.kind === 'choose_food') {
+      return {
+        key,
+        label: t('serving.main_food_label'),
+        value: t('serving.choose_food'),
+      };
+    }
+    const label = foodTitle(serving.food);
+    if (serving.kind === 'no_calories') {
+      return { key, label, value: t('serving.no_calories') };
+    }
+    const { target, lower, upper } = serving.grams;
+    return {
+      key,
+      label,
+      value: t('serving.amount_with_range', {
+        grams: whole(target),
+        range: range(lower, upper),
+      }),
     };
   };
 
@@ -221,6 +258,7 @@ const Health: React.FC = () => {
             onClose={() => setEditing(null)}
             pet={selectedPet}
             needs={needs}
+            foods={foods ?? []}
             today={today}
             onSave={save}
             error={saveError}

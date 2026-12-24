@@ -1608,5 +1608,17 @@
     "show_earlier": "Arată zilele anterioare",
     "empty": "Nicio cântărire în această perioadă.",
     "error": "Cântăririle nu au putut fi încărcate."
+  },
+  "serving": {
+    "grams_a_day": "{{grams}} g pe zi",
+    "amount_with_range": "{{grams}} g ({{range}})",
+    "range_and_kcal": "{{range}} g · {{kcal}} kcal",
+    "losing_fast": "Slăbește repede. Întreabă veterinarul înainte să îi dai mai puțină mâncare.",
+    "choose_food": "Alege mâncarea principală",
+    "no_calories": "Fără calorii salvate",
+    "add_calories": "Adaugă caloriile pentru {{food}}",
+    "main_food_label": "Mâncarea principală",
+    "main_food_description": "Mâncarea pentru care se calculează gramele pe zi pentru {{pet}}",
+    "main_food_placeholder": "Alege o mâncare"
   }
 }

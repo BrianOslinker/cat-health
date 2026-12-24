@@ -50,6 +50,10 @@
         height: auto;
       }
 
+      > .food-serving-card {
+        height: auto;
+      }
+
       > .empty-state,
       > .litter-box-card + :last-child {
         grid-column: 1 / -1;

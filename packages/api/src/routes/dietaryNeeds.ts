@@ -10,11 +10,15 @@ import {
   loadDietaryNeeds,
   saveDietaryNeeds,
 } from '../services/nutrition/dietaryNeeds.ts';
+import {
+  loadMainFoodId,
+  saveMainFoodId,
+} from '../services/nutrition/mainFood.ts';
 import { Http404NotFoundSchema } from './httpErrorSchemas.ts';
 import { dietaryNeedsToDto } from './mappers/dietaryNeeds.ts';
 import { PET_NOT_FOUND } from './pets.ts';
 
-/** A pet's food and water bands and target weight, under `/api/pets/:id/dietary-needs`. */
+/** A pet's food and water bands, target weight and main food, under `/api/pets/:id/dietary-needs`. */
 export const dietaryNeedsRoutes: FastifyPluginAsyncTypebox = async (
   fastify,
 ) => {
@@ -39,7 +43,8 @@ export const dietaryNeedsRoutes: FastifyPluginAsyncTypebox = async (
         timezone,
       });
       if (!needs) return reply.code(404).send(PET_NOT_FOUND);
-      return dietaryNeedsToDto(needs);
+      const mainFoodId = await loadMainFoodId(db, request.params.id);
+      return dietaryNeedsToDto(needs, mainFoodId);
     },
   );
 
@@ -58,7 +63,7 @@ export const dietaryNeedsRoutes: FastifyPluginAsyncTypebox = async (
     },
     async (request, reply) => {
       const { timezone = 'UTC' } = request.query;
-      const { food, water, target_weight_kg } = request.body;
+      const { food, water, target_weight_kg, main_food_id } = request.body;
       const needs = await saveDietaryNeeds(
         db,
         request.params.id,
@@ -73,7 +78,11 @@ export const dietaryNeedsRoutes: FastifyPluginAsyncTypebox = async (
         { now: new Date(), timezone },
       );
       if (!needs) return reply.code(404).send(PET_NOT_FOUND);
-      return dietaryNeedsToDto(needs);
+      if (main_food_id !== undefined) {
+        await saveMainFoodId(db, request.params.id, main_food_id);
+      }
+      const mainFoodId = await loadMainFoodId(db, request.params.id);
+      return dietaryNeedsToDto(needs, mainFoodId);
     },
   );
 };

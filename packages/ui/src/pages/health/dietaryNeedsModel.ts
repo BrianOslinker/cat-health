@@ -253,6 +253,8 @@ export interface FoodDraft {
   setting: FoodBandSetting;
   /** The target weight field's text, in kg; empty for none. */
   targetWeight: string;
+  /** The chosen main food, or null for none. */
+  mainFoodId: number | null;
 }
 
 /** The water band while its editor is open; see `FoodDraft`. */
@@ -268,6 +270,7 @@ export function foodDraftFromNeeds(needs: GetDietaryNeedsResponse): FoodDraft {
     setting: needs.food.setting,
     targetWeight:
       needs.target_weight_kg === null ? '' : String(needs.target_weight_kg),
+    mainFoodId: needs.main_food_id,
   };
 }
 
@@ -293,6 +296,7 @@ export function foodChange(draft: FoodDraft): PutDietaryNeedsRequest {
   return {
     food: { tracked: draft.tracked, setting: draft.setting },
     target_weight_kg: targetWeight === 'invalid' ? null : targetWeight,
+    main_food_id: draft.mainFoodId,
   };
 }
 

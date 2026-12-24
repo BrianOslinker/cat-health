@@ -16,6 +16,8 @@ interface DietaryNeedsCard {
   /** What the range is in ("kcal a day"); null when there is no band. */
   unit: string | null;
   readouts: readonly Readout[];
+  /** A warning under the numbers. */
+  warning?: string;
   /** Accessible name of the card, which opens the band for editing. */
   openLabel: string;
 }
@@ -54,6 +56,9 @@ const DietaryNeedsSummary: React.FC<DietaryNeedsSummaryProps> = ({
                 )}
               </div>
               <ReadoutGrid columns={2} readouts={card.readouts} />
+              {card.warning !== undefined && (
+                <p className="dietary-needs-card-warning">{card.warning}</p>
+              )}
             </div>
           </CardContent>
         </Card>

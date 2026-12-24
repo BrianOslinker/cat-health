@@ -119,6 +119,8 @@ export const GetDietaryNeedsResponseSchema = Type.Object({
   /** The weight her bands are worked out at, or null when she has never been weighed. */
   weight_kg: nullable(Type.Number()),
   target_weight_kg: nullable(Type.Number()),
+  /** The food chosen as her main one; `mainFoodOf` says which is used. */
+  main_food_id: nullable(Type.Integer()),
   food: Type.Object({
     tracked: Type.Boolean(),
     setting: FoodBandSettingSchema,
@@ -140,7 +142,8 @@ export type GetDietaryNeedsResponse = Static<
 
 /**
  * The parts of a pet's dietary needs to change; anything left out stays as it
- * is. A null `target_weight_kg` clears the target weight.
+ * is. A null `target_weight_kg` clears the target weight, and a null
+ * `main_food_id` the choice of food.
  */
 export const PutDietaryNeedsRequestSchema = Type.Object({
   food: Type.Optional(
@@ -152,6 +155,7 @@ export const PutDietaryNeedsRequestSchema = Type.Object({
   target_weight_kg: Type.Optional(
     nullable(Type.Number({ exclusiveMinimum: 0 })),
   ),
+  main_food_id: Type.Optional(nullable(Type.Integer({ minimum: 1 }))),
 });
 export type PutDietaryNeedsRequest = Static<
   typeof PutDietaryNeedsRequestSchema

@@ -29,6 +29,8 @@ export interface FoodIntakeCardViewProps {
   unit: string;
   /** Text rendered in the chart slot when there is no data. */
   emptyLabel: string;
+  /** Shown under the chart. */
+  footer?: React.ReactNode;
 }
 
 const PLACEHOLDER = '---';
@@ -37,6 +39,7 @@ const FoodIntakeCardView: React.FC<FoodIntakeCardViewProps> = ({
   state,
   unit,
   emptyLabel,
+  footer,
 }) => {
   if (state.status === 'empty') {
     return (
@@ -50,6 +53,7 @@ const FoodIntakeCardView: React.FC<FoodIntakeCardViewProps> = ({
         <CardContent empty className="overview-metric-chart-slot">
           <p>{emptyLabel}</p>
         </CardContent>
+        {footer}
       </Card>
     );
   }
@@ -92,6 +96,7 @@ const FoodIntakeCardView: React.FC<FoodIntakeCardViewProps> = ({
         {headerValue}
       </CardHeader>
       <CardContent className="overview-metric-chart-slot">{chart}</CardContent>
+      {!isLoading && footer}
     </Card>
   );
 };

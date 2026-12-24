@@ -243,6 +243,33 @@ describe('pet dietary needs', () => {
       assert.equal(needs.target_weight_kg, null);
     });
 
+    it('has no main food until one is chosen', async () => {
+      const needs = await getNeeds(await weighedPet(4210));
+      assert.equal(needs.main_food_id, null);
+    });
+
+    it('keeps each pet to its own main food', async () => {
+      const petId = await weighedPet(4210);
+      const otherId = await weighedPet(4210);
+      await putNeeds(petId, { main_food_id: 7 });
+      const [needs, other] = [await getNeeds(petId), await getNeeds(otherId)];
+      assert.deepEqual([needs.main_food_id, other.main_food_id], [7, null]);
+    });
+
+    it('clears the main food with null', async () => {
+      const petId = await weighedPet(4210);
+      await putNeeds(petId, { main_food_id: 7 });
+      const needs = await putNeeds(petId, { main_food_id: null });
+      assert.equal(needs.main_food_id, null);
+    });
+
+    it('keeps the main food when something else is saved', async () => {
+      const petId = await weighedPet(4210);
+      await putNeeds(petId, { main_food_id: 7 });
+      const needs = await putNeeds(petId, { target_weight_kg: 4.8 });
+      assert.equal(needs.main_food_id, 7);
+    });
+
     it('leaves the parts it was not given as they were', async () => {
       const petId = await weighedPet(5020);
       await putNeeds(petId, {
