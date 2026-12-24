@@ -16,7 +16,13 @@ import { formatCalendarDate } from '@/lib/utils';
 import { weightTicks } from '../weightGoalModel';
 import { useWeighBoxes } from './useWeighBoxes';
 import { useWeightWording } from './useWeightWording';
-import { boxKey, boxColor, byDay, type WeighBox } from './weighInModel';
+import {
+  boxKey,
+  boxColor,
+  byDay,
+  middleOf,
+  type WeighBox,
+} from './weighInModel';
 import './WeightHistoryChart.css';
 
 const DAY_MS = 86_400_000;
@@ -47,16 +53,11 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
   const [readAt, setReadAt] = React.useState<number | null>(null);
 
   const daily = byDay(weighIns)
-    .map(({ date, weighIns: day }) => {
-      const grams = day
-        .map((weighIn) => weighIn.weight_g)
-        .sort((a, b) => a - b);
-      const middle = (grams.length - 1) / 2;
-      return {
-        date,
-        at: Date.parse(day[0].timestamp),
-        value: (grams[Math.floor(middle)] + grams[Math.ceil(middle)]) / 2,
-      };
+    .flatMap(({ date, weighIns: day }) => {
+      const middle = middleOf(day);
+      if (!middle) return [];
+      const at = Date.parse(day[0].timestamp);
+      return [{ date, at, value: middle.grams, box: middle.box }];
     })
     .reverse();
   const first = daily[0].at;
@@ -90,6 +91,9 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
       })
     : t('weight_page.hint');
   const boxes = useWeighBoxes(weighIns);
+  /* As the crosshair is, when the reading is no single box's. */
+  const readBox = boxes.find(({ key }) => key === read?.box);
+  const readColor = readBox ? boxColor(readBox) : 'var(--color-text-light)';
   const boxName = (box: WeighBox) => box.name ?? t('weight_page.typed_in');
   const goalLabel =
     goalG === null
@@ -141,6 +145,7 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
           onRead={setReadAt}
           label={t('weight_page.reading')}
           valueText={reading}
+          color={readColor}
         />
       </TimeLineChart>
       <div className="weight-history-chart-axis" aria-hidden="true">

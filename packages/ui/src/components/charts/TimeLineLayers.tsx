@@ -44,6 +44,8 @@ interface TimeLineReaderProps {
   label: string;
   /** What the point says, read out in place of its number. */
   valueText: string;
+  /** The colour of the point picked; the line's own when left out. */
+  color?: string;
 }
 
 /**
@@ -55,6 +57,7 @@ export function TimeLineReader({
   onRead,
   label,
   valueText,
+  color,
 }: TimeLineReaderProps) {
   const { points, from, to, leftOf, bottomOf } = useTimeLineScale();
   const last = points.length - 1;
@@ -107,7 +110,11 @@ export function TimeLineReader({
           />
           <span
             className="time-line-chart-dot"
-            style={{ left: leftOf(picked.at), bottom: bottomOf(picked.value) }}
+            style={{
+              left: leftOf(picked.at),
+              bottom: bottomOf(picked.value),
+              background: color,
+            }}
           />
         </>
       )}
