@@ -30,13 +30,7 @@
     color: var(--color-text-light);
   }
 
-  .litter-box-card-working {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--color-text-light);
-  }
-
-  .litter-box-card-trust {
+  .litter-box-card-warning {
     display: flex;
     gap: var(--space-xs);
     padding: var(--space-sm);
@@ -61,6 +55,11 @@
     p {
       margin: 0;
     }
+
+    .litter-box-card-advice {
+      margin-top: var(--space-2xs);
+      font-weight: var(--font-normal);
+    }
   }
 
   .litter-box-card-vet {
@@ -77,10 +76,6 @@
 
     span {
       flex: 1;
-    }
-
-    strong {
-      display: block;
     }
 
     svg {

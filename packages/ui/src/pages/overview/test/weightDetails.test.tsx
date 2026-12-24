@@ -152,6 +152,14 @@ async function renderPage() {
 }
 
 describe('the weight page', () => {
+  it('says when the weight is the middle of several weigh-ins', async () => {
+    weighIns = [weighIn(0, { weight_g: 7130 }), weighIn(0, { weight_g: 7230 })];
+    await renderPage();
+    assert.ok(
+      await screen.findByText(/^Last weighed .*, middle of 2 weigh-ins$/),
+    );
+  });
+
   it('lists each weigh-in with the box that took it', async () => {
     await renderPage();
     const row = (await screen.findByText('7.24 kg')).closest('li');

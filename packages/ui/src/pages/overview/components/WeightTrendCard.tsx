@@ -95,7 +95,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       }
       /* The middle of several was not weighed at any one time. */
       return weighInsToday > 1
-        ? t('weight_goal.today_middle', { count: weighInsToday })
+        ? t('weight_goal.today')
         : formatRelative(new Date(shown.timestamp), new Date());
     };
 

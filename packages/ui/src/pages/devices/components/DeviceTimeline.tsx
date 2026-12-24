@@ -6,7 +6,12 @@ import { DateNavigation } from '@/components/ui/DateNavigation';
 import { EmptyState } from '@/components/ui/PageState';
 import { useDeviceEvents } from '@/hooks/queries/deviceQueries';
 import { useDateWindowNavigation } from '@/hooks/useDateWindowNavigation';
-import { EventTimelineItem, TimelineSkeleton } from '@/components/events';
+import {
+  EventTimelineItem,
+  groupScaleMovements,
+  ScaleMovementGroup,
+  TimelineSkeleton,
+} from '@/components/events';
 import { isDeviceTimelineEvent } from '@/components/events/eventTimelineRegistry';
 import './DeviceTimeline.css';
 import EventDetailsModal from '@/components/events/EventDetailsModal';
@@ -49,6 +54,16 @@ const DeviceTimeline: React.FC<DeviceTimelineProps> = ({ deviceId }) => {
   const showSkeleton = isLoading && eventItems.length === 0;
   const showOverlay = isFetching;
 
+  const timelineRow = (event: GetEventListItemDTO) => (
+    <EventTimelineItem
+      key={event.id}
+      onClick={() => handleEventClick(event)}
+      event={event}
+      showPet={true}
+      showDevice={false}
+    />
+  );
+
   return (
     <div className="device-timeline">
       <SectionHeader
@@ -82,17 +97,18 @@ const DeviceTimeline: React.FC<DeviceTimelineProps> = ({ deviceId }) => {
             {!isLoading &&
               events &&
               events.data.length > 0 &&
-              events.data
-                .filter((e) => isDeviceTimelineEvent(e))
-                .map((event) => (
-                  <EventTimelineItem
-                    key={event.id}
-                    onClick={() => handleEventClick(event)}
-                    event={event}
-                    showPet={true}
-                    showDevice={false}
-                  />
-                ))}
+              groupScaleMovements(
+                events.data.filter((e) => isDeviceTimelineEvent(e)),
+              ).map((run) =>
+                run.length > 1 ? (
+                  /* Keyed by its oldest, which stays when a movement joins. */
+                  <ScaleMovementGroup key={run.at(-1)?.id} events={run}>
+                    {run.map(timelineRow)}
+                  </ScaleMovementGroup>
+                ) : (
+                  timelineRow(run[0])
+                ),
+              )}
           </Timeline>
         )}
       </div>

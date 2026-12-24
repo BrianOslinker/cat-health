@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Link } from 'react-router';
 import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { Card, CardAction, CardHeader, CardTitle } from '@/components/ui/Card';
-import type { LitterTrust, LitterVerdict } from '../useLitterWording';
+import type { LitterVerdict, LitterWarning } from '../useLitterWording';
 import LitterLastVisits, {
   type LitterLastVisitsProps,
 } from './LitterLastVisits';
@@ -14,8 +14,8 @@ export type LitterBoxCardState =
   | { status: 'error' }
   | {
       status: 'data';
-      verdict: LitterVerdict;
-      trust: LitterTrust | null;
+      verdict: LitterVerdict | null;
+      warnings: LitterWarning[];
       lastVisits: Pick<LitterLastVisitsProps, 'pee' | 'poop'>;
     };
 
@@ -63,15 +63,18 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
     )}
     {state.status === 'data' && (
       <div className="litter-box-card-body">
-        <LitterVerdictBlock
-          heading={state.verdict.title}
-          level={3}
-          text={state.verdict.text}
-          isOutside={state.verdict.isOutside}
-          isQuiet={state.verdict.isQuiet}
-        />
+        {state.verdict && (
+          <LitterVerdictBlock
+            heading={state.verdict.title}
+            level={3}
+            text={state.verdict.text}
+            isOutside={state.verdict.isOutside}
+          />
+        )}
+        {state.warnings.map((warning) => (
+          <Warning key={warning.lines.join()} {...warning} />
+        ))}
         <LitterLastVisits {...state.lastVisits} />
-        {state.trust && <TrustLine {...state.trust} />}
       </div>
     )}
     <Link className="litter-box-card-vet" to={`${DETAILS_PATH}#vet`}>
@@ -83,15 +86,15 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
   </Card>
 );
 
-function TrustLine({ lines, isWorking }: LitterTrust) {
-  if (isWorking) return <p className="litter-box-card-working">{lines}</p>;
+function Warning({ lines, advice }: LitterWarning) {
   return (
-    <div className="litter-box-card-trust">
+    <div className="litter-box-card-warning">
       <TriangleAlert size={18} aria-hidden="true" />
       <div>
         {lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
+        {advice && <p className="litter-box-card-advice">{advice}</p>}
       </div>
     </div>
   );

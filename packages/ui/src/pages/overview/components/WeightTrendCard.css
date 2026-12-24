@@ -1,5 +1,5 @@
 .weight-trend-card {
-  --card-padding: var(--space-sm);
+  --card-padding: var(--space-md);
   gap: 0;
 
   &.weight-trend-card--interactive {

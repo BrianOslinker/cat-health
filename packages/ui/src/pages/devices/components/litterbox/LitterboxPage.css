@@ -17,10 +17,27 @@
     font-size: var(--text-sm);
   }
 
-  .fold-card-body p {
+  .fold-body p {
     margin: 0;
     font-size: var(--text-sm);
     color: var(--color-text-light);
+  }
+
+  .scale-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+
+    &.soon,
+    &.now {
+      font-weight: var(--font-semibold);
+      color: var(--tone-ink);
+    }
+
+    svg {
+      flex: none;
+      width: 1.125rem;
+    }
   }
 
   &.stale .label-value-rows dd {

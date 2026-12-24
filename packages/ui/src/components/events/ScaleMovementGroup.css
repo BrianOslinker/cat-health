@@ -1,0 +1,33 @@
+.scale-movement-group {
+  .timeline-content {
+    justify-content: center;
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--color-text-light);
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+      border-radius: var(--radius-sm);
+    }
+
+    svg {
+      flex: none;
+      transition: transform var(--transition-fast);
+    }
+
+    &[aria-expanded='true'] svg {
+      transform: rotate(180deg);
+    }
+  }
+}

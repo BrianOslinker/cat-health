@@ -179,7 +179,7 @@ describe('the weight card', () => {
     const [point] = TRENDS.points;
     trends = { ...TRENDS, points: [{ ...point, weight: 7130 }, point] };
     await renderCard();
-    assert.ok(await screen.findByText('today, middle of 2 weigh-ins'));
+    assert.ok(await screen.findByText('today'));
     assert.equal(screen.queryByText(/^today at /), null);
   });
 

@@ -49,6 +49,9 @@ const WeightDetails: React.FC = () => {
     );
   }
 
+  const weighInsThatDay =
+    weighIns?.filter(({ date }) => date === status?.latest?.date).length ?? 0;
+
   const history = () => {
     if (!data || !weighIns) {
       return (
@@ -105,6 +108,8 @@ const WeightDetails: React.FC = () => {
                     {t('weight_goal.last_weighed', {
                       date: formatDay(status.latest.date),
                     })}
+                    {weighInsThatDay > 1 &&
+                      `, ${t('weight_goal.middle_of', { count: weighInsThatDay })}`}
                   </span>
                 </p>
               )}

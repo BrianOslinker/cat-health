@@ -1,0 +1,57 @@
+.fold {
+  summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-height: var(--control-height-lg);
+    padding: var(--space-sm) var(--card-padding);
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: -2px;
+      border-radius: var(--card-border-radius);
+    }
+  }
+
+  .fold-chevron {
+    flex: none;
+    width: 1.25rem;
+    color: var(--color-text-light);
+    transition: transform var(--transition-fast);
+  }
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: var(--font-semibold);
+    color: var(--color-text);
+  }
+
+  .fold-status {
+    font-size: var(--text-sm);
+    color: var(--color-text-light);
+    text-align: end;
+  }
+
+  &[open] > summary .fold-chevron {
+    transform: rotate(180deg);
+  }
+
+  .fold-body {
+    padding: 0 var(--card-padding) var(--card-padding);
+  }
+
+  &.fold--quiet h2 {
+    font-size: var(--text-sm);
+    font-weight: var(--font-normal);
+    color: var(--color-text-light);
+  }
+}

@@ -27,13 +27,13 @@ const LitterBoxCard: React.FC<LitterBoxCardProps> = ({
     if (isPending || !summary) return { status: 'loading' };
     return {
       status: 'data',
-      verdict: wording.verdict(summary, 'brief'),
-      trust: wording.trust(summary),
+      verdict: wording.briefVerdict(summary),
+      warnings: wording.warnings(summary),
       lastVisits: {
         pee: {
           label: t('litter_box.row_pee'),
           elapsed: wording.elapsed(summary.last_pee),
-          detail: wording.todayBrief(summary),
+          detail: wording.noneToday(summary),
         },
         poop: {
           label: t('litter_box.row_poop'),
@@ -53,7 +53,7 @@ const LitterBoxCard: React.FC<LitterBoxCardProps> = ({
         loading: t('litter_box.loading'),
         error: t('litter_box.error'),
         vetLine: t('litter_box.vet_line'),
-        vetAction: t('litter_box.vet_action'),
+        vetAction: t('litter_box.vet_action_brief'),
       }}
     />
   );

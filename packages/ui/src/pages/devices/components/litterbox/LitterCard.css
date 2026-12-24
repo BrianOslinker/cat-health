@@ -50,6 +50,11 @@
     }
   }
 
+  .card > .fold {
+    margin: 0 calc(-1 * var(--card-padding)) calc(-1 * var(--card-padding));
+    border-top: 1px solid var(--color-border);
+  }
+
   .litter-card-empty {
     margin: 0;
     color: var(--color-text-light);

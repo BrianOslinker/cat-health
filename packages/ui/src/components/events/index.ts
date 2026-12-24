@@ -1,6 +1,8 @@
 export { default as EventTimelineItem } from './EventTimelineItem';
 export { default as TimelineSkeleton } from './TimelineSkeleton';
 export { default as LitterboxEvent } from './LitterboxEvent';
+export { default as ScaleMovementGroup } from './ScaleMovementGroup';
+export { groupScaleMovements } from './groupScaleMovements';
 export { default as WeightEvent } from './WeightEvent';
 export { default as WaterEvent } from './WaterEvent';
 export { default as FoodEvent } from './FoodEvent';

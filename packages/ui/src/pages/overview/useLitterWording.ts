@@ -21,9 +21,10 @@ export interface LitterVerdict {
   isQuiet?: boolean;
 }
 
-export interface LitterTrust {
+/** Something to act on: what is wrong, a line each, and what to do. */
+export interface LitterWarning {
   lines: string[];
-  isWorking: boolean;
+  advice?: string;
 }
 
 const COMPARED = {
@@ -130,14 +131,11 @@ export function useLitterWording(petName: string) {
     if (verdict === 'learning') {
       return {
         title: t('litter_box.learning_title'),
-        text:
-          length === 'brief'
-            ? t('litter_box.learning_brief', { pet: petName })
-            : t('litter_box.learning_text', {
-                pet: petName,
-                done: summary.good_days,
-                needed: summary.compare_after_days,
-              }),
+        text: t('litter_box.learning_text', {
+          pet: petName,
+          done: summary.good_days,
+          needed: summary.compare_after_days,
+        }),
         isOutside: false,
         isQuiet: true,
       };
@@ -185,12 +183,37 @@ export function useLitterWording(petName: string) {
     isOutside: true,
   });
 
-  const verdict = (
-    summary: LitterSummaryResponseDTO,
-    length: Length = 'full',
-  ): LitterVerdict => {
-    const main = mainVerdict(summary, length);
+  const verdict = (summary: LitterSummaryResponseDTO): LitterVerdict => {
+    const main = mainVerdict(summary, 'full');
     return { ...main, text: [main.text, ...smallPees(summary)].join(' ') };
+  };
+
+  /** The card's verdict, which has none while there is nothing to report. */
+  const briefVerdict = (
+    summary: LitterSummaryResponseDTO,
+  ): LitterVerdict | null => {
+    const main = mainVerdict(summary, 'brief');
+    return main.isQuiet ? null : main;
+  };
+
+  /**
+   * What the card must say whatever its verdict: small pees are the nearest
+   * the app comes to seeing a blocked cat.
+   */
+  const warnings = (summary: LitterSummaryResponseDTO): LitterWarning[] => {
+    const small = smallPees(summary);
+    const trouble = boxTrouble(summary);
+    return [
+      ...(small.length > 0
+        ? [
+            {
+              lines: small,
+              advice: t('litter_box.small_pees_advice', { pet: petName }),
+            },
+          ]
+        : []),
+      ...(trouble.length > 0 ? [{ lines: trouble }] : []),
+    ];
   };
 
   /**
@@ -237,18 +260,18 @@ export function useLitterWording(petName: string) {
       ? null
       : t('litter_box.today_so_far', { count: days.at(-1)?.pees ?? 0 });
 
-  /** The same beside the last pee; a cat with none on record needs no second line. */
-  const todayBrief = ({
+  /** A day without a pee so far, unless the last pee already says so. */
+  const noneToday = ({
     days,
     last_pee,
   }: LitterSummaryResponseDTO): string | undefined =>
-    last_pee === null
+    last_pee === null || (days.at(-1)?.pees ?? 0) > 0
       ? undefined
-      : t('litter_box.recorded_today', { count: days.at(-1)?.pees ?? 0 });
+      : t('litter_box.none_recorded_today');
 
-  const trust = (summary: LitterSummaryResponseDTO): LitterTrust | null => {
+  const boxTrouble = (summary: LitterSummaryResponseDTO): string[] => {
     const { boxes } = summary;
-    if (boxes.length === 0) return null;
+    if (boxes.length === 0) return [];
     const now = new Date();
     const unnamed = summary.unassigned.filter(
       ({ timestamp }) => differenceInDays(now, timestamp) < UNASSIGNED_DAYS,
@@ -265,14 +288,12 @@ export function useLitterWording(petName: string) {
         .map(({ name }) => t('litter_box.box_scale_unsteady', { name })),
       ...missing,
     ];
-    if (lines.length > 0) return { lines, isWorking: false };
-    if (summary.today_incomplete) {
-      /* The verdict says so itself unless a count that is off took its place. */
-      return summary.verdict === 'fewer' || summary.verdict === 'more'
-        ? { lines: [t('litter_box.boxes_partly')], isWorking: false }
-        : null;
-    }
-    return { lines: [allWorking(boxes.length)], isWorking: true };
+    if (lines.length > 0) return lines;
+    /* The verdict says so itself unless a count that is off took its place. */
+    return summary.today_incomplete &&
+      (summary.verdict === 'fewer' || summary.verdict === 'more')
+      ? [t('litter_box.boxes_partly')]
+      : [];
   };
 
   const isUnsteady = ({ working, scale_unsteady }: LitterBoxStateDTO) =>
@@ -283,12 +304,6 @@ export function useLitterWording(petName: string) {
     return last_seen
       ? t('litter_box.box_offline', { name, time: formatMoment(last_seen) })
       : t('litter_box.box_offline_unknown', { name });
-  };
-
-  const allWorking = (count: number) => {
-    if (count === 1) return t('litter_box.box_working');
-    if (count === 2) return t('litter_box.boxes_working_both');
-    return t('litter_box.boxes_working_all', { count });
   };
 
   const boxDetail = (box: LitterBoxStateDTO) => {
@@ -322,11 +337,12 @@ export function useLitterWording(petName: string) {
 
   return {
     today,
-    todayBrief,
+    noneToday,
     at,
     verdict,
+    briefVerdict,
     comparison,
-    trust,
+    warnings,
     boxDetail,
     boxStatus,
     elapsed,

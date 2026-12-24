@@ -311,7 +311,12 @@ describe('the folded sections', () => {
     await showBox({ signals: [litter, scaleUnsteady] });
     const scale = fold('Scale health');
     assert.equal(scale.open, true);
-    assert.ok(within(scale).getByText('Check the wiring'));
+    assert.ok(within(scale).getByText('Unsteady'));
+  });
+
+  it('claims no more than that nothing is wrong lately', async () => {
+    await showBox({});
+    assert.ok(within(fold('Scale health')).getByText('No recent problem'));
   });
 
   it('keeps a reading the page knows nothing of', async () => {
@@ -328,7 +333,7 @@ describe('the folded sections', () => {
 
   it('offers no corrections for a box that takes none', async () => {
     await showBox({ provider: 'mqtt' });
-    assert.equal(screen.queryByText('Correct a missed clean'), null);
+    assert.equal(screen.queryByText('Clean not noticed?'), null);
   });
 });
 
@@ -347,6 +352,18 @@ describe('a scoop the box did not notice', () => {
       name: 'Scoop not noticed',
       hidden: true,
     });
+
+  it('is corrected below the numbers it changes', async () => {
+    await show(<ProviderDeviceView device={withWaste(80)} />);
+    assert.ok(fold('Clean not noticed?').closest('.litter-card'));
+  });
+
+  it('says before it is sent that the litter level changes too', async () => {
+    const user = userEvent.setup();
+    await show(<ProviderDeviceView device={withWaste(80)} />);
+    await user.click(button());
+    assert.ok(screen.getByText(/current weight as the new litter level/));
+  });
 
   it('is done only once the box reads zero', async () => {
     const user = userEvent.setup();
@@ -370,6 +387,18 @@ describe('a scoop the box did not notice', () => {
     const inside = [entity('State Machine', 'occupied')];
     await show(<ProviderDeviceView device={withWaste(80, inside)} />);
     assert.equal(button().disabled, true);
+    assert.ok(screen.getByText('Not available until the cat is out.'));
+  });
+
+  it('cannot be corrected while the scale has a fault', async () => {
+    const device = withWaste(80);
+    await show(
+      <ProviderDeviceView
+        device={{ ...device, signals: [litter, scaleFault] }}
+      />,
+    );
+    assert.equal(button().disabled, true);
+    assert.ok(screen.getByText('Not available until the scale is working.'));
   });
 });
 

@@ -20,10 +20,16 @@ interface LitterCardProps {
   signals: readonly DeviceSignal[];
   /** The box is unreachable, so these are its last readings. */
   stale: boolean;
+  /** A footnote to the readings. */
+  children?: React.ReactNode;
 }
 
 /** What is in the box, led by whatever is due and otherwise by the litter. */
-export const LitterCard: React.FC<LitterCardProps> = ({ signals, stale }) => {
+export const LitterCard: React.FC<LitterCardProps> = ({
+  signals,
+  stale,
+  children,
+}) => {
   const { t } = useTranslation();
   const [lead, ...rest] = rankLitterboxContents(signals);
 
@@ -93,6 +99,7 @@ export const LitterCard: React.FC<LitterCardProps> = ({ signals, stale }) => {
             ),
           }))}
         />
+        {children}
       </Card>
     </section>
   );

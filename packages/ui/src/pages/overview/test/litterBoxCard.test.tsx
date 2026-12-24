@@ -72,6 +72,13 @@ function summaryOf(
   };
 }
 
+const LEARNING = {
+  verdict: 'learning',
+  good_days: 5,
+  recent_pees: null,
+  usual_pees_per_day: null,
+} as const;
+
 let summary = summaryOf();
 let isFailing = false;
 let fountain: FountainSummaryResponseDTO;
@@ -147,15 +154,50 @@ describe('LitterBoxCard', () => {
     );
   });
 
-  it('leaves the count of good days to the page while it is learning', async () => {
+  it('leaves the learning to the page', async () => {
+    summary = summaryOf({ ...LEARNING, last_pee: NOW.toISOString() });
+    await renderCard();
+    assert.ok(await screen.findByText('0 min ago'));
+    assert.equal(screen.queryByText(/Too soon|Learning/), null);
+    assert.equal(screen.queryByText(/working/), null);
+  });
+
+  it('still warns of small pees while it is learning', async () => {
+    summary = summaryOf({ ...LEARNING, small_pees: [NOW.toISOString()] });
+    await renderCard();
+    assert.ok(
+      await screen.findByText(
+        '1 visit in the last 2 days left little or no pee.',
+      ),
+    );
+    assert.ok(
+      screen.getByText(
+        'Watch Milo in the box. If you see straining, call a vet now.',
+      ),
+    );
+  });
+
+  it('still warns of an incomplete day while it is learning', async () => {
     summary = summaryOf({
-      verdict: 'learning',
-      good_days: 5,
-      recent_pees: null,
-      usual_pees_per_day: null,
+      ...LEARNING,
+      today_incomplete: true,
+      boxes: [{ ...BOX, working: false }],
     });
     await renderCard();
-    assert.ok(await screen.findByText("Learning what's usual for Milo."));
+    assert.ok(await screen.findByText('Today is incomplete'));
+    assert.ok(screen.getByText(/Hall box offline since/));
+  });
+
+  it('still warns of a long time without a pee while it is learning', async () => {
+    summary = summaryOf({
+      ...LEARNING,
+      long_pee_gap: { hours: 75 },
+      small_pees: [NOW.toISOString()],
+    });
+    await renderCard();
+    assert.ok(await screen.findByText('No pee recorded for 3 days'));
+    assert.ok(screen.getByText(/call a vet today/));
+    assert.ok(screen.getByText(/left little or no pee/));
   });
 
   it('names the shorter stretch while there are fewer days', async () => {
@@ -289,7 +331,7 @@ describe('LitterBoxCard', () => {
     assert.ok(screen.getByText(/Hall box offline since/));
   });
 
-  it("puts today's count with the last pee", async () => {
+  it("leaves today's count to the journal", async () => {
     const { days } = summaryOf();
     summary = summaryOf({
       last_pee: NOW.toISOString(),
@@ -298,8 +340,8 @@ describe('LitterBoxCard', () => {
       ),
     });
     await renderCard();
-    assert.ok(await screen.findByText('10 recorded today'));
-    assert.equal(screen.queryByText(/Today so far/), null);
+    assert.ok(await screen.findByText('0 min ago'));
+    assert.equal(screen.queryByText(/recorded today|Today so far/), null);
   });
 
   it('says so when there is no pee yet today', async () => {
@@ -341,7 +383,7 @@ describe('LitterBoxCard', () => {
     isFailing = true;
     await renderCard();
     assert.ok(await screen.findByText('Could not load litter box visits'));
-    assert.ok(screen.getByText('Call a vet now, day or night.'));
+    assert.ok(screen.getByText('Call a vet now.'));
   });
 });
 
@@ -354,6 +396,13 @@ describe('LitterSummarySections', () => {
         'About 1.2 pees a day over the last 56 full days, up from 0.8. Worth mentioning to your vet, sooner if Milo is also drinking more or losing weight.',
       ),
     );
+  });
+
+  it('says when to call a vet, and mentions small pees', async () => {
+    summary = summaryOf({ ...LEARNING, small_pees: [NOW.toISOString()] });
+    await renderPage();
+    assert.ok(await screen.findByText(/left little or no pee\.$/));
+    assert.ok(screen.getByText('Call a vet now, day or night.'));
   });
 
   it('marks the box whose scale is unsteady', async () => {

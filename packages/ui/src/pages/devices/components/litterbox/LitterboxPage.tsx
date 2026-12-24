@@ -7,6 +7,8 @@ import {
   type GetDeviceResponseDTO,
 } from 'shared';
 import { SignalValue } from '@/components/devices/SignalValue';
+import { AttentionIcon } from '@/components/ui/AttentionIcon';
+import { Fold } from '@/components/ui/Fold';
 import { FoldCard } from '@/components/ui/FoldCard';
 import {
   LabelValueRows,
@@ -125,8 +127,28 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
   ];
 
   const scaleStatus = () => {
-    if (scaleTrouble) return <SignalValue value={scaleTrouble.value} />;
-    return offline ? undefined : t('devices.litterbox_page.scale_fine');
+    if (!scaleTrouble) {
+      return offline ? undefined : t('devices.litterbox_page.scale_fine');
+    }
+    const tone = fault ? 'now' : 'soon';
+    return (
+      <span className={cn('scale-status', !offline && ['tone', tone])}>
+        {!offline && (
+          <AttentionIcon tone={tone} label={t(`devices.attention.${tone}`)} />
+        )}
+        {/* The status line above says to check the wiring; which sensor, only this does. */}
+        {fault ? (
+          <SignalValue value={fault.value} />
+        ) : (
+          t('devices.litterbox_page.scale_status_unsteady')
+        )}
+      </span>
+    );
+  };
+
+  const scoopBlockedBy = () => {
+    if (fault) return 'fault';
+    return catInside ? 'cat' : null;
   };
 
   return (
@@ -140,43 +162,46 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
       />
       <div className="litterbox-page-columns">
         <div className="litterbox-page-column">
-          <LitterCard signals={signals} stale={offline} />
+          <LitterCard signals={signals} stale={offline}>
+            <CleanCorrections
+              deviceId={device.id}
+              actions={device.controls?.actions ?? []}
+              readings={readings}
+              offline={offline}
+              blockedBy={scoopBlockedBy()}
+            />
+          </LitterCard>
           <LastVisitCard deviceId={device.id} />
         </div>
         <div className="litterbox-page-column">
           {hasBattery && <BatteryHistoryCard deviceId={device.id} />}
-          <FoldCard
-            title={t('devices.litterbox_page.scale')}
-            status={scaleStatus()}
-            open={scaleTrouble !== undefined}
-          >
-            {scale ? (
-              <LabelValueRows rows={scale.entities.map(entityRow)} />
-            ) : (
-              <p>
-                {scaleTrouble
-                  ? t('devices.litterbox_page.scale_fault_detail')
-                  : t('devices.litterbox_page.scale_fine_detail')}
-              </p>
-            )}
-          </FoldCard>
-          <CleanCorrections
-            deviceId={device.id}
-            actions={device.controls?.actions ?? []}
-            readings={readings}
-            offline={offline}
-            isUnsettled={catInside || fault !== undefined}
-          />
-          <FoldCard title={t('devices.litterbox_page.technical')}>
-            <LabelValueRows rows={deviceRows} />
-            {groups
-              .filter((group) => group !== scale)
-              .map(({ id, entities: shown }) => (
-                <React.Fragment key={id}>
-                  <h3>{t(GROUP_TITLES[id])}</h3>
-                  <LabelValueRows rows={shown.map(entityRow)} />
-                </React.Fragment>
-              ))}
+          <FoldCard>
+            <Fold
+              title={t('devices.litterbox_page.scale')}
+              status={scaleStatus()}
+              open={scaleTrouble !== undefined}
+            >
+              {scale ? (
+                <LabelValueRows rows={scale.entities.map(entityRow)} />
+              ) : (
+                <p>
+                  {scaleTrouble
+                    ? t('devices.litterbox_page.scale_fault_detail')
+                    : t('devices.litterbox_page.scale_fine_detail')}
+                </p>
+              )}
+            </Fold>
+            <Fold title={t('devices.litterbox_page.technical')}>
+              <LabelValueRows rows={deviceRows} />
+              {groups
+                .filter((group) => group !== scale)
+                .map(({ id, entities: shown }) => (
+                  <React.Fragment key={id}>
+                    <h3>{t(GROUP_TITLES[id])}</h3>
+                    <LabelValueRows rows={shown.map(entityRow)} />
+                  </React.Fragment>
+                ))}
+            </Fold>
           </FoldCard>
         </div>
       </div>
