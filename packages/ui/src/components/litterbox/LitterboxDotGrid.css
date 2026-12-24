@@ -1,6 +1,6 @@
 .litterbox-dot-grid {
   --litterbox-dot-grid-max-height: 100%;
-  --litter-mark-size: 0.9375rem;
+  --litter-mark-size: 0.75rem;
   --litterbox-dot-grid-gap: var(--space-xs);
 
   display: flex;

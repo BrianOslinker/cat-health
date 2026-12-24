@@ -2,8 +2,11 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import './LitterMark.css';
 
-/** What one mark stands for; `small` is a visit that left next to nothing. */
-export type LitterMarkKind = 'pee' | 'poop' | 'small' | 'unknown';
+/**
+ * What one mark stands for: `small` is a pee too small to count, `nothing` a
+ * visit that left no pee or poop.
+ */
+export type LitterMarkKind = 'pee' | 'poop' | 'small' | 'nothing' | 'unknown';
 
 interface LitterMarkProps extends React.ComponentProps<'i'> {
   kind: LitterMarkKind;

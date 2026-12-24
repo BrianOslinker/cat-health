@@ -30,6 +30,11 @@
     background: transparent;
   }
 
+  &.nothing {
+    border-color: var(--color-text-muted);
+    background: transparent;
+  }
+
   &.unknown {
     border-color: var(--color-text-light);
     background: var(--color-border);

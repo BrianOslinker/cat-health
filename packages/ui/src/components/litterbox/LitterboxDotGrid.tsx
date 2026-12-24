@@ -1,13 +1,12 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
-import LitterMark, { type LitterMarkKind } from './LitterMark';
+import LitterMark from './LitterMark';
+import type { VisitMark } from './visitMarks';
 import './LitterboxDotGrid.css';
 
 export type LitterboxDotGridColumnFooterVariant = 'dow' | 'date' | 'month';
 
-export interface LitterboxDotGridDot {
-  type: LitterMarkKind;
-  straining?: boolean;
+export interface LitterboxDotGridDot extends VisitMark {
   label?: string;
 }
 
@@ -86,7 +85,7 @@ const LitterboxDotGrid = React.forwardRef<
                         key={dotIndex}
                         className="litterbox-dot-grid-dot-wrap"
                       >
-                        <LitterMark kind={dot.type} isRinged={dot.straining} />
+                        <LitterMark kind={dot.kind} isRinged={dot.isRinged} />
                         {isTopDot && hiddenCount > 0 && (
                           <span className="litterbox-dot-grid-overflow">
                             +{hiddenCount}

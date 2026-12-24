@@ -202,7 +202,7 @@
     "amount_spoken_few": "{{count}} urinări cu cantitate din {{from}}, {{min}} mL – {{max}} mL.",
     "amount_spoken_other": "{{count}} de urinări cu cantitate din {{from}}, {{min}} mL – {{max}} mL.",
     "legend_pee": "o urinare",
-    "legend_uncertain": "puțin sau nimic, nu se numără",
+    "legend_uncertain": "pipi foarte puțin, nu se numără",
     "history_title": "Istoricul vizitelor",
     "fountain_title": "Fântână, toate pisicile",
     "fountain_yesterday": "Circa {{ml}} mL ieri.",
@@ -229,11 +229,11 @@
     "fewer_advice_brief": "Caută urină în afara litierelor și spune-i veterinarului.",
     "more_advice_brief": "Merită să-i spui veterinarului.",
     "none_recorded_today": "nimic înregistrat azi",
-    "day_spoken_small": "puțin sau nimic {{small}}",
+    "day_spoken_small": "pipi foarte puțin {{small}}",
     "days_break": "Litierele s-au schimbat pe {{date}}, deci nu compara peste linie.",
     "legend_nothing_left": "puțin sau nimic",
     "legend_unknown": "neidentificat",
-    "legend_ringed": "cu inel: cantitate foarte mică"
+    "legend_ringed": "cu inel: fecale foarte puține"
   },
   "litterbox_details": {
     "title": "Vizite la litieră",

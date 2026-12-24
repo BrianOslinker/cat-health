@@ -1,24 +1,21 @@
 import * as React from 'react';
 import { format, getDate, isSameDay, startOfWeek, type Locale } from 'date-fns';
-import type {
-  LitterboxTrendsResponseDTO,
-  LitterboxUseEliminationType,
-} from 'shared';
+import type { LitterboxTrendsResponseDTO } from 'shared';
 import LitterboxDotGrid, {
   type LitterboxDotGridColumn,
   type LitterboxDotGridColumnFooterVariant,
-  type LitterboxDotGridDot,
 } from './LitterboxDotGrid';
+import type { LitterMarkKind } from './LitterMark';
+import { visitMarks } from './visitMarks';
 import { parseCalendarDate } from '@/lib/utils';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 
-type DotType = LitterboxDotGridDot['type'];
-
-const DOT_PRIORITY: Record<DotType, number> = {
+const DOT_PRIORITY: Record<LitterMarkKind, number> = {
   unknown: 0,
   poop: 1,
   pee: 2,
   small: 3,
+  nothing: 4,
 };
 
 function getColumnFooterLabel(
@@ -45,20 +42,6 @@ function getColumnFooterLabel(
   };
 }
 
-const MARKS: Record<LitterboxUseEliminationType, readonly DotType[]> = {
-  urination: ['pee'],
-  defecation: ['poop'],
-  both: ['pee', 'poop'],
-  no_elimination: ['small'],
-  unknown: ['unknown'],
-};
-
-const toDots = (event: {
-  type: LitterboxUseEliminationType;
-  straining?: boolean;
-}): LitterboxDotGridDot[] =>
-  MARKS[event.type].map((type) => ({ type, straining: event.straining }));
-
 function createLitterboxDotColumns(
   days: LitterboxTrendsResponseDTO['days'],
   showColumnLabels: boolean,
@@ -67,8 +50,8 @@ function createLitterboxDotColumns(
   formatDateLabel: (date: Date, style?: 'short' | 'medium') => string,
 ): LitterboxDotGridColumn[] {
   return days.map((day) => {
-    const dots = day.events.flatMap(toDots);
-    dots.sort((a, b) => DOT_PRIORITY[a.type] - DOT_PRIORITY[b.type]);
+    const dots = day.events.flatMap(visitMarks);
+    dots.sort((a, b) => DOT_PRIORITY[a.kind] - DOT_PRIORITY[b.kind]);
     const date = parseCalendarDate(day.date, timezone);
 
     return {

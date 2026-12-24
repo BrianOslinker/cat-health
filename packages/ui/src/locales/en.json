@@ -196,7 +196,7 @@
     "amount_spoken_one": "{{count}} pee with an amount since {{from}}, {{min}} mL to {{max}} mL.",
     "amount_spoken_other": "{{count}} pees with an amount since {{from}}, {{min}} mL to {{max}} mL.",
     "legend_pee": "one pee",
-    "legend_uncertain": "little or nothing left, not counted",
+    "legend_uncertain": "very small pee, not counted",
     "history_title": "Visit history",
     "fountain_title": "Fountain, all cats",
     "fountain_yesterday": "About {{ml}} mL yesterday.",
@@ -220,11 +220,11 @@
     "fewer_advice_brief": "Check for pee outside the boxes, and mention it to your vet.",
     "more_advice_brief": "Worth mentioning to your vet.",
     "none_recorded_today": "none recorded today",
-    "day_spoken_small": "little or nothing left {{small}}",
+    "day_spoken_small": "very small pees {{small}}",
     "days_break": "The boxes changed on {{date}}, so don't compare across the line.",
     "legend_nothing_left": "little or nothing left",
     "legend_unknown": "not identified",
-    "legend_ringed": "ringed: very small amount"
+    "legend_ringed": "ringed: very small poop"
   },
   "litterbox_details": {
     "title": "Litterbox visits",
