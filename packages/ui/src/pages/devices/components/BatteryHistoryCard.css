@@ -56,6 +56,27 @@
     }
   }
 
+  .battery-history-card-wakes {
+    width: 100%;
+    margin-top: var(--space-md);
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+
+    th {
+      padding: var(--space-2xs) 0;
+      font-weight: inherit;
+      text-align: start;
+      color: var(--color-text-light);
+    }
+
+    td,
+    thead th:not(:first-child) {
+      padding-inline-start: var(--space-sm);
+      text-align: end;
+    }
+  }
+
   .battery-history-card-axis {
     position: relative;
     display: flex;

@@ -5,11 +5,13 @@ import { offlineAtMs } from '../devices/providers/mqtt/boxContact.ts';
 import {
   chargesIn,
   daysLeft,
+  drainOf,
   gapFor,
   RESERVE_PERCENT,
   thinned,
   type BatteryReading,
 } from './batteryTrend.ts';
+import { wakesIn } from './wakeTotals.ts';
 
 const DAY_MS = 86_400_000;
 /** Below what a protected cell can show: the gauge has no battery to read. */
@@ -44,6 +46,7 @@ export async function saveBatteryReading(
       base_g: checkIn.base_g ?? null,
       warm_g: checkIn.warm_g ?? null,
       cold_offset_g: checkIn.cold_offset_g ?? null,
+      rate: checkIn.battery_rate ?? null,
     })
     .onConflict((conflict) => conflict.doNothing())
     .execute();
@@ -57,7 +60,15 @@ export async function getBatteryHistory(
 ): Promise<GetBatteryHistoryResponseDTO> {
   const readings = await db
     .selectFrom('battery_reading')
-    .select(['at', 'volts', 'percent', 'heartbeat_s'])
+    .select([
+      'at',
+      'volts',
+      'percent',
+      'heartbeat_s',
+      'visit_wakes',
+      'false_wakes',
+      'awake_s',
+    ])
     .where('device_id', '=', deviceId)
     .where('at', '>=', nowMs - Math.max(days, PACE_DAYS) * DAY_MS)
     .orderBy('at')
@@ -76,6 +87,7 @@ export async function getBatteryHistory(
         heartbeatS: last.heartbeat_s,
         awake: false,
       });
+  const paced = readings.filter(({ at }) => at >= nowMs - PACE_DAYS * DAY_MS);
   const longestBeat = Math.max(0, ...shown.map((row) => row.heartbeat_s));
   return {
     from: new Date(from).toISOString(),
@@ -83,17 +95,14 @@ export async function getBatteryHistory(
     points: thinned(shown, spanMs).map(toPoint),
     gapMs: gapFor(spanMs, longestBeat),
     silentSince: silent ? new Date(last.at).toISOString() : null,
-    daysLeft: silent
-      ? null
-      : daysLeft(
-          readings.filter(({ at }) => at >= nowMs - PACE_DAYS * DAY_MS),
-          nowMs,
-        ),
+    daysLeft: silent ? null : daysLeft(paced, nowMs),
+    drain: silent ? null : drainOf(paced),
     reservePercent: RESERVE_PERCENT,
     latest: last ? toPoint(last) : null,
     charges: chargesIn(readings)
       .filter((at) => at >= from)
       .map((at) => new Date(at).toISOString()),
+    wakes: wakesIn(shown, nowMs),
   };
 }
 

@@ -22,4 +22,6 @@ export interface BatteryReadingTable {
   base_g: number | null;
   warm_g: number | null;
   cold_offset_g: number | null;
+  /** The fuel gauge's own % an hour, above zero while charging. */
+  rate: number | null;
 }

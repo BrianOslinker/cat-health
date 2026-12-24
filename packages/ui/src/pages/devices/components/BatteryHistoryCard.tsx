@@ -43,9 +43,12 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
   const [readAt, setReadAt] = React.useState<number | null>(null);
   const { data, isError } = useBatteryHistory(deviceId, days);
 
-  const percent = (value: number) =>
+  const percent = (value: number, digits = 1) =>
     t('battery_history.percent', {
-      value: formatNumber(value, { maximumFractionDigits: 0 }),
+      value: formatNumber(value, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      }),
     });
   const volts = (value: number, digits: number) =>
     t('battery_history.volts', {
@@ -66,6 +69,62 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     return count === 0
       ? t('battery_history.charge_now')
       : t('battery_history.days_left', { count });
+  };
+
+  const drain = ({ drain }: GetBatteryHistoryResponseDTO) =>
+    drain &&
+    t(drain.rough ? 'battery_history.drain_rough' : 'battery_history.drain', {
+      percent: percent(drain.percentPerDay),
+    });
+
+  const wakeTable = ({
+    lastDay,
+    perDay,
+  }: GetBatteryHistoryResponseDTO['wakes']) => {
+    if (lastDay === null && perDay === null) return null;
+    const count = (value: number | null | undefined) =>
+      value == null ? '–' : formatNumber(value, { maximumFractionDigits: 1 });
+    const minutes = (seconds: number | null | undefined) =>
+      seconds == null
+        ? '–'
+        : t('battery_history.minutes', { value: count(seconds / 60) });
+    const rows = [
+      [
+        t('battery_history.visit_wakes'),
+        count(lastDay?.visitWakes),
+        count(perDay?.visitWakes),
+      ],
+      [
+        t('battery_history.false_wakes'),
+        count(lastDay?.falseWakes),
+        count(perDay?.falseWakes),
+      ],
+      [
+        t('battery_history.awake'),
+        minutes(lastDay?.awakeS),
+        minutes(perDay?.awakeS),
+      ],
+    ];
+    return (
+      <table className="battery-history-card-wakes">
+        <thead>
+          <tr>
+            <th scope="col">{t('battery_history.wakes')}</th>
+            <th scope="col">{t('battery_history.last_day')}</th>
+            <th scope="col">{t('battery_history.per_day')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, last, average]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>{last}</td>
+              <td>{average}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
   };
 
   const latestLevel = ({ latest }: GetBatteryHistoryResponseDTO) => {
@@ -154,6 +213,9 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
           <strong>{latestLevel(data)}</strong>
           <span>{outlook(data)}</span>
         </p>
+        {data.drain && (
+          <p className="battery-history-card-note">{drain(data)}</p>
+        )}
         {levels.length > 0 && (
           <div className="battery-history-card-chart">
             <p className="battery-history-card-reading">{reading}</p>
@@ -163,7 +225,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
               to={end}
               ticks={PERCENT_TICKS.map((value) => ({
                 value,
-                label: percent(value),
+                label: percent(value, 0),
               }))}
               gapMs={data.gapMs}
               spoken={spoken(t('battery_history.level'), levels, percent)}
@@ -207,6 +269,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
           open={levels.length === 0}
         >
           <summary>{t('battery_history.details')}</summary>
+          {wakeTable(data.wakes)}
           <h3>{t('battery_history.voltage')}</h3>
           <TimeLineChart
             points={voltages}

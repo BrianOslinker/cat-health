@@ -890,6 +890,8 @@ describe('battery litter box over MQTT', () => {
         full_awake_s: 95,
         warm_g: 5118.2,
         cold_offset_g: null,
+        battery_pct: 78.43,
+        battery_rate: -0.2,
       };
       await say(`${NODE}/stats`, checkIn({ at, ...wakes }));
       await say(`${NODE}/stats`, checkIn({ at, ...wakes }), true);
@@ -904,7 +906,7 @@ describe('battery litter box over MQTT', () => {
           device_id: deviceId,
           at: at * 1000,
           volts: 3.912,
-          percent: 78.4,
+          percent: 78.43,
           heartbeat_s: 3600,
           checks: 720,
           visit_wakes: null,
@@ -913,9 +915,12 @@ describe('battery litter box over MQTT', () => {
           base_g: 5120.4,
           warm_g: 5118.2,
           cold_offset_g: null,
+          rate: -0.2,
         },
       );
       assert.equal(second.volts, 3.9);
+      // Firmware before 24 December 2026 sends no rate.
+      assert.equal(second.rate, null);
     });
 
     it('keeps nothing without a battery, or without a time to place it', async () => {
@@ -952,6 +957,7 @@ describe('battery litter box over MQTT', () => {
       const history = await getBatteryHistory(ctx.db, deviceId, 30, now);
 
       assert.equal(history.daysLeft, null);
+      assert.equal(history.drain, null);
       assert.equal(
         history.silentSince,
         new Date(now - 10 * 24 * HOUR).toISOString(),
@@ -972,9 +978,9 @@ describe('battery litter box over MQTT', () => {
             percent: 100 - 2 * day,
             heartbeat_s: 24 * 3600,
             checks: null,
-            visit_wakes: null,
-            false_wakes: null,
-            awake_s: null,
+            visit_wakes: 3 * day,
+            false_wakes: day,
+            awake_s: 600 * day,
           })),
         )
         .execute();
@@ -995,6 +1001,14 @@ describe('battery litter box over MQTT', () => {
       assert.equal(week.points.at(-1)?.percent, 60);
       // 50 % above the reserve, at 2 % a day.
       assert.equal(Math.round(week.daysLeft ?? 0), 25);
+      assert.equal(week.drain?.percentPerDay.toFixed(1), '2.0');
+      assert.equal(week.drain?.rough, false);
+      assert.deepEqual(week.wakes.lastDay, {
+        visitWakes: 3,
+        falseWakes: 1,
+        awakeS: 600,
+      });
+      assert.equal(week.wakes.perDay?.visitWakes, 3);
       assert.equal(week.silentSince, null);
       assert.equal(missing.statusCode, 404);
     });

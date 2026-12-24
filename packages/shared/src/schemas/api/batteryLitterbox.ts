@@ -40,6 +40,8 @@ export const BoxCheckInSchema = Type.Object({
   ota_reason: orNull(Type.String()),
   battery_v: Type.Optional(orNull(Type.Number())),
   battery_pct: Type.Optional(orNull(Type.Number())),
+  /** The gauge's own % an hour, in steps of 0.2; above zero is charging. */
+  battery_rate: Type.Optional(orNull(Type.Number())),
   /** Wi-Fi strength in dBm. */
   rssi: Type.Optional(orNull(Type.Number())),
   /** Wake totals, kept with each battery reading. */

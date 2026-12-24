@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import {
   chargesIn,
   daysLeft,
+  drainOf,
   gapFor,
   thinned,
   type BatteryReading,
@@ -109,6 +110,32 @@ describe('daysLeft', () => {
     assert.equal(left(hourly(48, (hour) => 90 - hour / 4)), null);
     assert.equal(left(hourly(240, () => 81)), null);
     assert.equal(left(hourly(240, (hour) => 40 + hour / 6)), null);
+  });
+});
+
+describe('drainOf', () => {
+  const drain = (readings: BatteryReading[]) => drainOf(readings);
+
+  it('gives the pace the days left are counted with', () => {
+    const found = drain(speedingUp(0.5, 40, 5, 7));
+    near(found?.percentPerDay ?? null, 5, 0.5);
+    assert.equal(found?.rough, false);
+  });
+
+  it('gives a rough pace after a day, long before there are days left', () => {
+    const readings = hourly(72, (hour) => 84 - (hour * 1.4) / 24);
+    const found = drain(readings);
+
+    assert.equal(left(readings), null);
+    near(found?.percentPerDay ?? null, 1.4, 0.1);
+    assert.equal(found?.rough, true);
+  });
+
+  it('says nothing too soon, on a flat line, or while charging', () => {
+    assert.equal(drain([]), null);
+    assert.equal(drain(hourly(30, (hour) => 90 - hour / 4)), null);
+    assert.equal(drain(hourly(240, () => 81)), null);
+    assert.equal(drain(hourly(240, (hour) => 40 + hour / 6)), null);
   });
 });
 
