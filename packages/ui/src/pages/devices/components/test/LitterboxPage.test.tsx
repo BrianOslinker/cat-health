@@ -22,6 +22,8 @@ let events: { timestamp: string }[] = [];
 let movements: { timestamp: string }[] = [];
 let posted: { url?: string; data: unknown }[] = [];
 let patched: unknown[] = [];
+let repairedAt: string | null = null;
+let undone = 0;
 let client: QueryClient;
 
 /** The server's list: a scale movement is in it unless it is left out. */
@@ -39,10 +41,18 @@ apiClient.defaults.adapter = (config) => {
   if (config.method === 'post') {
     posted.push({ url: config.url, data: JSON.parse(config.data ?? '{}') });
   }
+  if (config.url === '/devices/7/scale-repair') {
+    if (config.method === 'post') repairedAt = new Date().toISOString();
+    if (config.method === 'delete') {
+      repairedAt = null;
+      undone += 1;
+    }
+  }
   const answers = new Map<string | undefined, unknown>([
     ['/settings', createDefaultSettingsResponse()],
     ['/events', eventPage(config.params)],
     ['/devices', []],
+    ['/devices/7/scale-repair', { repaired_at: repairedAt }],
     ['/devices/providers', []],
     ['/pets', [{ id: 1, name: 'Luna' }]],
   ]);
@@ -60,6 +70,8 @@ beforeEach(() => {
   movements = [];
   posted = [];
   patched = [];
+  repairedAt = null;
+  undone = 0;
 });
 
 afterEach(() => {
@@ -248,6 +260,45 @@ describe('the status line of a litter box', () => {
     assert.ok(screen.getByText(/^Scale unsteady, check the wiring\./));
   });
 
+  it('clears that warning only once a repair is confirmed', async () => {
+    const user = userEvent.setup();
+    const update = await showBox({ signals: [scaleUnsteady, litter] });
+    const button = { name: "I've repaired the wiring" };
+    await user.click(screen.getByRole('button', button));
+    assert.ok(screen.getByText(/moves 10 times within an hour/));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    assert.deepEqual(posted, []);
+
+    await user.click(screen.getByRole('button', button));
+    await user.click(screen.getByRole('button', { name: 'Clear warning' }));
+    await waitFor(() =>
+      assert.deepEqual(
+        posted.map(({ url }) => url),
+        ['/devices/7/scale-repair'],
+      ),
+    );
+    update(<ProviderDeviceView device={box({ signals: [litter] })} />);
+    assert.ok(await screen.findByText(/^Warning cleared at .+ Watching for/));
+  });
+
+  it('can take a repair back', async () => {
+    repairedAt = new Date().toISOString();
+    const user = userEvent.setup();
+    await showBox({ signals: [litter] });
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => assert.equal(undone, 1));
+    await waitFor(() =>
+      assert.equal(screen.queryByText(/^Warning cleared/), null),
+    );
+  });
+
+  it('warns again when the scale moves after a repair', async () => {
+    repairedAt = new Date().toISOString();
+    await showBox({ signals: [scaleUnsteady, litter] });
+    assert.ok(screen.getByText(/^Scale unsteady, check the wiring\./));
+    assert.equal(screen.queryByText(/^Warning cleared/), null);
+  });
+
   it('puts a scale fault ahead of an unsteady scale', async () => {
     await showBox({ signals: [scaleUnsteady, scaleFault, litter] });
     assert.ok(screen.getByText(/^Scale fault\./));
@@ -360,6 +411,14 @@ describe('the folded sections', () => {
   it('claims no more than that nothing is wrong lately', async () => {
     await showBox({});
     assert.ok(within(fold('Scale health')).getByText('No recent problem'));
+  });
+
+  it('does not call the scale fine just after a repair', async () => {
+    repairedAt = new Date().toISOString();
+    await showBox({});
+    const scale = within(fold('Scale health'));
+    assert.ok(await scale.findByText('Watching'));
+    assert.equal(scale.queryByText('No recent problem'), null);
   });
 
   it('keeps a reading the page knows nothing of', async () => {

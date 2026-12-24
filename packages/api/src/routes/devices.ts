@@ -43,6 +43,7 @@ import {
   GetDeviceFirmwareResponseSchema,
   PostDeviceFirmwareResponseSchema,
   PutStayAwakeBodySchema,
+  ScaleRepairSchema,
   StayAwakeSchema,
   BoxOrdersSchema,
   PatchBoxSettingsBodySchema,
@@ -75,7 +76,12 @@ import { reidentifyLitterboxVisits } from '../services/litterbox/reidentifyLitte
 import { exactBodyValidator } from '../schemaCompilers.ts';
 import { getBatteryHistory } from '../services/battery/batteryHistory.ts';
 import { attachLitterboxDeposits } from '../services/litterbox/depositsSignal.ts';
-import { attachUnsteadyScales } from '../services/litterbox/scaleMovement.ts';
+import {
+  attachUnsteadyScales,
+  loadScaleRepairs,
+  recordScaleRepair,
+  undoScaleRepair,
+} from '../services/litterbox/scaleMovement.ts';
 import { collectDeviceSignals } from '../services/devices/deviceSignals.ts';
 import type {
   DeviceController,
@@ -1523,6 +1529,37 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       return getDeviceFirmware(db, id, running ?? null, null);
     },
   );
+
+  const hasDevice = async (id: number) =>
+    (await db
+      .selectFrom('device')
+      .select('id')
+      .where('id', '=', id)
+      .executeTakeFirst()) !== undefined;
+
+  for (const [method, change] of [
+    ['GET', null],
+    ['POST', (id: number) => recordScaleRepair(db, id, new Date())],
+    ['DELETE', (id: number) => undoScaleRepair(db, id)],
+  ] as const) {
+    fastify.route({
+      method,
+      url: '/:id/scale-repair',
+      schema: {
+        params: GetDeviceParamsSchema,
+        response: { '200': ScaleRepairSchema, '404': Http404NotFoundSchema },
+      },
+      handler: async (request, reply) => {
+        const { id } = request.params;
+        if (!(await hasDevice(id))) {
+          return reply.code(404).send(deviceNotFound(id));
+        }
+        await change?.(id);
+        const repairs = await loadScaleRepairs(db, [id]);
+        return { repaired_at: repairs.get(id)?.toISOString() ?? null };
+      },
+    });
+  }
 
   fastify.get(
     '/:id/litterbox-rules',

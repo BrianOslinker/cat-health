@@ -25,6 +25,7 @@ export * from './schemas/api/media.ts';
 export * from './schemas/api/inference.ts';
 export * from './schemas/api/mqtt.ts';
 export * from './schemas/api/batteryLitterbox.ts';
+export * from './schemas/api/scaleRepair.ts';
 export * from './schemas/api/batteryHistory.ts';
 export * from './schemas/api/deviceFirmware.ts';
 export * from './schemas/api/stayAwake.ts';

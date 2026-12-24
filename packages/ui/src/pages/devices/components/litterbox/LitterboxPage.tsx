@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/LabelValueRows';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
+import { useScaleRepair } from '@/hooks/queries/scaleRepairQueries';
 import {
   type DeviceEntities,
   mergeEntityValue,
@@ -65,6 +66,8 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
   const { t } = useTranslation();
   const { formatDateTime } = useFormatters();
   const { labelOf, valueOf } = useReadingText();
+
+  const { data: repair } = useScaleRepair(device.id);
 
   const signals = device.signals ?? [];
   const offline = isOffline(signals);
@@ -131,7 +134,11 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
 
   const scaleStatus = () => {
     if (!scaleTrouble) {
-      return offline ? undefined : t('devices.litterbox_page.scale_fine');
+      if (offline) return undefined;
+      // The old movements still happened: a repair is no proof of a sound scale.
+      return repair?.repaired_at
+        ? t('devices.litterbox_page.scale_watching')
+        : t('devices.litterbox_page.scale_fine');
     }
     const tone = fault ? 'now' : 'soon';
     return (
@@ -157,6 +164,7 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
   return (
     <div className={cn('litterbox-page', offline && 'stale')}>
       <LitterboxStatusLine
+        deviceId={device.id}
         offline={offline}
         lastSeen={device.last_seen}
         scaleFault={fault !== undefined}
