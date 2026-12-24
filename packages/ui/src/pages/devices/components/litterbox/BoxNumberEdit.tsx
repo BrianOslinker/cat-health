@@ -1,12 +1,9 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SettingControl } from 'shared';
-import { Button } from '@/components/ui/Button';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useApplyDeviceSettings } from '@/hooks/queries/deviceQueries';
 import { deviceWriteErrorMessage } from '@/lib/deviceControlErrors';
-import { BoxNumberField } from './BoxNumberField';
-import { useBoxNumber } from './useBoxNumber';
+import { NumberEdit } from './NumberEdit';
 
 interface BoxNumberEditProps {
   deviceId: number;
@@ -24,54 +21,26 @@ export const BoxNumberEdit: React.FC<BoxNumberEditProps> = ({
 }) => {
   const { t } = useTranslation();
   const apply = useApplyDeviceSettings(deviceId);
-  const [isOpen, setIsOpen] = React.useState(false);
-  const number = useBoxNumber(setting);
-
-  const save = () => {
-    const value = number.take();
-    if (value === null) return;
-    apply.mutate(
-      { [setting.key]: value },
-      { onSuccess: () => setIsOpen(false) },
-    );
-  };
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={disabled}
-        onClick={() => {
-          apply.reset();
-          number.start();
-          setIsOpen(true);
-        }}
-      >
-        {t('common.edit')}
-      </Button>
-      <ConfirmDialog
-        open={isOpen}
-        title={label}
-        confirmLabel={t('common.save')}
-        isConfirming={apply.isPending}
-        onConfirm={save}
-        onCancel={() => setIsOpen(false)}
-      >
-        <BoxNumberField
-          label={label}
-          number={number}
-          failure={
-            apply.isError
-              ? deviceWriteErrorMessage(
-                  apply.error,
-                  t,
-                  t('devices.controls.save_failed'),
-                )
-              : undefined
-          }
-        />
-      </ConfirmDialog>
-    </>
+    <NumberEdit
+      setting={setting}
+      label={label}
+      disabled={disabled}
+      isSaving={apply.isPending}
+      failure={
+        apply.isError
+          ? deviceWriteErrorMessage(
+              apply.error,
+              t,
+              t('devices.controls.save_failed'),
+            )
+          : undefined
+      }
+      onOpen={() => apply.reset()}
+      onSave={(value, close) =>
+        apply.mutate({ [setting.key]: value }, { onSuccess: close })
+      }
+    />
   );
 };

@@ -75,6 +75,19 @@ export const BoxCheckInSchema = Type.Object({
   deep_clean_due: Type.Optional(orNull(Type.Number())),
   /** Days between deep cleans. */
   deep_clean_days: Type.Optional(orNull(Type.Number())),
+  /** The cats by name, and what the box takes them to weigh. */
+  cat1: Type.Optional(orNull(Type.String())),
+  cat1_kg: Type.Optional(orNull(Type.Number())),
+  cat2: Type.Optional(orNull(Type.String())),
+  cat2_kg: Type.Optional(orNull(Type.Number())),
+  /**
+   * The last orders the box dealt with, and what came of them. Absent from
+   * firmware that takes none. Results are open words, as `ota_result` is.
+   */
+  set_id: Type.Optional(orNull(Type.String())),
+  set_result: Type.Optional(orNull(Type.String())),
+  clean_id: Type.Optional(orNull(Type.String())),
+  clean_result: Type.Optional(orNull(Type.String())),
 });
 export type BoxCheckIn = Static<typeof BoxCheckInSchema>;
 

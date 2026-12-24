@@ -1457,6 +1457,23 @@
     "error": "Istoricul bateriei nu a putut fi încărcat",
     "uses": "Ce consumă bateria"
   },
+  "box_orders": {
+    "changing": "Se schimbă la {{value}}.",
+    "due": "Litiera preia la următoarea verificare, pe la {{time}}.",
+    "waiting": "Se așteaptă ca litiera să preia.",
+    "late": "Litiera a ratat verificarea. Preia când revine.",
+    "not_taken": "Litiera s-a verificat, dar nu a preluat încă. Încearcă din nou la următoarea verificare.",
+    "applied": "Schimbat {{time}}",
+    "refused": "Litiera nu a acceptat {{value}}.",
+    "take_back": "Anulează schimbarea",
+    "save_error": "Schimbarea nu a putut fi salvată.",
+    "days_explanation": "Cât de des vrei să ți se amintească, în zile.",
+    "scoop_explanation": "La următoarea verificare, litiera pune deșeurile și vizitele la zero și ia greutatea curentă ca nou nivel de nisip. Dacă o pisică o folosește înainte, nu se schimbă nimic.",
+    "take_back_clean": "Anulează „{{clean}}”",
+    "clean_applied": "Gata {{time}}",
+    "clean_changed": "Nu s-a făcut, fiindcă litiera a înregistrat între timp o vizită sau o curățare. Verifică valorile înainte să încerci din nou.",
+    "clean_refused": "Litiera nu a acceptat."
+  },
   "stay_awake": {
     "title": "Rămâi treaz",
     "help": "Ține litiera pornită circa 30 min, ca să o poți calibra sau să îi setezi greutățile pe pagina ei web",

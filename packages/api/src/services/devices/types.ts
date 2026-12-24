@@ -11,6 +11,9 @@ import type {
   PostLiveFeedSignalResponseDTO,
   ProviderCapabilities,
   ProviderCategory,
+  BoxClean,
+  BoxOrdersDTO,
+  PatchBoxSettingsBodyDTO,
   StayAwakeDTO,
 } from 'shared';
 import type { Database } from '../../database/index.ts';
@@ -233,6 +236,23 @@ export function isFirmwareUpdatable(
 export interface StayAwakeCapable {
   stayAwake(): StayAwakeDTO;
   setStayAwake(on: boolean): Promise<void>;
+}
+
+/** A controller of a box that sleeps and picks up what is asked of it later. */
+export interface BoxOrdersCapable {
+  /** Null while the box is not known to take orders. */
+  boxOrders(): Promise<BoxOrdersDTO | null>;
+  /** Both reject what the box could not do, and resolve once it is kept. */
+  changeBoxSettings(changes: PatchBoxSettingsBodyDTO): Promise<void>;
+  orderBoxClean(what: BoxClean | null): Promise<void>;
+}
+
+export function isBoxOrdersCapable(
+  controller: DeviceController,
+): controller is DeviceController & BoxOrdersCapable {
+  return (
+    'boxOrders' in controller && typeof controller.boxOrders === 'function'
+  );
 }
 
 export function isStayAwakeCapable(

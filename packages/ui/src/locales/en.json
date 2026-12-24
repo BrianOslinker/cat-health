@@ -1519,6 +1519,23 @@
     "error": "Couldn't load the battery history",
     "uses": "What uses the battery"
   },
+  "box_orders": {
+    "changing": "Changing to {{value}}.",
+    "due": "The box takes it at its next check-in, about {{time}}.",
+    "waiting": "Waiting for the box to take it.",
+    "late": "The box missed its check-in. It takes it when it is back.",
+    "not_taken": "The box checked in but hasn't taken it yet. It tries again at the next check-in.",
+    "applied": "Changed {{time}}",
+    "refused": "The box didn't accept {{value}}.",
+    "take_back": "Cancel change",
+    "save_error": "The change could not be saved.",
+    "days_explanation": "How often you want to be reminded, in days.",
+    "scoop_explanation": "At its next check-in the box sets waste and visits to zero and takes the current weight as the new litter level. If a cat uses the box before that, nothing changes.",
+    "take_back_clean": "Cancel “{{clean}}”",
+    "clean_applied": "Done {{time}}",
+    "clean_changed": "Not done, because the box counted a visit or a scoop first. Check the readings before trying again.",
+    "clean_refused": "The box didn't accept this."
+  },
   "stay_awake": {
     "title": "Stay awake",
     "help": "Keeps the box on for about 30 min, so you can calibrate it or set its weights on its web page",

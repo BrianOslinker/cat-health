@@ -32,6 +32,9 @@ import type {
   GetBatteryHistoryResponseDTO,
   GetDeviceFirmwareResponseDTO,
   StayAwakeDTO,
+  BoxOrdersDTO,
+  PatchBoxSettingsBodyDTO,
+  PutBoxCleanBodyDTO,
 } from 'shared';
 import apiClient from './apiClient';
 
@@ -409,6 +412,35 @@ export async function sendDeviceFirmware(deviceId: number, fileId: number) {
 export async function cancelDeviceFirmwareSend(deviceId: number) {
   const { data } = await apiClient.delete<GetDeviceFirmwareResponseDTO>(
     `/devices/${deviceId}/firmware/send`,
+  );
+  return data;
+}
+
+export async function getBoxOrders(deviceId: number) {
+  const { data } = await apiClient.get<BoxOrdersDTO | null>(
+    `/devices/${deviceId}/box-orders`,
+  );
+  return data;
+}
+
+export async function changeBoxSettings(
+  deviceId: number,
+  changes: PatchBoxSettingsBodyDTO,
+) {
+  const { data } = await apiClient.patch<BoxOrdersDTO | null>(
+    `/devices/${deviceId}/box-orders/settings`,
+    changes,
+  );
+  return data;
+}
+
+export async function orderBoxClean(
+  deviceId: number,
+  what: PutBoxCleanBodyDTO['what'],
+) {
+  const { data } = await apiClient.put<BoxOrdersDTO | null>(
+    `/devices/${deviceId}/box-orders/clean`,
+    { what },
   );
   return data;
 }

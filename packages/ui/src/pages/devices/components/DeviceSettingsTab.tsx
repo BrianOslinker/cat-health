@@ -17,6 +17,7 @@ import FeederSettingsTab from './FeederSettingsTab';
 import { CatWeightSettings } from './litterbox/CatWeightSettings';
 import { LitterSettings } from './litterbox/LitterSettings';
 import { ScaleSetup } from './litterbox/ScaleSetup';
+import { SleepingBoxSettings } from './litterbox/SleepingBoxSettings';
 import { StayAwakeSetup } from './litterbox/StayAwakeSetup';
 import './DeviceSettingsTab.css';
 
@@ -118,6 +119,9 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
         </>
       ) : (
         own()
+      )}
+      {capabilities?.supports_stay_awake && (
+        <SleepingBoxSettings deviceId={device.id} />
       )}
       {capabilities?.supports_visit_rules && (
         <CardList>

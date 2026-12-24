@@ -44,6 +44,9 @@ import {
   PostDeviceFirmwareResponseSchema,
   PutStayAwakeBodySchema,
   StayAwakeSchema,
+  BoxOrdersSchema,
+  PatchBoxSettingsBodySchema,
+  PutBoxCleanBodySchema,
   SendDeviceFirmwareParamsSchema,
   DeviceWriteAppliedSchema,
   WriteFailureSchema,
@@ -80,6 +83,7 @@ import type {
   FirmwareUpdatable,
   LiveControllerFailure,
   StayAwakeCapable,
+  BoxOrdersCapable,
 } from '../services/devices/types.ts';
 import type { ControlResult } from '../services/devices/control/DeviceControl.ts';
 import {
@@ -87,6 +91,7 @@ import {
   isFirmwareUpdatable,
   isLiveStreamCapable,
   isStayAwakeCapable,
+  isBoxOrdersCapable,
 } from '../services/devices/types.ts';
 import { isDeviceReachable } from '../services/devices/deviceEnablement.ts';
 import {
@@ -1289,6 +1294,74 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .executeTakeFirst();
       if (!device) return sendControllerFailure(reply, id, 'missing');
       return getBatteryHistory(db, id, request.query.days ?? 30);
+    },
+  );
+
+  async function resolveBoxOrders(
+    id: number,
+  ): Promise<
+    | { ok: true; controller: BoxOrdersCapable }
+    | { ok: false; reason: LiveControllerFailure }
+  > {
+    const resolved = await integrationManager.resolveLiveController(id);
+    if (!resolved.ok) return resolved;
+    const { controller } = resolved;
+    return isBoxOrdersCapable(controller)
+      ? { ok: true, controller }
+      : { ok: false, reason: 'unavailable' };
+  }
+
+  const boxOrdersResponse = {
+    '200': Type.Union([BoxOrdersSchema, Type.Null()]),
+    '400': Http400BadRequestSchema,
+    '404': Http404NotFoundSchema,
+  };
+
+  /** What waits for a sleeping box, or null when its firmware takes nothing. */
+  fastify.get(
+    '/:id/box-orders',
+    { schema: { params: GetDeviceParamsSchema, response: boxOrdersResponse } },
+    async (request, reply) => {
+      const { id } = request.params;
+      const device = await resolveBoxOrders(id);
+      if (!device.ok) return sendControllerFailure(reply, id, device.reason);
+      return device.controller.boxOrders();
+    },
+  );
+
+  fastify.patch(
+    '/:id/box-orders/settings',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        body: PatchBoxSettingsBodySchema,
+        response: boxOrdersResponse,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const device = await resolveBoxOrders(id);
+      if (!device.ok) return sendControllerFailure(reply, id, device.reason);
+      await device.controller.changeBoxSettings(request.body);
+      return device.controller.boxOrders();
+    },
+  );
+
+  fastify.put(
+    '/:id/box-orders/clean',
+    {
+      schema: {
+        params: GetDeviceParamsSchema,
+        body: PutBoxCleanBodySchema,
+        response: boxOrdersResponse,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const device = await resolveBoxOrders(id);
+      if (!device.ok) return sendControllerFailure(reply, id, device.reason);
+      await device.controller.orderBoxClean(request.body.what);
+      return device.controller.boxOrders();
     },
   );
 

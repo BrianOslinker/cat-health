@@ -19,6 +19,7 @@ import type {
   LitterboxBoxRulesTable,
   LitterboxPetRulesTable,
 } from './types/LitterboxRulesTables.ts';
+import type { BoxOrderTable } from './types/BoxOrderTable.ts';
 import type { BatteryReadingTable } from './types/BatteryReadingTable.ts';
 import type {
   DeviceFirmwareFileTable,
@@ -41,6 +42,7 @@ export interface Database {
   device_firmware_file: DeviceFirmwareFileTable;
   device_firmware_send: DeviceFirmwareSendTable;
   battery_reading: BatteryReadingTable;
+  box_order: BoxOrderTable;
 }
 
 /** `SQLITE_PATH`, or `<repo>/data/database.sqlite`. */

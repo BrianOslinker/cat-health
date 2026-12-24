@@ -36,6 +36,7 @@ import { CleanCorrections } from './CleanCorrections';
 import { LastVisitCard } from './LastVisitCard';
 import { LitterboxStatusLine } from './LitterboxStatusLine';
 import { LitterCard } from './LitterCard';
+import { MissedCleans } from './MissedCleans';
 import { useReadingText } from './useReadingText';
 import './LitterboxPage.css';
 
@@ -171,6 +172,7 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
             offline={offline}
             blockedBy={scoopBlockedBy()}
           />
+          {hasBattery && <MissedCleans deviceId={device.id} />}
         </LitterCard>
         <LastVisitCard deviceId={device.id} />
       </div>

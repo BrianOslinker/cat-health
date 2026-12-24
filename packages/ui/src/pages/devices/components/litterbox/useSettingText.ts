@@ -7,7 +7,7 @@ import { roundEntityNumericValue } from '@/lib/formatSensorNumericDisplay';
 export function useSettingText() {
   const { t } = useTranslation();
   const { formatNumber } = useFormatters();
-  return ({ type, value }: SettingControl): string => {
+  return ({ type, value }: Pick<SettingControl, 'type' | 'value'>): string => {
     if (typeof value !== 'number' || type.kind !== 'number') {
       return t('devices.esphome.no_reading');
     }
