@@ -1,0 +1,370 @@
+import { subDays, subHours, subMinutes } from 'date-fns';
+import type { Kysely } from 'kysely';
+
+import type { Database } from '../../database/index.ts';
+import { attributionColumns } from '../../domain/eventAttribution.ts';
+import { generateDemoVisit } from '../seed-demo/generateVisit.ts';
+import { runSeedDemo } from '../seed-demo/insert.ts';
+import { HEALTHY_WEIGHT_GRAMS, pseudoRand } from '../seed-demo/metrics.ts';
+
+const DAYS = 150;
+/** Luna's slow loss: this share of her weight, over this many days up to now. */
+const LUNA_LOSS = { share: 0.075, days: 100 } as const;
+/** Her extra pees began this many days ago. */
+const LUNA_MORE_PEES_DAYS = 56;
+const BATTERY_DAYS = 45;
+const DAY_MS = 86_400_000;
+
+export interface DemoHousehold {
+  jazz: number;
+  luna: number;
+  mainsBox: number;
+  batteryBox: number;
+}
+
+/**
+ * The seeded household, given a longer past and the things the litter box view
+ * looks for: Jazz with an acute problem on top of a diet, Luna changing slowly
+ * over months, a second box on a battery, and that box's scale misbehaving.
+ */
+export async function buildDemoHousehold(
+  db: Kysely<Database>,
+  addBatteryBox: () => Promise<number>,
+): Promise<DemoHousehold> {
+  const now = new Date();
+  const seeded = await runSeedDemo(db, { days: DAYS, prefix: '' });
+  const idOf = (rows: Array<{ key: string; id: number }>, key: string) => {
+    const row = rows.find((candidate) => candidate.key === key);
+    if (!row) throw new Error(`The demo seed made no ${key}`);
+    return row.id;
+  };
+  const household: DemoHousehold = {
+    jazz: idOf(seeded.pets, 'uti'),
+    luna: idOf(seeded.pets, 'healthy'),
+    mainsBox: idOf(seeded.devices, 'litterbox'),
+    batteryBox: await addBatteryBox(),
+  };
+
+  await tidySeed(db, now);
+  await nameDevices(db, household, now);
+  await addLunasExtraPees(db, household, now);
+  await slimLuna(db, household, now);
+  await shareVisits(db, household);
+  await addUnmatchedVisit(db, household, now);
+  await shakeScale(db, household, now);
+  await fillBatteryHistory(db, household, now);
+  return household;
+}
+
+/**
+ * The seed moves whatever the day has not reached yet to half an hour ago, all
+ * at once, and has a feeder no provider drives; its meals stay without it.
+ */
+async function tidySeed(db: Kysely<Database>, now: Date): Promise<void> {
+  await db
+    .deleteFrom('event')
+    .where('timestamp', '>', subMinutes(now, 32))
+    .execute();
+  const feeder = await db
+    .selectFrom('device')
+    .select('id')
+    .where('type', '=', 'feeder')
+    .executeTakeFirstOrThrow();
+  await db
+    .updateTable('event')
+    .set({ device_id: null })
+    .where('device_id', '=', feeder.id)
+    .execute();
+  await db.deleteFrom('device').where('id', '=', feeder.id).execute();
+}
+
+async function nameDevices(
+  db: Kysely<Database>,
+  { mainsBox, batteryBox }: DemoHousehold,
+  now: Date,
+): Promise<void> {
+  const since = subDays(now, DAYS + 1).getTime();
+  await db.updateTable('device').set({ created_at: since }).execute();
+  await db
+    .updateTable('provider_account')
+    .set({ created_at: since, updated_at: since })
+    .execute();
+  for (const [id, name] of [
+    [mainsBox, 'Hallway box'],
+    [batteryBox, 'Bedroom box'],
+  ] as const) {
+    await db.updateTable('device').set({ name }).where('id', '=', id).execute();
+  }
+}
+
+function lunaWeightG(at: Date, now: Date): number {
+  const daysAgo = (now.getTime() - at.getTime()) / DAY_MS;
+  const lost = Math.max(0, 1 - daysAgo / LUNA_LOSS.days) * LUNA_LOSS.share;
+  const wobble = (pseudoRand(at.getTime() / 60_000) - 0.5) * 50;
+  return Math.round(HEALTHY_WEIGHT_GRAMS * (1 - lost) + wobble);
+}
+
+/** The seed sends both cats at the same minute; she goes this much sooner. */
+const lunaTime = (planned: Date) =>
+  subMinutes(
+    planned,
+    25 + Math.round(pseudoRand(planned.getTime() / 60_000) * 40),
+  );
+
+/** Every visit and weight of Luna's, and the trace it was read from, follows the slow loss. */
+async function slimLuna(
+  db: Kysely<Database>,
+  { luna }: DemoHousehold,
+  now: Date,
+): Promise<void> {
+  const rows = await db
+    .selectFrom('event')
+    .selectAll()
+    .where('pet_id', '=', luna)
+    .where('type', 'in', ['litterbox_use', 'weight_measurement'])
+    .execute();
+  const visitWeights = new Map<number, number>();
+  for (const { id, data, timestamp: planned } of rows) {
+    if (data.type !== 'litterbox_use') continue;
+    const timestamp = lunaTime(planned);
+    const visit = lunaVisit(timestamp, now, {
+      eliminationType: data.elimination_type ?? 'no_elimination',
+      grams: data.elimination_weight ?? 0,
+      seconds: Math.max(4, (data.duration ?? 30) - 18),
+    });
+    visitWeights.set(id, visit.detectedCatWeightGrams);
+    await db
+      .updateTable('event')
+      .set({ timestamp, data: visit.data, raw_data: visit.rawData })
+      .where('id', '=', id)
+      .execute();
+  }
+  for (const { id, data, timestamp: planned, ...row } of rows) {
+    if (data.type !== 'weight_measurement') continue;
+    const { parent_event_id: parent } = row;
+    const timestamp = lunaTime(planned);
+    const weight =
+      (parent === null ? undefined : visitWeights.get(parent)) ??
+      lunaWeightG(timestamp, now);
+    await db
+      .updateTable('event')
+      .set({ timestamp, data: { ...data, weight } })
+      .where('id', '=', id)
+      .execute();
+  }
+}
+
+function lunaVisit(
+  at: Date,
+  now: Date,
+  left: {
+    eliminationType: Parameters<typeof generateDemoVisit>[1]['eliminationType'];
+    grams: number;
+    seconds: number;
+  },
+) {
+  const catWeightGrams = lunaWeightG(at, now);
+  return generateDemoVisit(at, {
+    eliminationType: left.eliminationType,
+    catWeightGrams,
+    eliminationWeightGrams: left.grams,
+    eliminationActiveSeconds: left.seconds,
+    straining: false,
+    knownCatWeightsGrams: [catWeightGrams, 6300],
+  });
+}
+
+async function addLunasExtraPees(
+  db: Kysely<Database>,
+  { luna, mainsBox }: DemoHousehold,
+  now: Date,
+): Promise<void> {
+  for (let daysAgo = 1; daysAgo <= LUNA_MORE_PEES_DAYS; daysAgo += 1) {
+    if (pseudoRand(daysAgo * 7) > 0.9) continue;
+    const at = subMinutes(
+      subDays(now, daysAgo),
+      Math.round(pseudoRand(daysAgo * 3) * 300),
+    );
+    const grams = 28 + Math.round(pseudoRand(daysAgo * 5) * 24);
+    const visit = lunaVisit(at, now, {
+      eliminationType: 'urination',
+      grams,
+      seconds: 15 + Math.round(pseudoRand(daysAgo) * 8),
+    });
+    const { id } = await db
+      .insertInto('event')
+      .values({
+        ...attributionColumns('pet', luna, 'weight'),
+        device_id: mainsBox,
+        timestamp: at,
+        recorded_at: at,
+        data: visit.data,
+        raw_data: visit.rawData,
+        human_reviewed: false,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('event')
+      .values({
+        parent_event_id: id,
+        ...attributionColumns('pet', luna, 'weight'),
+        device_id: mainsBox,
+        timestamp: at,
+        recorded_at: at,
+        data: {
+          type: 'weight_measurement',
+          weight: visit.detectedCatWeightGrams,
+        },
+        raw_data: null,
+        human_reviewed: false,
+      })
+      .execute();
+  }
+}
+
+/** Two visits in five go to the battery box, with the weights read there. */
+async function shareVisits(
+  db: Kysely<Database>,
+  { mainsBox, batteryBox }: DemoHousehold,
+): Promise<void> {
+  const visits = await db
+    .selectFrom('event')
+    .select('id')
+    .where('device_id', '=', mainsBox)
+    .where('type', '=', 'litterbox_use')
+    .execute();
+  const moved = visits
+    .map(({ id }) => id)
+    .filter((id) => pseudoRand(id * 11) < 0.4);
+  for (const id of moved) {
+    await db
+      .updateTable('event')
+      .set({ device_id: batteryBox })
+      .where((eb) => eb.or([eb('id', '=', id), eb('parent_event_id', '=', id)]))
+      .execute();
+  }
+  const scoops = await db
+    .selectFrom('event')
+    .selectAll()
+    .where('device_id', '=', mainsBox)
+    .where('type', '=', 'litterbox_maintenance')
+    .execute();
+  for (const { timestamp, data } of scoops) {
+    const at = new Date(timestamp.getTime() + 6 * 60_000);
+    await db
+      .insertInto('event')
+      .values({
+        pet_id: null,
+        device_id: batteryBox,
+        timestamp: at,
+        recorded_at: at,
+        data,
+        raw_data: null,
+        human_reviewed: false,
+      })
+      .execute();
+  }
+}
+
+/** One pee between the two cats' weights, for the app to ask about. */
+async function addUnmatchedVisit(
+  db: Kysely<Database>,
+  { mainsBox }: DemoHousehold,
+  now: Date,
+): Promise<void> {
+  const at = subHours(subDays(now, 2), 5);
+  const visit = generateDemoVisit(at, {
+    eliminationType: 'urination',
+    catWeightGrams: 5250,
+    eliminationWeightGrams: 41,
+    eliminationActiveSeconds: 19,
+    straining: false,
+    knownCatWeightsGrams: [HEALTHY_WEIGHT_GRAMS, 6300],
+  });
+  await db
+    .insertInto('event')
+    .values({
+      ...attributionColumns('unknown', null, null),
+      device_id: mainsBox,
+      timestamp: at,
+      recorded_at: at,
+      data: visit.data,
+      raw_data: visit.rawData,
+      human_reviewed: false,
+    })
+    .execute();
+}
+
+/** A loose wire: the battery box's scale jumps a dozen times with no cat on it. */
+async function shakeScale(
+  db: Kysely<Database>,
+  { batteryBox }: DemoHousehold,
+  now: Date,
+): Promise<void> {
+  for (let i = 0; i < 12; i += 1) {
+    const at = subMinutes(subHours(now, 5), i * 4);
+    await db
+      .insertInto('event')
+      .values({
+        ...attributionColumns('unknown', null, null),
+        device_id: batteryBox,
+        timestamp: at,
+        recorded_at: at,
+        data: {
+          type: 'litterbox_use',
+          elimination_type: 'no_elimination',
+          elimination_weight: 0,
+          duration: 3 + (i % 4),
+          below_cat_weight: true,
+        },
+        raw_data: null,
+        human_reviewed: false,
+      })
+      .execute();
+  }
+}
+
+const CHARGED_DAYS_AGO = 26;
+
+/** Charged once; what is before that is the end of the last charge. */
+export const batteryAt = (daysAgo: number) => {
+  const isAfter = daysAgo <= CHARGED_DAYS_AGO;
+  const sinceCharge = (isAfter ? CHARGED_DAYS_AGO : BATTERY_DAYS) - daysAgo;
+  const from = isAfter ? 99 : 41;
+  const percent = from - sinceCharge * 1.25;
+  return { percent, volts: 3.45 + (percent / 100) * 0.7 };
+};
+
+async function fillBatteryHistory(
+  db: Kysely<Database>,
+  { batteryBox }: DemoHousehold,
+  now: Date,
+): Promise<void> {
+  const start = subDays(now, BATTERY_DAYS);
+  const rows = Array.from({ length: BATTERY_DAYS * 24 }, (_, hour) => {
+    const atMs = start.getTime() + hour * 3_600_000;
+    const { percent, volts } = batteryAt((now.getTime() - atMs) / DAY_MS);
+    return {
+      device_id: batteryBox,
+      at: atMs,
+      volts: Math.round(volts * 1000) / 1000,
+      percent: Math.round(percent * 10) / 10,
+      heartbeat_s: 3600,
+      checks: null,
+      visit_wakes: null,
+      false_wakes: null,
+      awake_s: null,
+      base_g: null,
+      warm_g: null,
+      cold_offset_g: null,
+    };
+  });
+  for (let i = 0; i < rows.length; i += 50) {
+    await db
+      .insertInto('battery_reading')
+      .values(rows.slice(i, i + 50))
+      .onConflict((conflict) => conflict.doNothing())
+      .execute();
+  }
+}

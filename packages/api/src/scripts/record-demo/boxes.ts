@@ -1,0 +1,134 @@
+import type { BoxCheckIn } from 'shared';
+
+import type {
+  MockEntity,
+  MockEntityType,
+  MockState,
+} from '../../../test/helpers/mockEspHomeDevice.ts';
+import { batteryAt } from './household.ts';
+
+type Reading = [
+  type: MockEntityType,
+  name: string,
+  state: MockState | undefined,
+  fields?: MockEntity['fields'],
+];
+
+const sensor = (unit: string, decimals = 0): MockEntity['fields'] => ({
+  unitOfMeasurement: unit,
+  accuracyDecimals: decimals,
+});
+
+/** What the mains box says of itself, under the names its firmware uses. */
+function mainsReadings(now: Date): Reading[] {
+  const epoch = (days: number) => now.getTime() / 1000 + days * 86_400;
+  return [
+    ['sensor', 'Waste Weight', 126, sensor('g')],
+    ['sensor', 'Unfiltered Weight', 4, sensor('g')],
+    ['sensor', 'Litter Remaining', 3.1, sensor('kg', 2)],
+    ['sensor', 'Litter Level', 78, sensor('%')],
+    ['number', 'Full Litter Weight', 4, { unitOfMeasurement: 'kg' }],
+    ['sensor', 'Visits since clean', 4],
+    ['sensor', 'Deep Clean Timer', 9, sensor('d', 1)],
+    ['sensor', 'Litter Change Interval', 28, sensor('d')],
+    [
+      'sensor',
+      'Calibration Last Performed',
+      Math.round(epoch(-41)),
+      { deviceClass: 'timestamp' },
+    ],
+    ['sensor', 'Measured Box Weight', 3.29, sensor('kg', 2)],
+    ['sensor', 'Zero Drift', 6, sensor('g')],
+    ['sensor', 'Scale Noise', 0.8, sensor('g', 1)],
+    ['sensor', 'Jazz Weight', 6.0, sensor('kg', 2)],
+    ['sensor', 'Jazz Daily Visits', 5],
+    ['sensor', 'Jazz Daily Pee', 5],
+    ['sensor', 'Jazz Daily Poops', 0],
+    ['sensor', 'Luna Weight', 4.3, sensor('kg', 2)],
+    ['sensor', 'Luna Daily Visits', 2],
+    ['sensor', 'Luna Daily Pee', 2],
+    ['sensor', 'Luna Daily Poops', 0],
+    ['sensor', 'Event Duration', 104, sensor('s')],
+    ['sensor', 'Elimination Std Dev', 2.6, sensor('g', 1)],
+    ['sensor', 'Tared Weight', 126, sensor('g')],
+    [
+      'sensor',
+      'WiFi Signal',
+      -58,
+      { ...sensor('dBm'), deviceClass: 'signal_strength' },
+    ],
+    ['text_sensor', 'Elimination Type', 'urination'],
+    ['text_sensor', 'State Machine', 'empty'],
+    ['text_sensor', 'Box State', 'normal'],
+    ['binary_sensor', 'Scale Problem', false, { deviceClass: 'problem' }],
+    ['binary_sensor', 'Occupancy', false, { deviceClass: 'occupancy' }],
+    ['binary_sensor', 'Activity', false],
+    ['button', 'Reset Clean', undefined],
+    ['button', 'Reset Deep Clean Timer', undefined],
+    ['button', 'Calibrate Scale', undefined],
+  ];
+}
+
+/** What the fountain says of itself. */
+function fountainReadings(): Reading[] {
+  return [
+    ['sensor', 'Water Level', 64, sensor('%')],
+    ['sensor', 'Unfiltered Weight', 1830, sensor('g')],
+    ['binary_sensor', 'Activity', false],
+    ['sensor', 'Last Drink Amount', 18, sensor('g')],
+    ['sensor', 'Last Drink Duration', 96, sensor('s')],
+    ['sensor', 'Water Days Remaining', 2, sensor('d', 1)],
+    ['sensor', 'Water Change Interval', 5, sensor('d')],
+    ['sensor', 'Filter Days Remaining', 17, sensor('d', 1)],
+    ['sensor', 'Filter Change Interval', 30, sensor('d')],
+    ['binary_sensor', 'Pump Fault', false, { deviceClass: 'problem' }],
+  ];
+}
+
+function asDevice(readings: Reading[]) {
+  const entities = readings.map(([type, name, , fields], index) => ({
+    type,
+    name,
+    key: index + 1,
+    ...(fields ? { fields } : {}),
+  }));
+  const states = new Map(
+    readings.flatMap(([, , state], index) =>
+      state === undefined ? [] : [[index + 1, state] as const],
+    ),
+  );
+  return { entities, states };
+}
+
+export const mainsBox = (now: Date) => asDevice(mainsReadings(now));
+export const fountain = () => asDevice(fountainReadings());
+
+export const BATTERY_NODE = 'litterbox2';
+
+/** The battery box's last check-in, some minutes before `now`. */
+export function batteryCheckIn(now: Date): BoxCheckIn {
+  const { percent, volts } = batteryAt(0);
+  const nowS = Math.floor(now.getTime() / 1000);
+  return {
+    kind: 'litterbox',
+    at: nowS - 11 * 60,
+    heartbeat_s: 3600,
+    pending: 0,
+    project: 'litterbox-2',
+    chip: 9,
+    slot: 2_031_616,
+    fw: '7be20312',
+    ota_send: null,
+    ota_result: null,
+    ota_reason: null,
+    battery_v: Math.round(volts * 1000) / 1000,
+    battery_pct: percent,
+    rssi: -64,
+    waste_g: 88,
+    litter_kg: 3.4,
+    litter_full_kg: 4,
+    visits_since_clean: 3,
+    deep_clean_due: nowS + 16 * 86_400,
+    deep_clean_days: 28,
+  };
+}

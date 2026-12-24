@@ -16,6 +16,7 @@
     "backup-db": "node --experimental-strip-types src/scripts/backup-database.ts",
     "restore-db": "node --experimental-strip-types src/scripts/restore-database.ts",
     "seed:demo": "node --experimental-strip-types src/scripts/seed-demo/index.ts",
+    "record-demo": "node --experimental-strip-types src/scripts/record-demo/index.ts",
     "capture:petkit": "node --experimental-strip-types src/scripts/capture/petkit.ts",
     "redact:petkit": "node --experimental-strip-types src/scripts/capture/redact-petkit.ts",
     "mock-clouds": "node --experimental-strip-types src/scripts/mock-clouds/index.ts",

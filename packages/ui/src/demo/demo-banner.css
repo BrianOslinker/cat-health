@@ -1,0 +1,36 @@
+.demo-banner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  height: 2rem;
+  padding: 0 0.75rem;
+  overflow: hidden;
+  background: #334155;
+  color: #ffffff;
+  font-size: 0.8125rem;
+  line-height: 2rem;
+  white-space: nowrap;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
+  &.is-told {
+    background: #92400e;
+    font-weight: 600;
+  }
+
+  @media (max-width: 30rem) {
+    justify-content: space-between;
+    font-size: 0.75rem;
+  }
+
+  /* The app is as tall as the window, which the banner takes a strip of. */
+  & ~ #root #app {
+    height: calc(100svh - 2rem);
+  }
+}

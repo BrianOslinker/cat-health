@@ -10,7 +10,7 @@ import { globalIgnores } from 'eslint/config';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default tseslint.config([
-  globalIgnores(['dist', 'dev-dist']),
+  globalIgnores(['dist', 'dist-demo', 'dev-dist']),
   {
     files: ['**/*.{ts,tsx}'],
     ignores: ['src/test/register.ts'],

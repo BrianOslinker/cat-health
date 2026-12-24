@@ -8,6 +8,7 @@
     "start": "vite dev",
     "prebuild": "npm run icons",
     "build": "tsc -b && vite build",
+    "build:demo": "vite build --config vite.demo.config.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "preview": "vite preview",
