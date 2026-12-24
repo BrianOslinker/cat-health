@@ -66,19 +66,23 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
     )}
     {state.status === 'data' && (
       <div className="litter-box-card-body">
-        {state.verdict && (
-          <LitterVerdictBlock
-            heading={state.verdict.title}
-            level={3}
-            text={state.verdict.text}
-            isOutside={state.verdict.isOutside}
-          />
-        )}
-        {state.warnings.map((warning) => (
-          <LitterWarning key={warning.lines.join()} {...warning} />
-        ))}
-        <LitterLastVisits {...state.lastVisits} />
-        <LitterDayGrid {...state.grid} />
+        <div className="litter-box-card-part">
+          {state.verdict && (
+            <LitterVerdictBlock
+              heading={state.verdict.title}
+              level={3}
+              text={state.verdict.text}
+              isOutside={state.verdict.isOutside}
+            />
+          )}
+          {state.warnings.map((warning) => (
+            <LitterWarning key={warning.lines.join()} {...warning} />
+          ))}
+        </div>
+        <div className="litter-box-card-part">
+          <LitterLastVisits {...state.lastVisits} />
+          <LitterDayGrid {...state.grid} />
+        </div>
       </div>
     )}
     <Link className="litter-box-card-vet" to={`${DETAILS_PATH}#vet`}>

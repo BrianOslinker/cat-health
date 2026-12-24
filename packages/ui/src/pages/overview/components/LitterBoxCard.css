@@ -16,7 +16,15 @@
     text-decoration: none;
   }
 
+  /* What it says and what it shows go side by side where there is room. */
   .litter-box-card-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: var(--space-md) var(--space-lg);
+    min-width: 0;
+  }
+
+  .litter-box-card-part {
     display: flex;
     flex-direction: column;
     gap: var(--space-md);
