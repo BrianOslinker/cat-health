@@ -1,4 +1,5 @@
 import {
+  hasCalories,
   isCompleteFood,
   mainFoodOf,
   servingGrams,
@@ -9,7 +10,7 @@ import {
 
 /** How much to feed a cat a day, or what is missing to say. */
 export type PetServing =
-  | { kind: 'grams'; food: GetFoodDTO; grams: Serving; kcal: number }
+  | { kind: 'grams'; food: GetFoodDTO; grams: Serving }
   | { kind: 'no_calories'; food: GetFoodDTO }
   | { kind: 'choose_food' };
 
@@ -26,9 +27,9 @@ export function petServing(
     /* Several to choose from, or none at all. */
     return foods.some(isCompleteFood) ? { kind: 'choose_food' } : null;
   }
+  if (!hasCalories(food)) return { kind: 'no_calories', food };
   const grams = servingGrams(band, food.calories_per_100g);
-  if (!grams) return { kind: 'no_calories', food };
-  return { kind: 'grams', food, grams, kcal: band.target };
+  return { kind: 'grams', food, grams };
 }
 
 /** A food by its brand and name. */

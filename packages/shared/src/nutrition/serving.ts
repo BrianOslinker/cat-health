@@ -7,12 +7,15 @@ export interface Serving {
   upper: number;
 }
 
-/** A kcal band as grams of a food, or null when the food's calories are not known. */
-export function servingGrams(
-  kcal: Serving,
-  caloriesPer100g: number | null,
-): Serving | null {
-  if (caloriesPer100g === null || caloriesPer100g <= 0) return null;
+/** Whether a food's calories are saved, without which no amount can be worked out. */
+export function hasCalories<Food extends { calories_per_100g: number | null }>(
+  food: Food,
+): food is Food & { calories_per_100g: number } {
+  return food.calories_per_100g !== null && food.calories_per_100g > 0;
+}
+
+/** A kcal band as grams of a food with `caloriesPer100g`. */
+export function servingGrams(kcal: Serving, caloriesPer100g: number): Serving {
   const grams = (value: number) => Math.round((value / caloriesPer100g) * 100);
   return {
     target: grams(kcal.target),

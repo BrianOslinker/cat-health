@@ -1610,9 +1610,11 @@
     "error": "Cântăririle nu au putut fi încărcate."
   },
   "serving": {
-    "grams_a_day": "{{grams}} g pe zi",
-    "amount_with_range": "{{grams}} g ({{range}})",
-    "range_and_kcal": "{{range}} g · {{kcal}} kcal",
+    "unit_g_a_day": "g pe zi",
+    "food_and_range": "{{food}} · {{range}} g",
+    "calories_label": "Calorii",
+    "kcal_range": "{{range}} kcal",
+    "losing_fast_unknown": "Nu s-a putut verifica dacă slăbește repede, așa că gramele nu sunt afișate.",
     "losing_fast": "Slăbește repede. Întreabă veterinarul înainte să îi dai mai puțină mâncare.",
     "choose_food": "Alege mâncarea principală",
     "no_calories": "Fără calorii salvate",

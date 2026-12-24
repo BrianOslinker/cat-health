@@ -1668,9 +1668,11 @@
     "error": "Could not load the weigh-ins."
   },
   "serving": {
-    "grams_a_day": "{{grams}} g a day",
-    "amount_with_range": "{{grams}} g ({{range}})",
-    "range_and_kcal": "{{range}} g · {{kcal}} kcal",
+    "unit_g_a_day": "g a day",
+    "food_and_range": "{{food}} · {{range}} g",
+    "calories_label": "Calories",
+    "kcal_range": "{{range}} kcal",
+    "losing_fast_unknown": "Could not check for fast weight loss, so the grams are not shown.",
     "losing_fast": "Losing weight quickly. Ask your vet before feeding less.",
     "choose_food": "Choose a main food",
     "no_calories": "No calories saved",

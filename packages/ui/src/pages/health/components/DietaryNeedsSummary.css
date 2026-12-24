@@ -79,6 +79,13 @@
     color: var(--color-text);
   }
 
+  .dietary-needs-card-detail {
+    flex-basis: 100%;
+    font-size: var(--text-sm);
+    white-space: normal;
+    color: var(--color-text-light);
+  }
+
   .dietary-needs-card-unit {
     font-size: var(--text-sm);
     color: var(--color-text-muted);

@@ -14,19 +14,14 @@ let answer: unknown[] = [];
 let client: QueryClient;
 
 /* Installed for the life of the process, so no request reaches the network. */
-apiClient.defaults.adapter = (config) => {
-  const url = config.url ?? '';
-  let data: unknown = null;
-  if (url === '/settings') data = createDefaultSettingsResponse();
-  if (url.includes('-trends/')) data = answer;
-  return Promise.resolve({
-    data,
+apiClient.defaults.adapter = (config) =>
+  Promise.resolve({
+    data: config.url === '/settings' ? createDefaultSettingsResponse() : answer,
     status: 200,
     statusText: '',
     headers: {},
     config,
   });
-};
 
 afterEach(() => {
   cleanup();

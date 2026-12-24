@@ -77,7 +77,7 @@ const Health: React.FC = () => {
   const petId = selectedPet?.id ?? 0;
   const { data: needs } = usePetDietaryNeeds(petId);
   const { data: foods } = useFoods();
-  const { serving, isLosingFast } = usePetServing(petId);
+  const { serving, fastLoss } = usePetServing(petId);
   const saveMutation = useSavePetDietaryNeeds(petId);
   const [editing, setEditing] = React.useState<IntakeKind | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -123,9 +123,7 @@ const Health: React.FC = () => {
         value: goal(),
       },
     ];
-    const amount = servingReadout();
-    if (amount) readouts.push(amount);
-    return {
+    const card: DietaryNeedsCard = {
       kind: 'food',
       icon: <Drumstick />,
       title: t('health.dietary_needs.food_title'),
@@ -134,37 +132,49 @@ const Health: React.FC = () => {
         : t('health.dietary_needs.no_target'),
       unit: band ? t('health.dietary_needs.kcal_a_day') : null,
       readouts,
-      warning:
-        serving?.kind === 'grams' && isLosingFast
-          ? t('serving.losing_fast')
-          : undefined,
       openLabel: t('health.dietary_needs.edit_food_label'),
     };
-  };
+    if (!band || !serving) return card;
 
-  /** How much of her main food her band comes to, or what is missing to say. */
-  const servingReadout = (): Readout | null => {
-    if (!serving) return null;
-    const key = 'serving';
     if (serving.kind === 'choose_food') {
-      return {
-        key,
+      readouts.push({
+        key: 'serving',
         label: t('serving.main_food_label'),
         value: t('serving.choose_food'),
-      };
+      });
+      return card;
     }
-    const label = foodTitle(serving.food);
     if (serving.kind === 'no_calories') {
-      return { key, label, value: t('serving.no_calories') };
+      readouts.push({
+        key: 'serving',
+        label: foodTitle(serving.food),
+        value: t('serving.no_calories'),
+      });
+      return card;
     }
+    /* An amount without its warning could have a sick cat fed less. */
+    if (fastLoss === 'unknown') {
+      return { ...card, warning: t('serving.losing_fast_unknown') };
+    }
+    readouts.push({
+      key: 'calories',
+      label: t('serving.calories_label'),
+      value: t('serving.kcal_range', { range: card.range }),
+    });
+    if (fastLoss === 'checking')
+      return { ...card, range: NO_VALUE, unit: null };
+
     const { target, lower, upper } = serving.grams;
     return {
-      key,
-      label,
-      value: t('serving.amount_with_range', {
-        grams: whole(target),
+      ...card,
+      range: whole(target),
+      unit: t('serving.unit_g_a_day'),
+      detail: t('serving.food_and_range', {
+        food: foodTitle(serving.food),
         range: range(lower, upper),
       }),
+      warning:
+        fastLoss === 'losing_fast' ? t('serving.losing_fast') : undefined,
     };
   };
 
@@ -242,7 +252,7 @@ const Health: React.FC = () => {
                 {t('health.dietary_needs.section_title')}
               </SectionHeader>
               <DietaryNeedsSummary
-                cards={[waterCard(needs.water), foodCard(needs.food)]}
+                cards={[foodCard(needs.food), waterCard(needs.water)]}
                 onOpen={openEditor}
               />
             </section>

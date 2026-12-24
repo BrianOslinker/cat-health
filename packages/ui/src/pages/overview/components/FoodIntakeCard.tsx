@@ -1,12 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePetFoodTrends } from '@/hooks/queries/petQueries';
-import { usePetServing } from '@/hooks/queries/usePetServing';
 import FoodIntakeCardView, {
   type FoodIntakeCardState,
 } from './FoodIntakeCardView';
-import FoodServingCard from './FoodServingCard';
-import FoodServingNote from './FoodServingNote';
 
 interface FoodIntakeCardProps {
   petId: number;
@@ -25,14 +22,10 @@ const FoodIntakeCard: React.FC<FoodIntakeCardProps> = ({
     isLoading: isQueryLoading,
     error,
   } = usePetFoodTrends(petId, DAYS);
-  const { serving, isLosingFast } = usePetServing(petId);
   const isLoading = isQueryLoading || isPending;
 
-  /* A cat with none ever recorded has only the amount to feed her to show. */
-  if (!isPending && foodData?.length === 0) {
-    if (!serving) return null;
-    return <FoodServingCard serving={serving} isLosingFast={isLosingFast} />;
-  }
+  /* A cat with none ever recorded has nothing to show. */
+  if (!isPending && foodData?.length === 0) return null;
 
   let state: FoodIntakeCardState;
   if (isLoading) {
@@ -58,15 +51,6 @@ const FoodIntakeCard: React.FC<FoodIntakeCardProps> = ({
       state={state}
       unit="kcal"
       emptyLabel={t('overview.no_activity')}
-      footer={
-        serving && (
-          <FoodServingNote
-            serving={serving}
-            isLosingFast={isLosingFast}
-            withAmount
-          />
-        )
-      }
     />
   );
 };

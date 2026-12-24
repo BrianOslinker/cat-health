@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drumstick } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
 import {
   ENERGY_MODELS,
   boundsOf,
+  hasCalories,
   isCompleteFood,
   mainFoodOf,
   resolveFoodBand,
@@ -89,8 +91,10 @@ const FoodBandSheet: React.FC<FoodBandSheetProps> = ({
   const { draft, patchDraft, isDirty, commit, requestDiscard, discardConfirm } =
     useDraftForm(baseline, { baselineKey: JSON.stringify(baseline) });
   const targetWeightField = useFormFieldA11y(undefined, true);
+  const navigate = useNavigate();
   const mainFoodField = useFormFieldA11y(undefined, true);
   const completeFoods = foods.filter(isCompleteFood);
+  const mainFood = mainFoodOf(foods, draft.mainFoodId);
 
   const targetWeight = parseTargetWeight(draft.targetWeight);
   const targetWeightInvalid = targetWeight === 'invalid';
@@ -250,12 +254,25 @@ const FoodBandSheet: React.FC<FoodBandSheetProps> = ({
                 value: String(food.id),
                 label: foodTitle(food),
               }))}
-              value={mainFoodOf(foods, draft.mainFoodId)?.id ?? ''}
+              value={mainFood?.id ?? ''}
               onChange={(e) =>
                 patchDraft({ mainFoodId: Number(e.target.value) })
               }
             />
           </FormField>
+        )}
+        {mainFood && !hasCalories(mainFood) && (
+          <Link
+            className="food-band-sheet-link"
+            to={`/settings/foods/${mainFood.id}`}
+            onClick={(e) => {
+              if (!isDirty) return;
+              e.preventDefault();
+              requestDiscard(() => navigate(`/settings/foods/${mainFood.id}`));
+            }}
+          >
+            {t('serving.add_calories', { food: foodTitle(mainFood) })}
+          </Link>
         )}
       </IntakeBandEditor>
     );

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  hasCalories,
   isCompleteFood,
   mainFoodOf,
   servingGrams,
@@ -21,19 +22,19 @@ describe('servingGrams', () => {
 
   it('asks for more of a food with fewer calories', () => {
     assert.equal(
-      servingGrams({ target: 193, lower: 183, upper: 203 }, 80)?.target,
+      servingGrams({ target: 193, lower: 183, upper: 203 }, 80).target,
       241,
     );
   });
+});
 
-  for (const calories of [null, 0, -5]) {
-    it(`has no answer for a food with ${calories} calories`, () => {
-      assert.equal(
-        servingGrams({ target: 193, lower: 183, upper: 203 }, calories),
-        null,
-      );
-    });
-  }
+describe('hasCalories', () => {
+  it('takes none and zero as not saved', () => {
+    const saved = [null, 0, 374].map((calories_per_100g) =>
+      hasCalories({ calories_per_100g }),
+    );
+    assert.deepEqual(saved, [false, false, true]);
+  });
 });
 
 describe('mainFoodOf', () => {
