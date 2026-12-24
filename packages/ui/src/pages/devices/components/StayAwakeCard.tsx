@@ -53,7 +53,7 @@ export const StayAwakeCard: React.FC<{ deviceId: number }> = ({ deviceId }) => {
 
   return (
     <section className="stay-awake-card">
-      <CardList>
+      <CardList variant="bare">
         <CardListItem
           trailing={
             <Switch

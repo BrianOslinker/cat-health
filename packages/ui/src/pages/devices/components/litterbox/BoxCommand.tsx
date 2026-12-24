@@ -31,6 +31,8 @@ interface BoxCommandProps {
   /** Whether the question may be answered yes; it stays open otherwise. */
   isReady?: () => boolean;
   onOpen?: () => void;
+  /** What the box has to be told first; the command is not sent if it fails. */
+  before?: () => Promise<unknown>;
   disabled: boolean;
   /**
    * The reading that shows the box did as asked, since it ignores a press while
@@ -53,6 +55,7 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
   args = {},
   isReady = () => true,
   onOpen,
+  before = () => Promise.resolve(),
   disabled,
   proof,
   children,
@@ -80,8 +83,8 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
     if (!isReady()) return;
     setIsAsking(false);
     setPhase({ kind: 'sending', before: proof?.reading });
-    run
-      .mutateAsync({ key: action.key, args })
+    before()
+      .then(() => run.mutateAsync({ key: action.key, args }))
       .then(() => {
         if (!proof) setPhase({ kind: 'sent' });
       })

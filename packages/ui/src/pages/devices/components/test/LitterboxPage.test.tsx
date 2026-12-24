@@ -9,9 +9,10 @@ import {
   type DeviceSignal,
   type EntityDTO,
   type GetDeviceResponseDTO,
+  type SettingControl,
 } from 'shared';
 
-import { LitterboxSetup } from '../litterbox/LitterboxSetup.tsx';
+import DeviceSettingsTab from '../DeviceSettingsTab.tsx';
 import { ProviderDeviceView } from '../ProviderDeviceView.tsx';
 import apiClient from '@/api/apiClient';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
@@ -20,6 +21,7 @@ import { renderWithProviders } from '@/test/render.tsx';
 let events: { timestamp: string }[] = [];
 let movements: { timestamp: string }[] = [];
 let posted: { url?: string; data: unknown }[] = [];
+let patched: unknown[] = [];
 let client: QueryClient;
 
 /** The server's list: a scale movement is in it unless it is left out. */
@@ -31,6 +33,9 @@ const eventPage = (params?: { scale_movement?: boolean; limit?: number }) => {
 
 /* Installed for the life of the process, so no request reaches the network. */
 apiClient.defaults.adapter = (config) => {
+  if (config.method === 'patch') {
+    patched.push(JSON.parse(config.data));
+  }
   if (config.method === 'post') {
     posted.push({ url: config.url, data: JSON.parse(config.data ?? '{}') });
   }
@@ -38,6 +43,7 @@ apiClient.defaults.adapter = (config) => {
     ['/settings', createDefaultSettingsResponse()],
     ['/events', eventPage(config.params)],
     ['/devices', []],
+    ['/devices/providers', []],
     ['/pets', [{ id: 1, name: 'Luna' }]],
   ]);
   return Promise.resolve({
@@ -53,6 +59,7 @@ beforeEach(() => {
   events = [];
   movements = [];
   posted = [];
+  patched = [];
 });
 
 afterEach(() => {
@@ -121,15 +128,30 @@ const action = (name: string): ActionControl => ({
   group: 'primary',
 });
 
+const setting = (
+  name: string,
+  value: number | null,
+  more: { min?: number; max?: number; step?: number; unit?: string } = {},
+): SettingControl => ({
+  key: `dev:number.${name}`,
+  label: { text: name },
+  type: { kind: 'number', min: 0, max: 20_000, step: 1, unit: 'g', ...more },
+  placement: 'setting',
+  group: 'config',
+  value,
+});
+
 function box({
   signals = [litter, waste],
   entities = [],
   actions = [],
+  settings = [],
   provider = 'esphome',
 }: {
   signals?: DeviceSignal[];
   entities?: EntityDTO[];
   actions?: ActionControl[];
+  settings?: SettingControl[];
   provider?: string;
 }): GetDeviceResponseDTO {
   return {
@@ -154,7 +176,7 @@ function box({
     updated_at: '2026-01-01T00:00:00.000Z',
     signals,
     state: { entities },
-    controls: { settings: [], actions, procedures: [] },
+    controls: { settings, actions, procedures: [] },
   } as GetDeviceResponseDTO;
 }
 
@@ -441,21 +463,134 @@ describe('a scoop the box did not notice', () => {
 });
 
 describe('setting a litter box up', () => {
+  const showSettings = (options: Parameters<typeof box>[0]) =>
+    show(
+      <DeviceSettingsTab
+        device={box(options)}
+        onDirtyChange={() => {}}
+        onAddCamera={() => {}}
+      />,
+    );
+  /* What is folded away counts as hidden. */
+  const row = (name: string) =>
+    within(screen.getByRole('group', { name, hidden: true }));
+  const press = (
+    user: ReturnType<typeof userEvent.setup>,
+    of: string,
+    on: string,
+  ) => user.click(row(of).getByRole('button', { name: on, hidden: true }));
+  const type = async (
+    user: ReturnType<typeof userEvent.setup>,
+    label: string,
+    text: string,
+  ) => {
+    const field = screen.getByLabelText(label);
+    await user.clear(field);
+    await user.type(field, text);
+  };
+  const cats = ['Milo', 'Luna'].flatMap((cat) => [
+    entity(`${cat} Weight`, 5),
+    entity(`${cat} Daily Visits`, 1),
+  ]);
+
+  it('goes from the everyday settings to what the device is', async () => {
+    await showSettings({
+      entities: cats,
+      actions: [action('action.set_cat_weight')],
+      settings: [
+        setting('litter_change_interval', 30, { unit: 'd' }),
+        setting('empty_box_weight', 3291),
+      ],
+    });
+
+    const headings = screen
+      .getAllByRole('heading', { level: 2, hidden: true })
+      .map((heading) => heading.textContent);
+    assert.deepEqual(headings, [
+      'Litter',
+      "Cats' weights",
+      'Scale setup',
+      'About this device',
+      'Litterbox',
+    ]);
+  });
+
+  it('shows how each weight stands', async () => {
+    await showSettings({
+      settings: [
+        setting('litter_change_interval', 30, { unit: 'd' }),
+        setting('full_litter_weight', 4.400000095, { unit: 'kg', step: 0.1 }),
+        setting('empty_box_weight', 3291),
+      ],
+    });
+
+    row('Deep clean reminder').getByText('Every 30 days');
+    row('Full litter weight').getByText('4.4 kg');
+    row('Empty box weight').getByText('3,291 g');
+  });
+
+  it('sends only the number that was edited', async () => {
+    const user = userEvent.setup();
+    await showSettings({
+      settings: [
+        setting('full_litter_weight', 4.4, { unit: 'kg', step: 0.1, max: 20 }),
+        setting('lid_weight', 491),
+      ],
+    });
+
+    await press(user, 'Full litter weight', 'Edit');
+    await type(user, 'Full litter weight (kg)', '4,6');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      assert.deepEqual(patched, [{ 'dev:number.full_litter_weight': 4.6 }]),
+    );
+  });
+
+  it('refuses a number the box would not take', async () => {
+    const user = userEvent.setup();
+    await showSettings({
+      settings: [
+        setting('litter_change_interval', 30, { unit: 'd', min: 7, max: 30 }),
+      ],
+    });
+
+    await press(user, 'Deep clean reminder', 'Edit');
+    await type(user, 'Deep clean reminder (d)', '60');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    screen.getByText('Enter a number from 7 to 30');
+    assert.deepEqual(patched, []);
+  });
+
+  it("leaves out what only tunes the box's own verdicts", async () => {
+    await showSettings({
+      settings: [
+        setting('classification_threshold', 4),
+        setting('still_limit', 1.5),
+        setting('lid_weight', 491),
+      ],
+    });
+
+    row('Lid weight');
+    assert.equal(screen.queryByText(/threshold|still_limit/), null);
+  });
+
+  it('still offers a setting it has no place for', async () => {
+    await showSettings({ settings: [setting('night_light', 3)] });
+    screen.getByText('night_light');
+  });
+
   it("sends a cat's weight under her own number", async () => {
     const user = userEvent.setup();
-    const cats = ['Milo', 'Luna'].flatMap((cat) => [
-      entity(`${cat} Weight`, 5),
-      entity(`${cat} Daily Visits`, 1),
-    ]);
-    const device = box({
+    await showSettings({
       entities: cats,
       actions: [action('action.set_cat_weight')],
     });
-    await show(<LitterboxSetup device={device} />);
 
-    await user.click(screen.getByRole('button', { name: "Set Luna's weight" }));
-    await user.type(screen.getByLabelText('Weight (kg)'), '5.4');
-    await user.click(screen.getByRole('button', { name: 'Set weight' }));
+    await press(user, 'Luna', 'Edit');
+    await type(user, 'Weight (kg)', '5.4');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>
       assert.deepEqual(posted[0]?.data, { cat: 2, weight: 5.4 }),
@@ -464,39 +599,55 @@ describe('setting a litter box up', () => {
 
   it('refuses a weight no cat has', async () => {
     const user = userEvent.setup();
-    const device = box({
-      entities: [entity('Luna Weight', 5), entity('Luna Daily Visits', 1)],
+    await showSettings({
+      entities: cats,
       actions: [action('action.set_cat_weight')],
     });
-    await show(<LitterboxSetup device={device} />);
 
-    await user.click(screen.getByRole('button', { name: "Set Luna's weight" }));
-    await user.type(screen.getByLabelText('Weight (kg)'), '5400');
-    await user.click(screen.getByRole('button', { name: 'Set weight' }));
+    await press(user, 'Luna', 'Edit');
+    await type(user, 'Weight (kg)', '5400');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    assert.ok(screen.getByText('Enter a weight from 1 to 20 kg'));
+    screen.getByText('Enter a number from 1 to 20');
     assert.equal(posted.length, 0);
   });
 
-  it('asks for the known weight at the second step of a calibration', async () => {
-    const user = userEvent.setup();
-    const device = box({
-      entities: [
-        entity('Calibration Step', 'Add weight, press again', 'text_sensor'),
-        entity('Calibration Known Weight', 5277, 'number', 'g'),
-      ],
+  describe('calibrating', () => {
+    const calibrating = (step: string) => ({
+      entities: [entity('Calibration Step', step, 'text_sensor')],
       actions: [action('button.calibrate_scale')],
+      settings: [setting('calibration_known_weight', 5277, { min: 1000 })],
     });
-    await show(<LitterboxSetup device={device} />);
 
-    await user.click(screen.getByRole('button', { name: 'Calibrate scale' }));
-    assert.ok(screen.getByText('Is the known weight (5.3 kg) on the scale?'));
+    it('tells the box a new known weight before it is pressed', async () => {
+      const user = userEvent.setup();
+      await showSettings(calibrating('Ready'));
+
+      await press(user, 'Calibration', 'Calibrate scale');
+      await type(user, 'Known weight (g)', '1969');
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+      await waitFor(() => assert.equal(posted.length, 1));
+      assert.deepEqual(patched, [
+        { 'dev:number.calibration_known_weight': 1969 },
+      ]);
+    });
+
+    it('asks for the known weight at the second step, unfolded', async () => {
+      const user = userEvent.setup();
+      await showSettings(calibrating('Add weight, press again'));
+
+      assert.equal(
+        screen.getByText('Scale setup').closest('details')?.open,
+        true,
+      );
+      await press(user, 'Calibration', 'Calibrate scale');
+      screen.getByText('Is the known weight on the scale?');
+    });
   });
 
   it('still offers an action it has no place for', async () => {
-    await show(
-      <LitterboxSetup device={box({ actions: [action('button.restart')] })} />,
-    );
-    assert.ok(screen.getByText('button.restart'));
+    await showSettings({ actions: [action('button.restart')] });
+    screen.getByText('button.restart');
   });
 });

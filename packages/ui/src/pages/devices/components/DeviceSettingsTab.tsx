@@ -7,14 +7,17 @@ import {
   CardListContent,
   CardListItem,
 } from '@/components/ui/CardList';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useProviders } from '@/hooks/queries/deviceQueries';
 import { deviceConfigSettings, hasCamera } from '@/lib/deviceDetailsTabs';
 import { isMonitoringDevice } from '@/lib/deviceMonitoring';
 import { DeviceFirmwareCard } from '@/pages/settings/components/DeviceFirmwareCard';
 import { DeviceGeneralForm } from './DeviceGeneralForm';
 import FeederSettingsTab from './FeederSettingsTab';
-import { LitterboxSetup } from './litterbox/LitterboxSetup';
-import { StayAwakeCard } from './StayAwakeCard';
+import { CatWeightSettings } from './litterbox/CatWeightSettings';
+import { LitterSettings } from './litterbox/LitterSettings';
+import { ScaleSetup } from './litterbox/ScaleSetup';
+import { StayAwakeSetup } from './litterbox/StayAwakeSetup';
 import './DeviceSettingsTab.css';
 
 interface DeviceSettingsTabProps {
@@ -81,36 +84,69 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
     );
   };
 
+  const general = (
+    <DeviceGeneralForm device={device} onDirtyChange={setGeneralDirty} />
+  );
+  const addCamera = isMonitoringDevice(device) && !hasCamera(device) && (
+    <CardList>
+      <CardListItem onClick={onAddCamera}>
+        <CardListContent
+          title={t('camera_link.add')}
+          description={t('camera_link.add_help')}
+        />
+      </CardListItem>
+    </CardList>
+  );
+
+  if (device.type !== 'litterbox') {
+    return (
+      <div className="device-settings-tab">
+        {general}
+        {own()}
+        {addCamera}
+      </div>
+    );
+  }
+
+  const isConnectedBox = device.provider === 'esphome';
   return (
     <div className="device-settings-tab">
-      <DeviceGeneralForm device={device} onDirtyChange={setGeneralDirty} />
+      {isConnectedBox ? (
+        <>
+          <LitterSettings device={reported} />
+          <CatWeightSettings device={reported} />
+        </>
+      ) : (
+        own()
+      )}
       {capabilities?.supports_visit_rules && (
         <CardList>
           <CardListItem to={`/settings/devices/${device.id}/litterbox-rules`}>
-            <CardListContent title={t('litterbox_rules.title')} />
-          </CardListItem>
-        </CardList>
-      )}
-      {own()}
-      {device.provider === 'esphome' && device.type === 'litterbox' && (
-        <LitterboxSetup device={device} />
-      )}
-      {capabilities?.supports_stay_awake && (
-        <StayAwakeCard deviceId={device.id} />
-      )}
-      {capabilities?.supports_firmware && (
-        <DeviceFirmwareCard deviceId={device.id} />
-      )}
-      {isMonitoringDevice(device) && !hasCamera(device) && (
-        <CardList>
-          <CardListItem onClick={onAddCamera}>
             <CardListContent
-              title={t('camera_link.add')}
-              description={t('camera_link.add_help')}
+              title={t('litterbox_rules.title')}
+              description={t('litterbox_rules.link_help')}
             />
           </CardListItem>
         </CardList>
       )}
+      {isConnectedBox && (
+        <ScaleSetup device={reported} onDirtyChange={setOwnDirty} />
+      )}
+      {capabilities?.supports_stay_awake && (
+        <StayAwakeSetup deviceId={device.id} />
+      )}
+      {capabilities?.supports_firmware && (
+        <DeviceFirmwareCard deviceId={device.id} />
+      )}
+      <section>
+        <SectionHeader size="compact">
+          {t('devices.litterbox_page.about')}
+        </SectionHeader>
+        <div className="device-settings-tab-about">
+          {general}
+          {addCamera}
+        </div>
+      </section>
     </div>
   );
 };

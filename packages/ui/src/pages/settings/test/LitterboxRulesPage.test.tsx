@@ -584,7 +584,7 @@ describe('LitterboxRulesPage', () => {
 });
 
 describe('litter box rules link on the Settings tab', () => {
-  const link = () => screen.queryByRole('link', { name: /Litter box rules/ });
+  const link = () => screen.queryByRole('link', { name: /Visit rules/ });
 
   it('links an ESPHome litter box to its rules', async () => {
     await renderAt('/devices/5?tab=settings');

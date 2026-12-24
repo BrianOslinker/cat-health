@@ -14,6 +14,10 @@
     color: var(--color-text-light);
   }
 
+  p {
+    max-width: 14rem;
+  }
+
   p:empty {
     display: none;
   }
