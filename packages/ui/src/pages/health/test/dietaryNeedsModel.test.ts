@@ -217,15 +217,17 @@ describe('parseTargetWeight', () => {
 });
 
 describe('foodChange', () => {
-  it('sends the food band as the setting it sits on, and the target weight in kg', () => {
+  it('sends the food band as the setting it sits on, the target weight in kg and the main food', () => {
     const change = foodChange({
       tracked: true,
       setting: { preset: 'lose' },
       targetWeight: '4.8',
+      mainFoodId: 2,
     });
     assert.deepEqual(change, {
       food: { tracked: true, setting: { preset: 'lose' } },
       target_weight_kg: 4.8,
+      main_food_id: 2,
     });
   });
 
@@ -234,6 +236,7 @@ describe('foodChange', () => {
       tracked: true,
       setting: { preset: 'maintain' },
       targetWeight: '',
+      mainFoodId: null,
     });
     assert.equal(change.target_weight_kg, null);
   });

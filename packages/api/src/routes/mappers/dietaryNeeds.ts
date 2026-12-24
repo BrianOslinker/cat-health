@@ -12,6 +12,7 @@ import type { DietaryNeeds } from '../../services/nutrition/dietaryNeeds.ts';
 /** A pet's dietary needs as the API sends them: weights in kg, bounds spelled out. */
 export function dietaryNeedsToDto(
   needs: DietaryNeeds,
+  mainFoodId: number | null,
 ): GetDietaryNeedsResponse {
   const { targets, food, water } = needs;
 
@@ -19,6 +20,7 @@ export function dietaryNeedsToDto(
     weight_kg: needs.weightG === null ? null : needs.weightG / 1000,
     target_weight_kg:
       targets.targetWeightG === null ? null : targets.targetWeightG / 1000,
+    main_food_id: mainFoodId,
     food: {
       tracked: targets.food.tracked,
       setting: targets.food.setting,

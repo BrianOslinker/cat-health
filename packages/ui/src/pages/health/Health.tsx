@@ -14,7 +14,6 @@ import {
   AppHeaderBar,
   AppHeaderRow,
 } from '@/components/ui/AppHeader';
-import type { Readout } from '@/components/ui/ReadoutGrid';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import PetSelector from '@/components/navigation/PetSelector';
 import { usePetContext } from '@/hooks/context/usePetContext';
@@ -22,15 +21,19 @@ import {
   useFormatters,
   useRegionalPreferences,
 } from '@/hooks/context/useRegionalPreferences';
+import { useFoods } from '@/hooks/queries/foodQueries';
+import { usePetServing } from '@/hooks/queries/usePetServing';
 import {
   usePetDietaryNeeds,
   useSavePetDietaryNeeds,
 } from '@/hooks/queries/petQueries';
+import { foodTitle } from '@/lib/petServing';
 import type { TranslationKey } from '@/lib/translationKey';
 import { formatCalendarDate } from '@/lib/utils';
 
 import {
   DietaryNeedsSummary,
+  type CardReadout,
   type DietaryNeedsCard,
 } from './components/DietaryNeedsSummary';
 import { FoodBandSheet } from './components/FoodBandSheet';
@@ -73,6 +76,8 @@ const Health: React.FC = () => {
   const { formatNumber } = useFormatters();
   const petId = selectedPet?.id ?? 0;
   const { data: needs } = usePetDietaryNeeds(petId);
+  const { data: foods } = useFoods();
+  const { serving, fastLoss } = usePetServing(petId);
   const saveMutation = useSavePetDietaryNeeds(petId);
   const [editing, setEditing] = React.useState<IntakeKind | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -111,14 +116,14 @@ const Health: React.FC = () => {
       }
       return t(FOOD_GOAL_KEYS[food.setting.preset]);
     };
-    const readouts: Readout[] = [
+    const readouts: CardReadout[] = [
       {
         key: 'goal',
         label: t('health.dietary_needs.readout_label_goal'),
         value: goal(),
       },
     ];
-    return {
+    const card: DietaryNeedsCard = {
       kind: 'food',
       icon: <Drumstick />,
       title: t('health.dietary_needs.food_title'),
@@ -129,6 +134,48 @@ const Health: React.FC = () => {
       readouts,
       openLabel: t('health.dietary_needs.edit_food_label'),
     };
+    if (!band || !serving) return card;
+
+    if (serving.kind === 'choose_food') {
+      readouts.push({
+        key: 'serving',
+        label: t('serving.main_food_label'),
+        value: t('serving.choose_food'),
+      });
+      return card;
+    }
+    if (serving.kind === 'no_calories') {
+      readouts.push({
+        key: 'serving',
+        label: foodTitle(serving.food),
+        value: t('serving.no_calories'),
+      });
+      return card;
+    }
+    /* An amount without its warning could have a sick cat fed less. */
+    if (fastLoss === 'unknown') {
+      return { ...card, warning: t('serving.losing_fast_unknown') };
+    }
+    readouts.push({
+      key: 'calories',
+      label: t('serving.calories_label'),
+      value: t('serving.kcal_range', { range: card.range }),
+    });
+    if (fastLoss === 'checking')
+      return { ...card, range: NO_VALUE, unit: null };
+
+    const { target, lower, upper } = serving.grams;
+    return {
+      ...card,
+      range: whole(target),
+      unit: t('serving.unit_g_a_day'),
+      detail: t('serving.food_and_range', {
+        food: foodTitle(serving.food),
+        range: range(lower, upper),
+      }),
+      warning:
+        fastLoss === 'losing_fast' ? t('serving.losing_fast') : undefined,
+    };
   };
 
   const waterCard = (water: WaterNeeds): DietaryNeedsCard => {
@@ -137,7 +184,7 @@ const Health: React.FC = () => {
       'preset' in water.setting
         ? t(WATER_PROFILE_KEYS[water.setting.preset])
         : t('health.dietary_needs.option_custom');
-    const readouts: Readout[] = [
+    const readouts: CardReadout[] = [
       {
         key: 'profile',
         label: t('health.dietary_needs.readout_label_profile'),
@@ -205,7 +252,7 @@ const Health: React.FC = () => {
                 {t('health.dietary_needs.section_title')}
               </SectionHeader>
               <DietaryNeedsSummary
-                cards={[waterCard(needs.water), foodCard(needs.food)]}
+                cards={[foodCard(needs.food), waterCard(needs.water)]}
                 onOpen={openEditor}
               />
             </section>
@@ -221,6 +268,7 @@ const Health: React.FC = () => {
             onClose={() => setEditing(null)}
             pet={selectedPet}
             needs={needs}
+            foods={foods ?? []}
             today={today}
             onSave={save}
             error={saveError}

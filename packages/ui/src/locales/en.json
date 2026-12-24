@@ -1669,5 +1669,19 @@
     "show_earlier": "Show earlier days",
     "empty": "No weigh-ins in this time.",
     "error": "Could not load the weigh-ins."
+  },
+  "serving": {
+    "unit_g_a_day": "g a day",
+    "food_and_range": "{{food}} · {{range}} g",
+    "calories_label": "Calories",
+    "kcal_range": "{{range}} kcal",
+    "losing_fast_unknown": "Could not check for fast weight loss, so the grams are not shown.",
+    "losing_fast": "Losing weight quickly. Ask your vet before feeding less.",
+    "choose_food": "Choose a main food",
+    "no_calories": "No calories saved",
+    "add_calories": "Add the calories of {{food}}",
+    "main_food_label": "Main food",
+    "main_food_description": "The food {{pet}}'s grams a day are worked out in",
+    "main_food_placeholder": "Choose a food"
   }
 }

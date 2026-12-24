@@ -1,21 +1,28 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drumstick } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
 import {
   ENERGY_MODELS,
   boundsOf,
+  hasCalories,
+  isCompleteFood,
+  mainFoodOf,
   resolveFoodBand,
   type FoodPreset,
   type GetDietaryNeedsResponse,
+  type GetFoodDTO,
   type GetPetResponseDTO,
   type PutDietaryNeedsRequest,
 } from 'shared';
 
 import { FormField, useFormFieldA11y } from '@/components/ui/form/FormField';
 import { Input } from '@/components/ui/form/Input';
+import { Select } from '@/components/ui/form/Select';
 import type { LabelValueRow } from '@/components/ui/LabelValueRows';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useDraftForm } from '@/hooks/form';
+import { foodTitle } from '@/lib/petServing';
 import type { TranslationKey } from '@/lib/translationKey';
 
 import {
@@ -51,6 +58,8 @@ interface FoodBandSheetProps {
   onClose: () => void;
   pet: GetPetResponseDTO;
   needs: GetDietaryNeedsResponse;
+  /** The food library, which her main food is chosen from. */
+  foods: readonly GetFoodDTO[];
   /** The calendar day her age is read on, `yyyy-MM-dd`. */
   today: string;
   /** Resolves true once the change is saved. */
@@ -69,6 +78,7 @@ const FoodBandSheet: React.FC<FoodBandSheetProps> = ({
   onClose,
   pet,
   needs,
+  foods,
   today,
   onSave,
   error,
@@ -81,6 +91,10 @@ const FoodBandSheet: React.FC<FoodBandSheetProps> = ({
   const { draft, patchDraft, isDirty, commit, requestDiscard, discardConfirm } =
     useDraftForm(baseline, { baselineKey: JSON.stringify(baseline) });
   const targetWeightField = useFormFieldA11y(undefined, true);
+  const navigate = useNavigate();
+  const mainFoodField = useFormFieldA11y(undefined, true);
+  const completeFoods = foods.filter(isCompleteFood);
+  const mainFood = mainFoodOf(foods, draft.mainFoodId);
 
   const targetWeight = parseTargetWeight(draft.targetWeight);
   const targetWeightInvalid = targetWeight === 'invalid';
@@ -224,6 +238,42 @@ const FoodBandSheet: React.FC<FoodBandSheetProps> = ({
             </span>
           </div>
         </FormField>
+        {/* With one complete food there is nothing to choose. */}
+        {completeFoods.length > 1 && (
+          <FormField
+            label={t('serving.main_food_label')}
+            description={t('serving.main_food_description', { pet: pet.name })}
+            htmlFor={mainFoodField.inputId}
+            descriptionId={mainFoodField.descriptionId}
+          >
+            <Select
+              id={mainFoodField.inputId}
+              aria-describedby={mainFoodField.descriptionId}
+              placeholder={t('serving.main_food_placeholder')}
+              options={completeFoods.map((food) => ({
+                value: String(food.id),
+                label: foodTitle(food),
+              }))}
+              value={mainFood?.id ?? ''}
+              onChange={(e) =>
+                patchDraft({ mainFoodId: Number(e.target.value) })
+              }
+            />
+          </FormField>
+        )}
+        {mainFood && !hasCalories(mainFood) && (
+          <Link
+            className="food-band-sheet-link"
+            to={`/settings/foods/${mainFood.id}`}
+            onClick={(e) => {
+              if (!isDirty) return;
+              e.preventDefault();
+              requestDiscard(() => navigate(`/settings/foods/${mainFood.id}`));
+            }}
+          >
+            {t('serving.add_calories', { food: foodTitle(mainFood) })}
+          </Link>
+        )}
       </IntakeBandEditor>
     );
   };

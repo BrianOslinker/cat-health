@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-md);
+  align-items: start;
 
   @media (max-width: 767px) {
     grid-template-columns: minmax(0, 1fr);
@@ -69,6 +70,20 @@
     font-weight: var(--font-semibold);
     line-height: var(--line-height-tight);
     color: var(--color-text);
+  }
+
+  .dietary-needs-card-warning {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--color-text);
+  }
+
+  .dietary-needs-card-detail {
+    flex-basis: 100%;
+    font-size: var(--text-sm);
+    white-space: normal;
+    color: var(--color-text-light);
   }
 
   .dietary-needs-card-unit {
