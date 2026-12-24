@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 
 import type { FastifyInstance } from 'fastify';
 import type {
@@ -55,6 +56,9 @@ const checkIn = (overrides: Partial<BoxCheckIn> = {}) => ({
   cat1_kg: 4.1,
   cat2: null,
   cat2_kg: null,
+  box_g: 1500,
+  lid_g: 400,
+  scale_kg: 4.6,
   set_id: null,
   set_result: null,
   clean_id: null,
@@ -150,7 +154,13 @@ describe('what is asked of a sleeping litter box', () => {
   it('gives what the box keeps, and the cats it knows', async () => {
     const { current, cats, settings } = await orders();
 
-    assert.deepEqual(current, { litter_full_kg: 4.4, deep_clean_days: 21 });
+    assert.deepEqual(current, {
+      litter_full_kg: 4.4,
+      deep_clean_days: 21,
+      box_g: 1500,
+      lid_g: 400,
+      scale_kg: 4.6,
+    });
     assert.deepEqual(cats, [{ key: 'cat1_kg', name: 'Miso', kg: 4.1 }]);
     assert.equal(settings, null);
   });
@@ -160,6 +170,60 @@ describe('what is asked of a sleeping litter box', () => {
 
     await waitFor(async () => (await read()) === null);
     assert.equal((await change({ deep_clean_days: 14 })).statusCode, 400);
+  });
+
+  describe('what stands on the scale now', () => {
+    const LIVE = { kg: 4.612, litter_kg: 2.9 };
+    const say = (reading: object, retain = false) =>
+      broker.publish(`${NODE}/live`, JSON.stringify(reading), retain);
+    const liveIs = (expected: BoxOrdersDTO['live']) =>
+      waitFor(async () => isDeepStrictEqual((await orders()).live, expected));
+
+    beforeEach(async () => {
+      broker.publish(`${NODE}/status`, 'online');
+      say(LIVE);
+      await liveIs(LIVE);
+    });
+
+    it('follows the box, which gives no litter weight while it moves', async () => {
+      say({ kg: 9.1, litter_kg: null });
+
+      await liveIs({ kg: 9.1, litter_kg: null });
+    });
+
+    it('is gone once the box sleeps', async () => {
+      broker.publish(`${NODE}/status`, 'asleep');
+
+      await liveIs(null);
+    });
+
+    it('is gone once the box has said nothing for a while', async (t) => {
+      const later = Date.now() + 11_000;
+      t.mock.method(Date, 'now', () => later);
+
+      await liveIs(null);
+    });
+
+    for (const [what, reading, isRetained] of [
+      ['that the broker kept', { kg: 1, litter_kg: 1 }, true],
+      ['that makes no sense', { kg: 'heavy' }, false],
+    ] as const) {
+      it(`is not taken from a message ${what}`, async () => {
+        say(reading, isRetained);
+        wake();
+
+        await liveIs(null);
+        broker.publish(`${NODE}/status`, 'online');
+        await liveIs(LIVE);
+      });
+    }
+  });
+
+  it('passes on the weights of the box and its lid', async () => {
+    await change({ box_g: 1690, lid_g: 0 });
+
+    const { id: _, ...values } = heldOrder(SETTINGS);
+    assert.deepEqual(values, { box_g: 1690, lid_g: 0 });
   });
 
   it('holds a change at the broker until the box is up', async () => {
@@ -264,6 +328,7 @@ describe('what is asked of a sleeping litter box', () => {
   for (const [what, values] of [
     ['a weight in grams', { cat1_kg: 4300 }],
     ['half a day', { deep_clean_days: 7.5 }],
+    ['an empty box in kilos', { box_g: 1.69 }],
     ['a cat the box does not know', { cat2_kg: 5 }],
   ] as const) {
     it(`refuses ${what}`, async () => {

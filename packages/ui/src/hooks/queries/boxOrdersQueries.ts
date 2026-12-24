@@ -4,6 +4,8 @@ import { changeBoxSettings, getBoxOrders, orderBoxClean } from '@/api/devices';
 
 /** The box may wake and answer at any moment while the page is open. */
 const POLL_MS = 10_000;
+/** While it says every 2 s what stands on the scale. */
+const LIVE_POLL_MS = 2_000;
 
 const queryKeyOf = (deviceId: number) => ['boxOrders', deviceId];
 
@@ -12,7 +14,7 @@ export function useBoxOrders(deviceId: number) {
   return useQuery({
     queryKey: queryKeyOf(deviceId),
     queryFn: () => getBoxOrders(deviceId),
-    refetchInterval: POLL_MS,
+    refetchInterval: ({ state }) => (state.data?.live ? LIVE_POLL_MS : POLL_MS),
   });
 }
 

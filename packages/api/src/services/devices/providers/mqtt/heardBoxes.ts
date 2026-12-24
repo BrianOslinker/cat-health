@@ -1,3 +1,4 @@
+import type { Static, TSchema } from '@fastify/type-provider-typebox';
 import {
   BoxCheckInSchema,
   isValidMqttNode,
@@ -29,18 +30,26 @@ export interface HeardBox {
   asleep?: boolean;
 }
 
-/** The check-in in a message, or undefined when it does not hold one. */
-export function readCheckIn(
-  { payload, retain, held }: MqttMessageEvent,
-  receivedAtMs: number,
-): HeardCheckIn | undefined {
+/** What a message says, or undefined when it is not what `schema` describes. */
+export function readJson<T extends TSchema>(
+  schema: T,
+  payload: Buffer,
+): Static<T> | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(payload.toString());
   } catch {
     return undefined;
   }
-  const checkIn = parseWithSchema(BoxCheckInSchema, parsed);
+  return parseWithSchema(schema, parsed);
+}
+
+/** The check-in in a message, or undefined when it does not hold one. */
+export function readCheckIn(
+  { payload, retain, held }: MqttMessageEvent,
+  receivedAtMs: number,
+): HeardCheckIn | undefined {
+  const checkIn = readJson(BoxCheckInSchema, payload);
   if (!checkIn) return undefined;
   return { checkIn, receivedAtMs, replayed: retain || held === true };
 }

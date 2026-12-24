@@ -1,106 +1,78 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  BOX_SETTING_LIMITS,
-  type BoxOrdersDTO,
-  type BoxSettingKey,
-  type ControlValueType,
-} from 'shared';
+import { BOX_SETTING_LIMITS, type BoxOrdersDTO } from 'shared';
 import { apiErrorMessage } from '@/api/apiClient';
 import { Button } from '@/components/ui/Button';
-import { useFormatters } from '@/hooks/context/useRegionalPreferences';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
   useBoxOrders,
   useChangeBoxSettings,
 } from '@/hooks/queries/boxOrdersQueries';
-import { BoxSettingRow } from './BoxSettingRow';
-import { NumberEdit } from './NumberEdit';
 import { SettingsSection } from './SettingsSection';
+import { SleepingBoxSetting } from './SleepingBoxSetting';
 import { useSettingText } from './useSettingText';
-import { isWaiting, useWaitText } from './useWaitText';
 
-interface SleepingBoxSettingProps {
-  deviceId: number;
-  orders: BoxOrdersDTO;
-  setting: BoxSettingKey;
-  label: string;
-  value: number | null;
-  explanation?: string;
-}
+const FULL = BOX_SETTING_LIMITS.litter_full_kg;
 
-/** One number a sleeping box keeps, and what it will become. */
-const SleepingBoxSetting: React.FC<SleepingBoxSettingProps> = ({
+/** Takes the litter in the box now as full. Only an awake box can say. */
+const WeighFull: React.FC<{ deviceId: number; orders: BoxOrdersDTO }> = ({
   deviceId,
   orders,
-  setting,
-  label,
-  value,
-  explanation,
 }) => {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatters();
   const settingText = useSettingText();
-  const waitText = useWaitText();
   const change = useChangeBoxSettings(deviceId);
+  const [isAsking, setIsAsking] = React.useState(false);
 
-  const isDays = setting === 'deep_clean_days';
-  const type: ControlValueType = {
-    kind: 'number',
-    ...BOX_SETTING_LIMITS[setting],
-    unit: isDays ? undefined : 'kg',
-  };
-  const textOf = (number: number | null) =>
-    isDays && number !== null
-      ? t('devices.litterbox_page.every_days', { count: number })
-      : settingText({ type, value: number });
-
-  const order = orders.settings;
-  const asked = order?.values[setting];
-  const waits = asked !== undefined && isWaiting(order?.state);
-
-  const note = () => {
-    if (!order || asked === undefined) return undefined;
-    if (order.state === 'applied') {
-      return t('box_orders.applied', {
-        time: formatDateTime(new Date(order.at)),
-      });
-    }
-    if (!waits) return t('box_orders.refused', { value: textOf(asked) });
-    return `${t('box_orders.changing', { value: textOf(asked) })} ${waitText(orders, order.state)}`;
-  };
+  const litterKg = orders.live?.litter_kg ?? null;
+  const canWeigh = litterKg !== null && litterKg >= FULL.min;
+  const litter = settingText({
+    type: { kind: 'number', step: FULL.step, unit: 'kg' },
+    value: litterKg,
+  });
   const failure = change.error
     ? apiErrorMessage(change.error, t('box_orders.save_error'))
     : undefined;
 
+  const save = () => {
+    if (!canWeigh) return;
+    // To the step the box keeps it in.
+    const kg = Math.round(litterKg / FULL.step) / Math.round(1 / FULL.step);
+    change.mutate(
+      { litter_full_kg: kg },
+      { onSuccess: () => setIsAsking(false) },
+    );
+  };
+
   return (
-    <BoxSettingRow
-      label={label}
-      value={textOf(value)}
-      note={note()}
-      failure={change.variables?.[setting] === null ? failure : undefined}
-    >
-      {waits && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={change.isPending}
-          onClick={() => change.mutate({ [setting]: null })}
-        >
-          {t('box_orders.take_back')}
-        </Button>
-      )}
-      <NumberEdit
-        setting={{ type, value: waits ? asked : value }}
-        label={label}
-        explanation={explanation}
-        isSaving={change.isPending}
-        failure={failure}
-        onOpen={() => change.reset()}
-        onSave={(next, close) =>
-          change.mutate({ [setting]: next }, { onSuccess: close })
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={!canWeigh}
+        onClick={() => {
+          change.reset();
+          setIsAsking(true);
+        }}
+      >
+        {t('devices.litterbox_page.weigh_now')}
+      </Button>
+      <ConfirmDialog
+        open={isAsking}
+        title={t('devices.litterbox_page.set_full_litter_question')}
+        description={
+          failure ??
+          (canWeigh
+            ? t('box_setup.litter_now', { weight: litter })
+            : t('box_setup.not_steady'))
         }
+        confirmLabel={t('devices.litterbox_page.weigh_now')}
+        isConfirming={change.isPending}
+        isBlocked={!canWeigh}
+        onConfirm={save}
+        onCancel={() => setIsAsking(false)}
       />
-    </BoxSettingRow>
+    </>
   );
 };
 
@@ -112,6 +84,12 @@ export const SleepingBoxSettings: React.FC<{ deviceId: number }> = ({
   const { data: orders } = useBoxOrders(deviceId);
   if (!orders) return null;
   const common = { deviceId, orders };
+
+  const weighHint = () => {
+    if (!orders.live) return t('box_setup.weigh_needs_awake');
+    if (orders.live.litter_kg === null) return t('box_setup.not_steady');
+    return undefined;
+  };
 
   return (
     <>
@@ -128,7 +106,10 @@ export const SleepingBoxSettings: React.FC<{ deviceId: number }> = ({
           setting="litter_full_kg"
           label={t('devices.litterbox_page.full_litter')}
           value={orders.current.litter_full_kg}
-        />
+          hint={weighHint()}
+        >
+          <WeighFull {...common} />
+        </SleepingBoxSetting>
       </SettingsSection>
       {orders.cats.length > 0 && (
         <SettingsSection title={t('devices.litterbox_page.cat_weights')}>

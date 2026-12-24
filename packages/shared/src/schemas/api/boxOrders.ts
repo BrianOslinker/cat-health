@@ -8,6 +8,10 @@ export const BOX_SETTING_LIMITS = {
   deep_clean_days: { min: 7, max: 30, step: 1 },
   cat1_kg: { min: 1, max: 20, step: 0.01 },
   cat2_kg: { min: 1, max: 20, step: 0.01 },
+  /** The empty box with its lid. */
+  box_g: { min: 500, max: 5000, step: 1 },
+  /** 0 for a box without one. */
+  lid_g: { min: 0, max: 2000, step: 1 },
 } as const;
 export type BoxSettingKey = keyof typeof BOX_SETTING_LIMITS;
 
@@ -23,6 +27,8 @@ export const BoxSettingValuesSchema = Type.Partial(
     deep_clean_days: Type.Integer(limitsOf('deep_clean_days')),
     cat1_kg: Type.Number(limitsOf('cat1_kg')),
     cat2_kg: Type.Number(limitsOf('cat2_kg')),
+    box_g: Type.Number(limitsOf('box_g')),
+    lid_g: Type.Number(limitsOf('lid_g')),
   }),
 );
 export type BoxSettingValues = Static<typeof BoxSettingValuesSchema>;
@@ -52,12 +58,27 @@ const orderFields = {
   at: Timestamp,
 };
 
+/** A box's `live` message. */
+export const BoxLiveReadingSchema = Type.Object({
+  /** All that stands on the scale. */
+  kg: Type.Union([Type.Number(), Type.Null()]),
+  /** The litter in it; null unless the box is at rest with its lid on. */
+  litter_kg: Type.Union([Type.Number(), Type.Null()]),
+});
+export type BoxLiveReading = Static<typeof BoxLiveReadingSchema>;
+
 export const BoxOrdersSchema = Type.Object({
   /** What the box keeps now, or null while it has not said. */
   current: Type.Object({
     litter_full_kg: Type.Union([Type.Number(), Type.Null()]),
     deep_clean_days: Type.Union([Type.Number(), Type.Null()]),
+    box_g: Type.Union([Type.Number(), Type.Null()]),
+    lid_g: Type.Union([Type.Number(), Type.Null()]),
+    /** All that stood on the scale at the last check-in. */
+    scale_kg: Type.Union([Type.Number(), Type.Null()]),
   }),
+  /** What the box says while the app keeps it awake; null otherwise. */
+  live: Type.Union([BoxLiveReadingSchema, Type.Null()]),
   /** The box counts no waste and no visits, so there is no scoop to tell of. */
   isAtZero: Type.Boolean(),
   /** The cats the box knows, each with the setting that holds its weight. */
@@ -96,6 +117,8 @@ export const PatchBoxSettingsBodySchema = Type.Partial(
     ]),
     cat1_kg: Type.Union([Type.Number(limitsOf('cat1_kg')), Type.Null()]),
     cat2_kg: Type.Union([Type.Number(limitsOf('cat2_kg')), Type.Null()]),
+    box_g: Type.Union([Type.Number(limitsOf('box_g')), Type.Null()]),
+    lid_g: Type.Union([Type.Number(limitsOf('lid_g')), Type.Null()]),
   }),
   { additionalProperties: false, minProperties: 1 },
 );

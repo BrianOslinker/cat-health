@@ -1,10 +1,12 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
 import {
+  BoxLiveReadingSchema,
   decodeLitterboxVisitFrame,
   DEVICE_SIGNAL_KEYS,
   type BoxCheckIn,
   type BoxClean,
+  type BoxLiveReading,
   type BoxOrdersDTO,
   type DeviceSignal,
   type DeviceStatus,
@@ -67,6 +69,7 @@ import {
   readAsleep,
   readAwake,
   readCheckIn,
+  readJson,
   STATUS_TOPIC,
   supersedes,
   type HeardBox,
@@ -77,6 +80,10 @@ import type { StayAwake } from './stayAwake.ts';
 
 const DAY_MS = 86_400_000;
 const VISIT_RECORD_TOPIC = 'visit/last';
+/** What stands on the scale, every 2 s while the app keeps the box awake. */
+const LIVE_TOPIC = 'live';
+/** Older than this, a live reading no longer says how things stand. */
+const LIVE_FOR_MS = 10_000;
 /** Holds the update waiting for the box. This controller alone publishes it. */
 const FIRMWARE_NOTICE_TOPIC = 'cmd/firmware';
 /** Hold what is asked of the box. This controller alone publishes them. */
@@ -129,6 +136,7 @@ export class MqttLitterboxController
   private readonly onMqttMessage = (event: MqttMessageEvent) =>
     this.handleMessage(event);
   private heard: HeardCheckIn | undefined;
+  private live: { reading: BoxLiveReading; atMs: number } | undefined;
   private contact: BoxContact | null = null;
   private readonly scale: ScaleFaultWatch;
   /** What the box last said, by a live check-in or its status, contact or none. */
@@ -256,9 +264,16 @@ export class MqttLitterboxController
         checkIn,
         this.noticeReading()?.atMs ?? null,
       )),
+      live: this.liveReading(),
       nextCheckIn: isDue ? new Date(dueMs).toISOString() : null,
       isLate: dueMs !== null && Date.now() > dueMs + LATE_MS,
     };
+  }
+
+  private liveReading(): BoxLiveReading | null {
+    const { live } = this;
+    if (!live || !this.contact?.awake) return null;
+    return Date.now() - live.atMs < LIVE_FOR_MS ? live.reading : null;
   }
 
   async changeBoxSettings(changes: PatchBoxSettingsBodyDTO): Promise<void> {
@@ -382,6 +397,8 @@ export class MqttLitterboxController
         return this.handleCheckIn(event);
       case `${topicRoot}/${STATUS_TOPIC}`:
         return this.handleStatus(event.payload);
+      case `${topicRoot}/${LIVE_TOPIC}`:
+        return this.handleLive(event);
       case `${topicRoot}/${VISIT_RECORD_TOPIC}`:
         return this.handleVisitRecord(event);
     }
@@ -392,6 +409,12 @@ export class MqttLitterboxController
     this.saidAsleep = readAsleep(payload);
     if (!awake) this.liveCheckIns = 0;
     this.setAwake(awake);
+  }
+
+  private handleLive({ payload, retain, held }: MqttMessageEvent): void {
+    if (retain || held) return;
+    const reading = readJson(BoxLiveReadingSchema, payload);
+    if (reading) this.live = { reading, atMs: Date.now() };
   }
 
   private handleCheckIn(event: MqttMessageEvent): void {
