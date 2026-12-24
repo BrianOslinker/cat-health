@@ -27,6 +27,18 @@
     gap: var(--litterbox-dot-grid-gap);
     color: inherit;
 
+    &.boxes-changed {
+      position: relative;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset-block: 0;
+        left: calc(-0.5 * var(--litterbox-dot-grid-gap) - 1px);
+        border-left: 2px dashed var(--color-text-light);
+      }
+    }
+
     &:not(:disabled) {
       cursor: pointer;
       border-radius: var(--radius-md);

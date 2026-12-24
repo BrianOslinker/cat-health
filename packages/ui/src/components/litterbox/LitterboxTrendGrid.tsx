@@ -48,6 +48,7 @@ function createLitterboxDotColumns(
   locale: Locale,
   timezone: string,
   formatDateLabel: (date: Date, style?: 'short' | 'medium') => string,
+  boxesChangedOn: string | null,
 ): LitterboxDotGridColumn[] {
   return days.map((day) => {
     const dots = day.events.flatMap(visitMarks);
@@ -59,6 +60,7 @@ function createLitterboxDotColumns(
       label: `${formatDateLabel(date, 'medium')}: ${dots.length} visits`,
       dots,
       tracked: day.tracked,
+      boxesChanged: day.date === boxesChangedOn,
       ...(showColumnLabels
         ? { footer: getColumnFooterLabel(date, locale) }
         : {}),
@@ -72,28 +74,42 @@ interface LitterboxTrendGridProps extends Omit<
 > {
   days: LitterboxTrendsResponseDTO['days'];
   showColumnLabels?: boolean;
+  /** The day another box joined, or null. */
+  boxesChangedOn?: string | null;
   locale?: Locale;
 }
 
 const LitterboxTrendGrid = React.forwardRef<
   HTMLDivElement,
   LitterboxTrendGridProps
->(({ days, showColumnLabels = false, locale: localeProp, ...props }, ref) => {
-  const { dateFnsLocale, formatDate, timezone } = useFormatters();
-  const locale = localeProp ?? dateFnsLocale;
-  const columns = React.useMemo(
-    () =>
-      createLitterboxDotColumns(
-        days,
-        showColumnLabels,
-        locale,
-        timezone,
-        (date, style) => formatDate(date, style ?? 'medium'),
-      ),
-    [days, formatDate, locale, showColumnLabels, timezone],
-  );
-  return <LitterboxDotGrid ref={ref} columns={columns} {...props} />;
-});
+>(
+  (
+    {
+      days,
+      showColumnLabels = false,
+      boxesChangedOn = null,
+      locale: localeProp,
+      ...props
+    },
+    ref,
+  ) => {
+    const { dateFnsLocale, formatDate, timezone } = useFormatters();
+    const locale = localeProp ?? dateFnsLocale;
+    const columns = React.useMemo(
+      () =>
+        createLitterboxDotColumns(
+          days,
+          showColumnLabels,
+          locale,
+          timezone,
+          (date, style) => formatDate(date, style ?? 'medium'),
+          boxesChangedOn,
+        ),
+      [boxesChangedOn, days, formatDate, locale, showColumnLabels, timezone],
+    );
+    return <LitterboxDotGrid ref={ref} columns={columns} {...props} />;
+  },
+);
 
 LitterboxTrendGrid.displayName = 'LitterboxTrendGrid';
 

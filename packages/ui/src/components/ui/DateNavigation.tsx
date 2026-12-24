@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { cn, parseCalendarDate } from '@/lib/utils';
+import { cn, formatCalendarDate, parseCalendarDate } from '@/lib/utils';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import './DateNavigation.css';
 
@@ -28,10 +28,20 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
   className,
 }) => {
   const { t } = useTranslation();
-  const { formatDate, timezone } = useFormatters();
+  const { formatDate, formatDayMonth, timezone } = useFormatters();
 
   const formatNavDate = (value: string) =>
     formatDate(parseCalendarDate(value, timezone), 'short');
+
+  const yearOf = (value: string) => value.slice(0, 4);
+  const thisYear = yearOf(formatCalendarDate(new Date(), timezone));
+  /** An end of a range; the years are left out when the range starts this year. */
+  const formatEdge = (value: string) => {
+    const day = parseCalendarDate(value, timezone);
+    return yearOf(date) === thisYear
+      ? formatDayMonth(day)
+      : formatDate(day, 'medium');
+  };
 
   const isRange = Boolean(endDate && endDate !== date);
   const prevLabel = t(
@@ -65,7 +75,7 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
       </Button>
       <span className="date-navigation-display">
         {isRange && endDate
-          ? `${formatNavDate(date)} - ${formatNavDate(endDate)}`
+          ? `${formatEdge(date)} – ${formatEdge(endDate)}`
           : formatNavDate(date)}
       </span>
       <Button

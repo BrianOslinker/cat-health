@@ -1,7 +1,10 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePetContext } from '@/hooks/context/usePetContext';
-import { usePetLitterboxTrends } from '@/hooks/queries/petQueries';
+import {
+  useLitterSummary,
+  usePetLitterboxTrends,
+} from '@/hooks/queries/petQueries';
 import { useDateWindowNavigation } from '@/hooks/useDateWindowNavigation';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { DateNavigation } from '@/components/ui/DateNavigation';
@@ -35,6 +38,16 @@ const LitterboxDetails: React.FC = () => {
     selectedPet?.id ?? 0,
     { startTime, endTime },
     !!selectedPet,
+  );
+
+  const { data: summary } = useLitterSummary(selectedPet?.id ?? 0);
+  const boxesChangedOn = summary?.boxes_changed_on ?? null;
+  /* Only the summary counts the day a box joined as not fully recorded. */
+  const missed = new Set(
+    summary?.days.flatMap(({ date, tracked }) => (tracked ? [] : date)),
+  );
+  const days = (data?.days ?? []).map((day) =>
+    missed.has(day.date) ? { ...day, tracked: false } : day,
   );
 
   const timelineRef = React.useRef<HTMLDivElement>(null);
@@ -84,32 +97,41 @@ const LitterboxDetails: React.FC = () => {
 
       <LitterSummarySections pet={selectedPet} />
 
-      <SectionHeader actions={rangeActions}>
-        {t('litter_box.history_title')}
-      </SectionHeader>
-      <Card
-        className="litterbox-details-timeline-card"
-        isLoading={isFetching && !isLoading}
-      >
-        <CardContent>
-          {error ? (
-            <p className="litterbox-details-empty">
-              {t('litterbox_details.error_loading')}
-            </p>
-          ) : (
-            <>
-              <div className="litterbox-details-dot-timeline" ref={timelineRef}>
-                <LitterboxTrendGrid
-                  days={data?.days ?? []}
-                  showColumnLabels
-                  locale={dateFnsLocale}
+      <section>
+        <SectionHeader size="compact" actions={rangeActions}>
+          {t('litter_box.history_title')}
+        </SectionHeader>
+        <Card
+          className="litterbox-details-timeline-card"
+          isLoading={isFetching && !isLoading}
+        >
+          <CardContent>
+            {error ? (
+              <p className="litterbox-details-empty">
+                {t('litterbox_details.error_loading')}
+              </p>
+            ) : (
+              <>
+                <div
+                  className="litterbox-details-dot-timeline"
+                  ref={timelineRef}
+                >
+                  <LitterboxTrendGrid
+                    days={days}
+                    boxesChangedOn={boxesChangedOn}
+                    showColumnLabels
+                    locale={dateFnsLocale}
+                  />
+                </div>
+                <LitterboxDotLegend
+                  days={days}
+                  boxesChangedOn={boxesChangedOn}
                 />
-              </div>
-              <LitterboxDotLegend days={data?.days ?? []} />
-            </>
-          )}
-        </CardContent>
-      </Card>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </section>
     </div>
   );
 };

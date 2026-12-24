@@ -17,4 +17,9 @@
     height: 0.75rem;
     border-radius: var(--radius-sm);
   }
+
+  i.boxes-changed {
+    height: 0.75rem;
+    border-left: 2px dashed var(--color-text-light);
+  }
 }

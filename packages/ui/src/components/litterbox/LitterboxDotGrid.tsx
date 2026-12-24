@@ -15,6 +15,8 @@ export interface LitterboxDotGridColumn {
   label?: string;
   dots: LitterboxDotGridDot[];
   tracked?: boolean;
+  /** Another box joined on this day. */
+  boxesChanged?: boolean;
   overflowCount?: number;
   footer?: {
     text: string;
@@ -68,7 +70,9 @@ const LitterboxDotGrid = React.forwardRef<
           return (
             <ColumnElement
               key={column.key}
-              className={cn('litterbox-dot-grid-column')}
+              className={cn('litterbox-dot-grid-column', {
+                'boxes-changed': column.boxesChanged,
+              })}
               {...(isInteractive ? { type: 'button' as const } : {})}
               aria-label={column.label}
               onClick={() => onColumnClick?.(column)}

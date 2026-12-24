@@ -9,6 +9,8 @@ import './LitterboxDotLegend.css';
 
 interface LitterboxDotLegendProps extends React.ComponentProps<'div'> {
   days: LitterboxTrendsResponseDTO['days'];
+  /** The day another box joined, or null. */
+  boxesChangedOn?: string | null;
 }
 
 const KEY: readonly { mark: LitterMarkKind; label: TranslationKey }[] = [
@@ -23,7 +25,7 @@ const KEY: readonly { mark: LitterMarkKind; label: TranslationKey }[] = [
 const LitterboxDotLegend = React.forwardRef<
   HTMLDivElement,
   LitterboxDotLegendProps
->(({ days, className, ...props }, ref) => {
+>(({ days, boxesChangedOn = null, className, ...props }, ref) => {
   const { t } = useTranslation();
   const marks = days.flatMap((day) => day.events.flatMap(visitMarks));
   const shown = new Set(marks.map(({ kind }) => kind));
@@ -43,6 +45,11 @@ const LitterboxDotLegend = React.forwardRef<
       {days.some((day) => !day.tracked) && (
         <span>
           <i className="untracked-pattern" /> {t('litter_box.legend_untracked')}
+        </span>
+      )}
+      {days.some((day) => day.date === boxesChangedOn) && (
+        <span>
+          <i className="boxes-changed" /> {t('litter_box.legend_boxes_changed')}
         </span>
       )}
     </div>
