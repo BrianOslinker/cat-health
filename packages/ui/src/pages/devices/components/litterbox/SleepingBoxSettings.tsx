@@ -68,6 +68,7 @@ const WeighFull: React.FC<{ deviceId: number; orders: BoxOrdersDTO }> = ({
         }
         confirmLabel={t('devices.litterbox_page.weigh_now')}
         isConfirming={change.isPending}
+        isBlocked={!canWeigh}
         onConfirm={save}
         onCancel={() => setIsAsking(false)}
       />
@@ -84,6 +85,12 @@ export const SleepingBoxSettings: React.FC<{ deviceId: number }> = ({
   if (!orders) return null;
   const common = { deviceId, orders };
 
+  const weighHint = () => {
+    if (!orders.live) return t('box_setup.weigh_needs_awake');
+    if (orders.live.litter_kg === null) return t('box_setup.not_steady');
+    return undefined;
+  };
+
   return (
     <>
       <SettingsSection title={t('devices.litterbox_page.litter')}>
@@ -99,6 +106,7 @@ export const SleepingBoxSettings: React.FC<{ deviceId: number }> = ({
           setting="litter_full_kg"
           label={t('devices.litterbox_page.full_litter')}
           value={orders.current.litter_full_kg}
+          hint={weighHint()}
         >
           <WeighFull {...common} />
         </SleepingBoxSetting>

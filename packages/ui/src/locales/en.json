@@ -1538,7 +1538,7 @@
   },
   "box_setup": {
     "open": "Open",
-    "needs_awake": "These need the box awake. Turn on Stay awake, then lift the lid to wake the box now, or wait for its next check-in.",
+    "needs_awake": "The greyed-out items need the box awake. Turn on Stay awake, then lift the lid to wake the box now, or wait for its next check-in.",
     "on_the_scale": "On the scale",
     "at_check_in": "{{weight}} at the last check-in",
     "box_explanation": "The empty box with its lid on, in grams.",
@@ -1550,11 +1550,12 @@
     "all_settings": "All the box's settings",
     "all_settings_help": "Check times, wake weight and tests. Wrong values can make it miss visits.",
     "litter_now": "The litter weighs {{weight}} now. That becomes the full weight.",
-    "not_steady": "Wait until the box stands still with its lid on."
+    "not_steady": "Wait until the box stands still with its lid on.",
+    "weigh_needs_awake": "Weigh now needs the box awake: see Scale setup."
   },
   "stay_awake": {
     "title": "Stay awake",
-    "help": "Keeps the box on for about 30 min, so you can calibrate it or set its weights on its web page",
+    "help": "Keeps the box on for about 30 min",
     "waiting": "Waiting for the box",
     "waiting_due": "Waiting for the box, due at {{time}}",
     "awake_until": "Awake until about {{time}}",

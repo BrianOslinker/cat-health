@@ -19,6 +19,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: 'default' | 'danger';
   isConfirming?: boolean;
+  /** Whether it cannot be confirmed as things stand. */
+  isBlocked?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -32,6 +34,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   cancelLabel,
   variant = 'default',
   isConfirming = false,
+  isBlocked = false,
   onConfirm,
   onCancel,
 }) => {
@@ -82,7 +85,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             type="button"
             variant={variant === 'danger' ? 'danger' : 'primary'}
             onClick={onConfirm}
-            disabled={isConfirming}
+            disabled={isConfirming || isBlocked}
           >
             {confirmLabel ?? t('common.confirm')}
           </Button>

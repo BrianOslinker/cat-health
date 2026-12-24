@@ -9,7 +9,7 @@ import { BoxSettingRow } from './BoxSettingRow';
 import { SetupFold } from './SetupFold';
 import { SleepingBoxSetting } from './SleepingBoxSetting';
 import { useSettingText } from './useSettingText';
-import './ScaleSetup.css';
+import './SleepingBoxSetup.css';
 
 interface BoxPageRowProps {
   label: string;
@@ -59,17 +59,20 @@ export const SleepingBoxSetup: React.FC<{ deviceId: number }> = ({
   const weight = () => {
     if (!orders) return null;
     const { live, current } = orders;
+    const kg = live ? live.kg : current.scale_kg;
     const text = settingText({
       type: { kind: 'number', step: 0.01, unit: 'kg' },
-      value: live ? live.kg : current.scale_kg,
+      value: kg,
     });
-    return live ? text : t('box_setup.at_check_in', { weight: text });
+    return live || kg === null
+      ? text
+      : t('box_setup.at_check_in', { weight: text });
   };
 
   return (
     <>
       <SetupFold title={t('devices.litterbox_page.setup')} open={isOpen}>
-        <div className="scale-setup">
+        <div className="sleeping-box-setup">
           <StayAwakeCard deviceId={deviceId} />
           {!webPage && <p>{t('box_setup.needs_awake')}</p>}
           <div>
@@ -108,7 +111,7 @@ export const SleepingBoxSetup: React.FC<{ deviceId: number }> = ({
         </div>
       </SetupFold>
       <SetupFold title={t('box_setup.advanced')}>
-        <div className="scale-setup">
+        <div className="sleeping-box-setup">
           {!webPage && <p>{t('box_setup.needs_awake')}</p>}
           <div>
             <BoxPageRow

@@ -80,7 +80,9 @@ export const BoxCheckInSchema = Type.Object({
   cat1_kg: Type.Optional(orNull(Type.Number())),
   cat2: Type.Optional(orNull(Type.String())),
   cat2_kg: Type.Optional(orNull(Type.Number())),
-  /** Its Empty Box Weight and Lid Weight; null while not set. */
+  /** All that stood on the scale. */
+  scale_kg: Type.Optional(orNull(Type.Number())),
+  /** Its Empty Box Weight, null while not set, and Lid Weight, 0 for no lid. */
   box_g: Type.Optional(orNull(Type.Number())),
   lid_g: Type.Optional(orNull(Type.Number())),
   /**

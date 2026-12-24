@@ -1476,7 +1476,7 @@
   },
   "box_setup": {
     "open": "Deschide",
-    "needs_awake": "Pentru acestea litiera trebuie să fie trează. Pornește „Rămâi treaz”, apoi ridică capacul ca să o trezești acum sau așteaptă următoarea verificare.",
+    "needs_awake": "Pentru elementele estompate litiera trebuie să fie trează. Pornește „Rămâi treaz”, apoi ridică capacul ca să o trezești acum sau așteaptă următoarea verificare.",
     "on_the_scale": "Pe cântar",
     "at_check_in": "{{weight}} la ultima verificare",
     "box_explanation": "Litiera goală, cu capacul pus, în grame.",
@@ -1487,12 +1487,13 @@
     "diagnostics_help": "Ce face litiera acum, pe pagina ei",
     "all_settings": "Toate setările litierei",
     "all_settings_help": "Intervale de verificare, greutatea de trezire și teste. Valorile greșite o pot face să rateze vizite.",
-    "litter_now": "Nisipul cântărește acum {{weight}}. Aceasta devine greutatea la plin.",
-    "not_steady": "Așteaptă până când litiera stă nemișcată, cu capacul pus."
+    "litter_now": "Așternutul cântărește acum {{weight}}. Aceasta devine greutatea la plin.",
+    "not_steady": "Așteaptă până când litiera stă nemișcată, cu capacul pus.",
+    "weigh_needs_awake": "Pentru „Cântărește acum” litiera trebuie să fie trează: vezi „Configurarea cântarului”."
   },
   "stay_awake": {
     "title": "Rămâi treaz",
-    "help": "Ține litiera pornită circa 30 min, ca să o poți calibra sau să îi setezi greutățile pe pagina ei web",
+    "help": "Ține litiera pornită circa 30 min",
     "waiting": "Se așteaptă litiera",
     "waiting_due": "Se așteaptă litiera, la {{time}}",
     "awake_until": "Trează până pe la {{time}}",

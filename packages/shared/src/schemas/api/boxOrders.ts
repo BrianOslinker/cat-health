@@ -74,7 +74,7 @@ export const BoxOrdersSchema = Type.Object({
     deep_clean_days: Type.Union([Type.Number(), Type.Null()]),
     box_g: Type.Union([Type.Number(), Type.Null()]),
     lid_g: Type.Union([Type.Number(), Type.Null()]),
-    /** All that stood on the scale when it last went to sleep. */
+    /** All that stood on the scale at the last check-in. */
     scale_kg: Type.Union([Type.Number(), Type.Null()]),
   }),
   /** What the box says while the app keeps it awake; null otherwise. */

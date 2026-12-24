@@ -25,6 +25,8 @@ interface SleepingBoxSettingProps {
   label: string;
   value: number | null;
   explanation?: string;
+  /** Said when there is nothing to say about a change. */
+  hint?: string;
   disabled?: boolean;
   /** Another way to set it, next to typing it. */
   children?: React.ReactNode;
@@ -38,6 +40,7 @@ export const SleepingBoxSetting: React.FC<SleepingBoxSettingProps> = ({
   label,
   value,
   explanation,
+  hint,
   disabled,
   children,
 }) => {
@@ -63,7 +66,7 @@ export const SleepingBoxSetting: React.FC<SleepingBoxSettingProps> = ({
   const waits = asked !== undefined && isWaiting(order?.state);
 
   const note = () => {
-    if (!order || asked === undefined) return undefined;
+    if (!order || asked === undefined) return hint;
     if (order.state === 'applied') {
       return t('box_orders.applied', {
         time: formatDateTime(new Date(order.at)),

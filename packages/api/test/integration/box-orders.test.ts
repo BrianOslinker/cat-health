@@ -58,7 +58,7 @@ const checkIn = (overrides: Partial<BoxCheckIn> = {}) => ({
   cat2_kg: null,
   box_g: 1500,
   lid_g: 400,
-  warm_g: 4600,
+  scale_kg: 4.6,
   set_id: null,
   set_result: null,
   clean_id: null,
@@ -204,15 +204,19 @@ describe('what is asked of a sleeping litter box', () => {
       await liveIs(null);
     });
 
-    it('is not taken from a message the broker kept', async () => {
-      say({ kg: 1, litter_kg: 1 }, true);
-      say({ kg: 'heavy' });
-      wake();
+    for (const [what, reading, isRetained] of [
+      ['that the broker kept', { kg: 1, litter_kg: 1 }, true],
+      ['that makes no sense', { kg: 'heavy' }, false],
+    ] as const) {
+      it(`is not taken from a message ${what}`, async () => {
+        say(reading, isRetained);
+        wake();
 
-      await liveIs(null);
-      broker.publish(`${NODE}/status`, 'online');
-      await liveIs(LIVE);
-    });
+        await liveIs(null);
+        broker.publish(`${NODE}/status`, 'online');
+        await liveIs(LIVE);
+      });
+    }
   });
 
   it('passes on the weights of the box and its lid', async () => {

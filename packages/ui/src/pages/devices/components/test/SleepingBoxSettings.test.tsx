@@ -241,7 +241,7 @@ describe('a sleeping litter box', () => {
     });
 
     it('names the weight, then sends it', async () => {
-      await userEvent.click(await showWith({ kg: 4.612, litter_kg: 2.9 }));
+      await userEvent.click(await showWith({ kg: 4.612, litter_kg: 2.86 }));
       const dialog = await screen.findByRole('dialog');
       within(dialog).getByText(/weighs 2\.9 kg now/);
       await press(dialog, 'Weigh now');
@@ -250,18 +250,36 @@ describe('a sleeping litter box', () => {
     });
   });
 
+  it('cannot take a weight from a box that has begun to move', async () => {
+    orders = { ...NOTHING_ASKED, live: { kg: 4.612, litter_kg: 2.9 } };
+    show(<SleepingBoxSettings deviceId={7} />);
+    await press(await row('Full litter weight'), 'Weigh now');
+    const dialog = await screen.findByRole('dialog');
+    client.setQueriesData(
+      { predicate: ({ state }) => state.data === orders },
+      { ...orders, live: { kg: 9.1, litter_kg: null } },
+    );
+
+    await within(dialog).findByText(/Wait until the box stands still/);
+    const confirm = within(dialog).getByRole('button', { name: 'Weigh now' });
+    assert.ok(confirm.hasAttribute('disabled'));
+  });
+
   describe('its setup', () => {
     const PAGES = {
       Calibration: 'http://litterbox-2.local/calibrate',
       Diagnostics: 'http://litterbox-2.local/status',
       "All the box's settings": 'http://litterbox-2.local/?all=1',
     };
-    const showSetup = () => show(<SleepingBoxSetup deviceId={7} />);
+    const showSetup = async () => {
+      show(<SleepingBoxSetup deviceId={7} />);
+      await screen.findByText(/^(Keeps the box on|Awake until)/);
+    };
     const shown = (name: string) =>
       screen.findByRole('group', { name, hidden: true });
 
     it('shows what the box last said, but changes nothing while it sleeps', async () => {
-      showSetup();
+      await showSetup();
 
       within(await shown('On the scale')).getByText(
         '4.6 kg at the last check-in',
@@ -278,7 +296,7 @@ describe('a sleeping litter box', () => {
     });
 
     it('opens no page of a box that sleeps', async () => {
-      showSetup();
+      await showSetup();
 
       for (const name of Object.keys(PAGES)) {
         const open = within(await shown(name)).getByRole('button', {
@@ -291,7 +309,7 @@ describe('a sleeping litter box', () => {
 
     it('links to the pages of a box that is awake', async () => {
       stayAwake = AWAKE;
-      showSetup();
+      await showSetup();
 
       for (const [name, href] of Object.entries(PAGES)) {
         const link = await within(await shown(name)).findByRole('link', {
@@ -305,7 +323,7 @@ describe('a sleeping litter box', () => {
     it('gives the live weight, and changes the empty box weight, while awake', async () => {
       stayAwake = AWAKE;
       orders = { ...NOTHING_ASKED, live: { kg: 9.1, litter_kg: null } };
-      showSetup();
+      await showSetup();
       within(await shown('On the scale')).getByText('9.1 kg');
       const box = await shown('Empty box weight');
       await waitFor(() =>
@@ -324,7 +342,7 @@ describe('a sleeping litter box', () => {
     it('still opens the pages of a box that takes no settings from the app', async () => {
       stayAwake = AWAKE;
       orders = null;
-      showSetup();
+      await showSetup();
 
       await within(await shown('Calibration')).findByRole('link');
       assert.equal(screen.queryByText('Empty box weight'), null);
