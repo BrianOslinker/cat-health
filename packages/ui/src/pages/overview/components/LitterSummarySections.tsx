@@ -6,8 +6,9 @@ import type { GetPetResponseDTO, LitterSummaryResponseDTO } from 'shared';
 
 import EventDetailsModal from '@/components/events/EventDetailsModal';
 import { Button } from '@/components/ui/Button';
-import { Card, CardTitle } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { Fold } from '@/components/ui/Fold';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useEvent } from '@/hooks/queries/eventQueries';
 import { useLitterSummary } from '@/hooks/queries/petQueries';
@@ -203,19 +204,19 @@ function DaysCard({ summary, wording }: SectionProps) {
     .some((day) => day.date === boxes_changed_on);
 
   return (
-    <Card>
-      <CardTitle role="heading" aria-level={2}>
-        {t('litter_box.days_title')}
-      </CardTitle>
-      <LitterDayGrid {...toGrid(summary)} />
-      {hasBreak && boxes_changed_on !== null && (
-        <p className="litter-summary-note">
-          {t('litter_box.days_break', {
-            date: wording.formatDay(boxes_changed_on),
-          })}
-        </p>
-      )}
-    </Card>
+    <section>
+      <SectionHeader size="compact">{t('litter_box.days_title')}</SectionHeader>
+      <Card>
+        <LitterDayGrid {...toGrid(summary)} />
+        {hasBreak && boxes_changed_on !== null && (
+          <p className="litter-summary-note">
+            {t('litter_box.days_break', {
+              date: wording.formatDay(boxes_changed_on),
+            })}
+          </p>
+        )}
+      </Card>
+    </section>
   );
 }
 
@@ -246,59 +247,61 @@ function AmountCard({ summary, wording }: SectionProps) {
   const largest = Math.max(SCALE_STEP_ML, ...amounts);
 
   return (
-    <Card>
-      <CardTitle role="heading" aria-level={2}>
+    <section>
+      <SectionHeader size="compact">
         {t('litter_box.amount_title')}
-      </CardTitle>
-      {measured.length === 0 ? (
-        <p className="litter-summary-note">{t('litter_box.amount_empty')}</p>
-      ) : (
-        <div>
-          <p className="litter-summary-note">{t('litter_box.amount_unit')}</p>
-          <PeeAmountChart
-            points={measured}
-            maxMl={Math.ceil(largest / SCALE_STEP_ML) * SCALE_STEP_ML}
-            breakPosition={
-              boxes_changed_on !== null && boxes_changed_on >= first
-                ? positionOf(
-                    fromZonedTime(
-                      `${boxes_changed_on}T00:00:00`,
-                      timezone,
-                    ).getTime(),
-                  )
-                : null
-            }
-            startLabel={wording.formatDay(first)}
-            endLabel={t('litter_box.today')}
-            spoken={[
-              ...(amounts.length === 0
-                ? []
-                : [
-                    t('litter_box.amount_spoken', {
-                      count: amounts.length,
-                      from: wording.formatDay(first),
-                      min: formatNumber(Math.round(Math.min(...amounts))),
-                      max: formatNumber(Math.round(Math.max(...amounts))),
-                    }),
-                  ]),
-              ...(amounts.length === measured.length
-                ? []
-                : [
-                    t('litter_box.amount_spoken_small', {
-                      count: measured.length - amounts.length,
-                    }),
-                  ]),
-            ].join(' ')}
-            legend={{
-              pee: t('litter_box.legend_pee'),
-              uncertain: t('litter_box.legend_uncertain'),
-              boxesChanged: t('litter_box.legend_boxes_changed'),
-            }}
-          />
-        </div>
-      )}
-      <p className="litter-summary-note">{t('litter_box.amount_note')}</p>
-    </Card>
+      </SectionHeader>
+      <Card>
+        {measured.length === 0 ? (
+          <p className="litter-summary-note">{t('litter_box.amount_empty')}</p>
+        ) : (
+          <div>
+            <p className="litter-summary-note">{t('litter_box.amount_unit')}</p>
+            <PeeAmountChart
+              points={measured}
+              maxMl={Math.ceil(largest / SCALE_STEP_ML) * SCALE_STEP_ML}
+              breakPosition={
+                boxes_changed_on !== null && boxes_changed_on >= first
+                  ? positionOf(
+                      fromZonedTime(
+                        `${boxes_changed_on}T00:00:00`,
+                        timezone,
+                      ).getTime(),
+                    )
+                  : null
+              }
+              startLabel={wording.formatDay(first)}
+              endLabel={t('litter_box.today')}
+              spoken={[
+                ...(amounts.length === 0
+                  ? []
+                  : [
+                      t('litter_box.amount_spoken', {
+                        count: amounts.length,
+                        from: wording.formatDay(first),
+                        min: formatNumber(Math.round(Math.min(...amounts))),
+                        max: formatNumber(Math.round(Math.max(...amounts))),
+                      }),
+                    ]),
+                ...(amounts.length === measured.length
+                  ? []
+                  : [
+                      t('litter_box.amount_spoken_small', {
+                        count: measured.length - amounts.length,
+                      }),
+                    ]),
+              ].join(' ')}
+              legend={{
+                pee: t('litter_box.legend_pee'),
+                uncertain: t('litter_box.legend_uncertain'),
+                boxesChanged: t('litter_box.legend_boxes_changed'),
+              }}
+            />
+          </div>
+        )}
+        <p className="litter-summary-note">{t('litter_box.amount_note')}</p>
+      </Card>
+    </section>
   );
 }
 
