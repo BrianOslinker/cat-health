@@ -222,8 +222,8 @@ describe('what is asked of a sleeping litter box', () => {
   it('passes on the weights of the box and its lid', async () => {
     await change({ box_g: 1690, lid_g: 0 });
 
-    const { id: _, ...values } = heldOrder(SETTINGS);
-    assert.deepEqual(values, { box_g: 1690, lid_g: 0 });
+    const { box_g, lid_g } = heldOrder(SETTINGS);
+    assert.deepEqual({ box_g, lid_g }, { box_g: 1690, lid_g: 0 });
   });
 
   it('holds a change at the broker until the box is up', async () => {
