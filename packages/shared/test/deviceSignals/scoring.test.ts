@@ -231,3 +231,28 @@ describe('device and door faults', () => {
     }
   });
 });
+
+describe('an unsteady scale', () => {
+  const unsteady = (value: number) =>
+    scoreDeviceSignal({
+      key: DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY,
+      severity: { kind: 'flag', value },
+    });
+
+  it('warns rather than alarms: the box still works', () => {
+    assert.equal(unsteady(1).tone, 'soon');
+  });
+
+  it('is calm once the scale settles', () => {
+    assert.equal(unsteady(0).tone, 'calm');
+  });
+
+  it('leads every other warning, since it puts the weights in doubt', () => {
+    const offline = scoreDeviceSignal({
+      key: DEVICE_SIGNAL_KEYS.OFFLINE,
+      severity: { kind: 'hours', value: 23 },
+    });
+    assert.equal(offline.tone, 'soon');
+    assert.ok(unsteady(1).urgency > offline.urgency);
+  });
+});

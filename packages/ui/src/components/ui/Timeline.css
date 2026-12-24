@@ -5,6 +5,16 @@
   --timeline-item-padding-y: var(--space-sm);
   --timeline-line-gap: 4px;
   --timeline-icon-color: var(--color-text-muted);
+  /*
+   * How much of a tone a value keeps; the rest is --color-text. A value is
+   * text, so it needs 4.5:1 where a glyph needs 3:1, and warning drawn raw is
+   * 2.15:1 on the card. The shares are StatusPill's and WaterEvent's.
+   */
+  --timeline-value-ink: 40%;
+
+  @media (prefers-color-scheme: dark) {
+    --timeline-value-ink: 65%;
+  }
 
   .timeline-body {
     display: flex;
@@ -168,7 +178,7 @@
     font-size: var(--text-sm);
     font-weight: var(--font-medium);
     font-variant-numeric: tabular-nums;
-    color: var(--color-text-muted);
+    color: var(--color-text-light);
     min-width: 3.5em;
   }
 
@@ -193,7 +203,7 @@
     margin-left: auto;
     font-size: var(--text-sm);
     font-weight: var(--font-normal);
-    color: var(--color-text-muted);
+    color: var(--color-text-light);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -216,23 +226,39 @@
   }
 
   .timeline-value-muted {
-    color: var(--color-text-muted);
+    color: var(--color-text-light);
   }
 
   .timeline-value-primary {
-    color: var(--color-primary);
+    color: color-mix(
+      in srgb,
+      var(--color-primary) var(--timeline-value-ink),
+      var(--color-text)
+    );
   }
 
   .timeline-value-success {
-    color: var(--color-success);
+    color: color-mix(
+      in srgb,
+      var(--color-success) var(--timeline-value-ink),
+      var(--color-text)
+    );
   }
 
   .timeline-value-warning {
-    color: var(--color-warning);
+    color: color-mix(
+      in srgb,
+      var(--color-warning) var(--timeline-value-ink),
+      var(--color-text)
+    );
   }
 
   .timeline-value-danger {
-    color: var(--color-error);
+    color: color-mix(
+      in srgb,
+      var(--color-error) var(--timeline-value-ink),
+      var(--color-text)
+    );
   }
 
   .timeline-meta {
@@ -241,7 +267,7 @@
     align-items: center;
     row-gap: var(--space-3xs);
     font-size: var(--text-xs);
-    color: var(--color-text-muted);
+    color: var(--color-text-light);
   }
 
   .timeline-meta-item {
@@ -264,7 +290,7 @@
     svg {
       width: 12px;
       height: 12px;
-      opacity: 0.7;
+      opacity: 0.8;
     }
   }
 

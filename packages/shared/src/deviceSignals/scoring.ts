@@ -216,6 +216,16 @@ const fault = (priority: number): ScoreRule => ({
 });
 
 /**
+ * A fault the device works through: on or off like `fault`, but it warns and
+ * never alarms, because what the device does is in doubt rather than stopped.
+ */
+const warning = (priority: number): ScoreRule => ({
+  ...fault(priority),
+  now: Infinity,
+  soon: 1,
+});
+
+/**
  * A signal with no rule is a reading that never asks for attention. Storage is
  * one: a camera overwrites its oldest recordings, so a full card is its normal
  * state.
@@ -246,7 +256,9 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
   [DEVICE_SIGNAL_KEYS.BIN_MISSING]: fault(92),
   /* Every weight and visit comes from the scale. */
   [DEVICE_SIGNAL_KEYS.SCALE_FAULT]: fault(94),
-  [DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY]: fault(91),
+  /* The box still records visits; only its weights are in doubt. Ranks above
+   * every other warning, a box offline for a few hours included. */
+  [DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY]: warning(80),
   [DEVICE_SIGNAL_KEYS.WATER_LEVEL]: {
     direction: 'lower',
     now: 10,

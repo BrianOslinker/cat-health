@@ -46,7 +46,7 @@ Pick the key for what the reading means to the owner, never for the vendor's wor
 
 ## Adding a key
 
-A key is added when a supported device reports something no key covers, never ahead of one. Name it for the concept, so the next brand's device maps onto it too, and give it a comment in `DEVICE_SIGNAL_KEYS` that says when to pick it and what it is not. A thing done on a schedule takes the shared `onSchedule` score rule, and a fault takes `fault`.
+A key is added when a supported device reports something no key covers, never ahead of one. Name it for the concept, so the next brand's device maps onto it too, and give it a comment in `DEVICE_SIGNAL_KEYS` that says when to pick it and what it is not. A thing done on a schedule takes the shared `onSchedule` score rule, and a fault takes `fault`, or `warning` where the device still does its job.
 
 PetKit's Crystal Duo calls for the next one, once its provider reads it:
 

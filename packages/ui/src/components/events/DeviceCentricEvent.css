@@ -4,6 +4,6 @@
   .device-centric-event-value {
     font-size: var(--text-sm);
     font-weight: var(--font-normal);
-    color: var(--color-text-muted);
+    color: var(--color-text-light);
   }
 }
