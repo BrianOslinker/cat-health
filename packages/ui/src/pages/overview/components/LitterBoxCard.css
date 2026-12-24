@@ -29,6 +29,11 @@
     flex-direction: column;
     gap: var(--space-md);
     min-width: 0;
+
+    /* With nothing to say yet, the days get the whole width. */
+    &:empty {
+      display: none;
+    }
   }
 
   .litter-box-card-note {
