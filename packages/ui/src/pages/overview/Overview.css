@@ -31,10 +31,39 @@
       width: 100%;
     }
 
-    /* Charts share a row's height, but a card full of warnings must not stretch them. */
+    /* Weight beside a wide litter box card, then the rest as short charts. */
     @media (min-width: 768px) {
-      > :not(.litter-box-card) {
-        max-height: 34rem;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+
+      > * {
+        grid-column: span 3;
+        height: 15rem;
+      }
+
+      > .weight-trend-card {
+        grid-column: span 2;
+        height: auto;
+      }
+
+      > .litter-box-card {
+        grid-column: span 4;
+        height: auto;
+      }
+
+      > .empty-state,
+      > .litter-box-card + :last-child {
+        grid-column: 1 / -1;
+      }
+
+      > .empty-state {
+        height: auto;
+      }
+    }
+
+    @media (min-width: 768px) and (max-width: 999px) {
+      > .weight-trend-card,
+      > .litter-box-card {
+        grid-column: 1 / -1;
       }
     }
 
