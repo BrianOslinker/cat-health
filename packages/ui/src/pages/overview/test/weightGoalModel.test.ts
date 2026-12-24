@@ -3,10 +3,12 @@ import { describe, it } from 'node:test';
 
 import {
   barPosition,
+  dailyMedians,
   goalDistance,
   isFastLoss,
   trendTone,
   weightTicks,
+  weightTrend,
 } from '../weightGoalModel.ts';
 import { boxesOf } from '../components/weighInModel.ts';
 
@@ -89,5 +91,134 @@ describe('the boxes of some weigh-ins', () => {
       device_name: 'Hall box',
     };
     assert.equal(boxesOf([weighIn], [3, 7])[0].tone, 1);
+  });
+});
+
+describe('dailyMedians', () => {
+  it('gives each day its middle weight and its last time', () => {
+    const at = (date: string, hour: string, weight: number) => ({
+      date,
+      weight,
+      timestamp: `${date}T${hour}:00:00.000Z`,
+      tracked: true,
+    });
+    assert.deepEqual(
+      dailyMedians([
+        at('2026-06-01', '06', 5000),
+        at('2026-06-01', '12', 5600),
+        at('2026-06-01', '18', 5100),
+        at('2026-06-02', '06', 5000),
+        at('2026-06-02', '12', 5200),
+      ]),
+      [
+        {
+          date: '2026-06-01',
+          grams: 5100,
+          timestamp: '2026-06-01T18:00:00.000Z',
+        },
+        {
+          date: '2026-06-02',
+          grams: 5100,
+          timestamp: '2026-06-02T12:00:00.000Z',
+        },
+      ],
+    );
+  });
+});
+
+describe('weightTrend', () => {
+  /** One weighed day per entry, `null` for a day without a weigh-in. */
+  const daysOf = (...grams: (number | null)[]) =>
+    grams.flatMap((weight, index) => {
+      const date = `2026-06-${String(index + 1).padStart(2, '0')}`;
+      return weight === null
+        ? []
+        : [{ date, grams: weight, timestamp: `${date}T12:00:00.000Z` }];
+    });
+
+  it('is not moved by one odd day at either end', () => {
+    const days = daysOf(
+      5300,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+      5200,
+    );
+    assert.equal(weightTrend(days)?.direction, 'stable');
+  });
+
+  it('is steady when two scales that differ by 1 % take turns', () => {
+    const days = daysOf(
+      5000,
+      5000,
+      5000,
+      5000,
+      5050,
+      5050,
+      5050,
+      5050,
+      5050,
+      5050,
+    );
+    assert.equal(weightTrend(days)?.direction, 'stable');
+  });
+
+  it('follows a change that lasts several days', () => {
+    const rising = daysOf(
+      5000,
+      5000,
+      5000,
+      5000,
+      5050,
+      5050,
+      5050,
+      5100,
+      5100,
+      5100,
+    );
+    assert.deepEqual(weightTrend(rising), {
+      direction: 'gaining',
+      changePercent: 2,
+      spanDays: 7,
+    });
+    const falling = daysOf(
+      5000,
+      5000,
+      5000,
+      5000,
+      4950,
+      4950,
+      4950,
+      4900,
+      4900,
+      4900,
+    );
+    assert.equal(weightTrend(falling)?.direction, 'losing');
+  });
+
+  it('says nothing from fewer than six weighed days', () => {
+    const days = daysOf(
+      5000,
+      5000,
+      null,
+      null,
+      5000,
+      null,
+      null,
+      null,
+      5500,
+      5500,
+    );
+    assert.equal(weightTrend(days), null);
+  });
+
+  it('says nothing when the two ends are less than a week apart', () => {
+    const days = daysOf(5000, 5000, 5000, 5500, 5500, 5500);
+    assert.equal(weightTrend(days), null);
   });
 });

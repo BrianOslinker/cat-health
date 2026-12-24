@@ -92,6 +92,7 @@ function Standing({ summary, wording }: SectionProps) {
           text={verdict.text}
           today={wording.today(summary)}
           isOutside={verdict.isOutside}
+          isQuiet={verdict.isQuiet}
         />
         {summary.boxes.length > 0 && summary.long_pee_gap && (
           <p className="litter-summary-note">{compared.text}</p>

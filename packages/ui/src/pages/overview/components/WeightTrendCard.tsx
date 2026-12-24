@@ -12,12 +12,15 @@ import {
   useRegionalPreferences,
   useFormatters,
 } from '@/hooks/context/useRegionalPreferences';
+import type { TranslationKey } from '@/lib/translationKey';
 import { formatCalendarDate, parseCalendarDate } from '@/lib/utils';
 import {
+  dailyMedians,
   goalDistance,
   isFastLoss,
   toShownGrams,
   trendTone,
+  weightTrend,
   type WeightTrend,
 } from '../weightGoalModel';
 import { useWeightWording } from './useWeightWording';
@@ -32,6 +35,12 @@ interface WeightTrendCardProps {
   petId: number;
   isPending?: boolean;
 }
+
+const TREND_KEYS = {
+  gaining: 'weight_goal.trend_gaining',
+  stable: 'weight_goal.trend_stable',
+  losing: 'weight_goal.trend_losing',
+} as const satisfies Record<WeightTrend, TranslationKey>;
 
 const WEIGHT_PLACEHOLDER = '-.-- kg';
 
@@ -70,24 +79,8 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       timestamp: latestPoint.timestamp,
     };
 
-    const oldestWeight = points[0]?.weight ?? 0;
-    const latestWeight = latestPoint?.weight ?? 0;
-    const weightChange = latestWeight - oldestWeight;
-    const weightChangePercent =
-      oldestWeight > 0 ? (weightChange / oldestWeight) * 100 : 0;
-
-    const spanDays = differenceInDays(
-      new Date(latestPoint.timestamp),
-      new Date(points[0].timestamp),
-    );
-    const fastLoss = isFastLoss(-weightChangePercent, spanDays);
-
-    const trend: WeightTrend =
-      Math.abs(weightChangePercent) < 1
-        ? 'stable'
-        : weightChangePercent > 0
-          ? 'gaining'
-          : 'losing';
+    const days = dailyMedians(points);
+    const trend = weightTrend(days);
 
     const headerWeight = !weightData.todayTracked ? null : shown.weight_g;
     const headerWeightLabel =
@@ -98,9 +91,12 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
         ? formatRelative(new Date(shown.timestamp), new Date())
         : formatDate(new Date(shown.timestamp), 'short');
 
+    const startLabel = formatDayMonth(new Date(days[0].timestamp));
+    const endLabel = formatDayMonth(new Date(rangeEnd));
+
     state = {
       status: 'data',
-      points,
+      days,
       rangeEnd,
       // Day-resolution litterbox-outage/pet-away gaps — the same whole-day
       // buckets that drive `todayTracked`, so a stale day renders as one hatch
@@ -108,12 +104,15 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       untrackedIntervals: weightData.untrackedDayIntervals,
       /* Two weeks can look flat, or up, beside a loss worth a word. */
       trend:
-        status?.slow_loss || status?.alert
+        trend === null ||
+        headerWeight === null ||
+        status?.slow_loss ||
+        status?.alert
           ? null
           : {
-              direction: trend,
+              direction: trend.direction,
               tone: trendTone(
-                trend,
+                trend.direction,
                 status?.goal_g != null && status.latest
                   ? goalDistance(
                       status.latest.weight_g,
@@ -121,9 +120,11 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
                       status.at_goal,
                     )
                   : null,
-                fastLoss,
+                isFastLoss(-trend.changePercent, trend.spanDays),
               ),
             },
+      startLabel: startLabel === endLabel ? null : startLabel,
+      endLabel,
       headerWeightLabel,
       timeLabel,
     };
@@ -174,8 +175,13 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
           note: slowLossNote(status),
         }
       : null;
+  const spokenTrend =
+    state.status === 'data' &&
+    state.trend &&
+    t(TREND_KEYS[state.trend.direction], { date: state.startLabel });
   const spokenStatus = [
     shownWeight,
+    spokenTrend,
     goal?.alert
       ? `${goal.alert.title}. ${goal.alert.loss} ${goal.alert.action}`
       : goal?.label,

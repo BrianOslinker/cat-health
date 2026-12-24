@@ -68,6 +68,7 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
           level={3}
           text={state.verdict.text}
           isOutside={state.verdict.isOutside}
+          isQuiet={state.verdict.isQuiet}
         />
         <LitterLastVisits {...state.lastVisits} />
         {state.trust && <TrustLine {...state.trust} />}

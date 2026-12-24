@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { cleanup, screen } from '@testing-library/react';
+import { subDays } from 'date-fns';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from 'i18next';
 import {
@@ -73,14 +74,19 @@ const SLOW_LOSS = {
   before_to: '2026-05-31',
 };
 
+const SETTINGS = { ...createDefaultSettingsResponse(), timezone: 'UTC' };
+
 let statuses: WeightStatusDTO[] = [];
 let trends = TRENDS;
 
 /* Installed for the life of the process, so no request reaches the network. */
 apiClient.defaults.adapter = async (config) => {
-  const isStatus = config.url?.endsWith('/weight-status') ?? false;
+  const url = config.url ?? '';
+  let data: unknown = trends;
+  if (url.endsWith('/weight-status')) data = statuses;
+  if (url.endsWith('/settings')) data = SETTINGS;
   return {
-    data: isStatus ? statuses : trends,
+    data,
     status: 200,
     statusText: 'OK',
     headers: {},
@@ -107,7 +113,7 @@ async function renderCard() {
     defaultOptions: { queries: { retry: false }, mutations: { gcTime: 0 } },
   });
   queryClients.push(client);
-  client.setQueryData(['settings'], createDefaultSettingsResponse());
+  client.setQueryData(['settings'], SETTINGS);
   await renderWithProviders(
     <QueryClientProvider client={client}>
       <RegionalPreferencesProvider>
@@ -134,14 +140,21 @@ function arrowTone() {
   return document.querySelector('.trend-icon')?.getAttribute('class') ?? '';
 }
 
-/** Two weigh-ins far enough apart to be a gain. */
-const GAINING: WeightTrendsResponseDTO = {
-  ...TRENDS,
-  points: [
-    { ...TRENDS.points[0], weight: 6900 },
-    { ...TRENDS.points[0], weight: 7230 },
-  ],
-};
+/** A weigh-in a day over two weeks, from one weight steadily to another. */
+function trendsFrom(from: number, to: number): WeightTrendsResponseDTO {
+  const points = Array.from({ length: 15 }, (_, index) => {
+    const timestamp = subDays(NOW, 14 - index).toISOString();
+    return {
+      date: timestamp.slice(0, 10),
+      weight: from + ((to - from) * index) / 14,
+      timestamp,
+      tracked: true,
+    };
+  });
+  return { ...TRENDS, points, rangeStart: points[0].timestamp };
+}
+
+const GAINING = trendsFrom(6900, 7230);
 
 describe('the weight card', () => {
   it('shows the weight and how far it is from the goal', async () => {
@@ -196,6 +209,7 @@ describe('the weight card', () => {
   });
 
   it('drops the two-week arrow beside a slow loss', async () => {
+    trends = GAINING;
     await renderCard();
     await screen.findByText('680 g above goal');
     assert.ok(document.querySelector('.trend-icon'));
@@ -222,26 +236,77 @@ describe('the weight card', () => {
   });
 
   it('shows only a gentle loss over the goal as good', async () => {
-    const losing = (from: number) => ({
-      ...TRENDS,
-      points: [
-        {
-          ...TRENDS.points[0],
-          weight: from,
-          timestamp: new Date(NOW.getTime() - 14 * 86_400_000).toISOString(),
-        },
-        TRENDS.points[0],
-      ],
-    });
-    trends = losing(7370);
+    trends = trendsFrom(7430, 7230);
     await renderCard();
     await screen.findByText('680 g above goal');
     assert.match(arrowTone(), /losing good/);
     cleanup();
-    trends = losing(7780);
+    trends = trendsFrom(7830, 7230);
     await renderCard();
     await screen.findByText('680 g above goal');
     assert.match(arrowTone(), /losing bad/);
+  });
+
+  it('leaves the arrow out until there are enough weighed days', async () => {
+    await renderCard();
+    await screen.findByText('680 g above goal');
+    assert.equal(document.querySelector('.trend-icon'), null);
+  });
+
+  it('leaves the arrow out on a day nothing could weigh her', async () => {
+    trends = { ...GAINING, todayTracked: false };
+    await renderCard();
+    await screen.findByText(/^Last weighed /);
+    assert.equal(document.querySelector('.trend-icon'), null);
+  });
+
+  it('speaks the arrow and since when', async () => {
+    trends = {
+      ...GAINING,
+      points: GAINING.points.map((point, index) => ({
+        ...point,
+        date: `2026-06-${String(index + 1).padStart(2, '0')}`,
+        timestamp: `2026-06-${String(index + 1).padStart(2, '0')}T12:00:00.000Z`,
+      })),
+    };
+    await renderCard();
+    assert.ok(
+      await screen.findByRole('button', {
+        name: /gaining since (1 Jun|Jun 1)/,
+      }),
+    );
+  });
+
+  it('dates both ends of the chart', async () => {
+    trends = {
+      ...GAINING,
+      points: GAINING.points.map((point, index) => ({
+        ...point,
+        date: `2026-06-${String(index + 1).padStart(2, '0')}`,
+        timestamp: `2026-06-${String(index + 1).padStart(2, '0')}T12:00:00.000Z`,
+      })),
+      rangeEnd: '2026-06-15T18:00:00.000Z',
+    };
+    await renderCard();
+    assert.ok(await screen.findByText(/^(1 Jun|Jun 1)$/));
+    assert.ok(screen.getByText(/^(15 Jun|Jun 15)$/));
+  });
+
+  it('dates a chart of a single day once', async () => {
+    trends = {
+      ...TRENDS,
+      points: [
+        {
+          ...TRENDS.points[0],
+          date: '2026-06-15',
+          timestamp: '2026-06-15T12:00:00.000Z',
+        },
+      ],
+      rangeEnd: '2026-06-15T18:00:00.000Z',
+    };
+    await renderCard();
+    await screen.findByText('680 g above goal');
+    assert.ok(screen.getByText(/^(15 Jun|Jun 15)$/));
   });
 
   it('speaks a slow loss with the card', async () => {

@@ -16,6 +16,8 @@ export interface LitterVerdict {
   text: string;
   /** Outside her own range, so worth a look at the cat. */
   isOutside: boolean;
+  /** Nothing to report yet, so it is said small. */
+  isQuiet?: boolean;
 }
 
 export interface LitterTrust {
@@ -135,6 +137,7 @@ export function useLitterWording(petName: string) {
                 needed: summary.compare_after_days,
               }),
         isOutside: false,
+        isQuiet: true,
       };
     }
     if (

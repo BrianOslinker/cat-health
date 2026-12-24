@@ -3,9 +3,9 @@ import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { ArrowRight, Scale } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import UntrackedRegionOverlay from '@/components/charts/UntrackedRegionOverlay';
-import type { UntrackedIntervalDTO, WeightTrendPointDTO } from 'shared';
+import type { UntrackedIntervalDTO } from 'shared';
 
-import type { TrendTone, WeightTrend } from '../weightGoalModel';
+import type { TrendTone, WeighedDay, WeightTrend } from '../weightGoalModel';
 import './WeightTrendCard.css';
 
 export type WeightTrendCardState =
@@ -13,7 +13,8 @@ export type WeightTrendCardState =
   | { status: 'empty' }
   | {
       status: 'data';
-      points: WeightTrendPointDTO[];
+      /** Oldest first, at least one. */
+      days: WeighedDay[];
       /** Right edge of the plotted time range, in epoch ms. */
       rangeEnd: number;
       untrackedIntervals: UntrackedIntervalDTO[];
@@ -23,6 +24,9 @@ export type WeightTrendCardState =
       headerWeightLabel: string | null;
       /** Preformatted relative/short timestamp for the header weight. */
       timeLabel: string;
+      /** Preformatted dates of the chart's edges; no start when both are the same day. */
+      startLabel: string | null;
+      endLabel: string;
     };
 
 export interface WeightTrendCardViewProps {
@@ -163,47 +167,8 @@ function extendToChartEdge(
   return [...points, { ...last, x: chartWidth }];
 }
 
-interface DailyWeightPoint {
-  weight: number;
-  timestamp: string;
-}
-
-// Litterbox-triggered weigh-ins are noisy (litter debris, partial stance);
-// several can land on the same day and zigzag by tens of grams. Collapsing
-// each day to its median gives the curve one representative value per day
-// instead of every raw reading, which is what actually removes the zigzag —
-// no amount of curve smoothing can do it, since smoothing still has to pass
-// through every real value it's given.
-function aggregateDailyMedian(
-  points: WeightTrendPointDTO[],
-): DailyWeightPoint[] {
-  const byDate = new Map<string, WeightTrendPointDTO[]>();
-  for (const point of points) {
-    const bucket = byDate.get(point.date);
-    if (bucket) {
-      bucket.push(point);
-    } else {
-      byDate.set(point.date, [point]);
-    }
-  }
-
-  return [...byDate.values()].map((dayPoints) => {
-    const weights = [...dayPoints.map((p) => p.weight)].sort((a, b) => a - b);
-    const mid = Math.floor(weights.length / 2);
-    const median =
-      weights.length % 2 === 0
-        ? (weights[mid - 1] + weights[mid]) / 2
-        : weights[mid];
-
-    return {
-      weight: median,
-      timestamp: dayPoints[dayPoints.length - 1].timestamp,
-    };
-  });
-}
-
 function toChartPoints(
-  points: DailyWeightPoint[],
+  points: readonly WeighedDay[],
   rangeStart: number,
   rangeEnd: number,
   paddedMinWeight: number,
@@ -216,9 +181,8 @@ function toChartPoints(
       rangeEnd,
       CHART_WIDTH,
     ),
-    y:
-      (1 - (point.weight - paddedMinWeight) / paddedWeightRange) * CHART_HEIGHT,
-    weight: point.weight,
+    y: (1 - (point.grams - paddedMinWeight) / paddedWeightRange) * CHART_HEIGHT,
+    weight: point.grams,
     timestamp: point.timestamp,
   }));
 }
@@ -280,27 +244,29 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
         </CardHeader>
         <CardContent noPadding className="weight-chart-slot">
           <div className="weight-chart" aria-hidden />
+          <ChartDates start={null} end={'\u00a0'} />
         </CardContent>
       </Card>
     );
   }
 
   const {
-    points,
+    days,
     rangeEnd,
     untrackedIntervals,
     trend,
     headerWeightLabel,
     timeLabel,
+    startLabel,
+    endLabel,
   } = state;
 
-  const dailyPoints = aggregateDailyMedian(points);
   // Anchor the left edge to the first available reading rather than the fixed
   // lookback window, so the plotted line always reaches x=0 instead of leaving
   // a gap when history is shorter than the requested range.
-  const chartStart = new Date(dailyPoints[0].timestamp).getTime();
+  const chartStart = new Date(days[0].timestamp).getTime();
 
-  const weights = dailyPoints.map((point) => point.weight);
+  const weights = days.map((day) => day.grams);
   const minWeight = Math.min(...weights);
   const maxWeight = Math.max(...weights);
   const dataMidWeight = (minWeight + maxWeight) / 2;
@@ -311,7 +277,7 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
 
   const chartPoints = extendToChartEdge(
     toChartPoints(
-      dailyPoints,
+      days,
       chartStart,
       rangeEnd,
       paddedMinWeight,
@@ -390,9 +356,19 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
             fadeFromTop
           />
         </svg>
+        <ChartDates start={startLabel} end={endLabel} />
       </CardContent>
     </Card>
   );
 };
+
+function ChartDates({ start, end }: { start: string | null; end: string }) {
+  return (
+    <div className="weight-chart-dates">
+      <span>{start}</span>
+      <span>{end}</span>
+    </div>
+  );
+}
 
 export default WeightTrendCardView;

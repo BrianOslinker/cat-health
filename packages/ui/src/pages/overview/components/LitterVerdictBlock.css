@@ -18,6 +18,11 @@
     }
   }
 
+  &.litter-verdict-block--quiet .litter-verdict-title {
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+  }
+
   .litter-verdict-text {
     margin: var(--space-2xs) 0 0;
     font-size: var(--text-sm);
