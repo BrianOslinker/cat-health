@@ -126,6 +126,15 @@ describe('PetForm', () => {
     assert.equal(spies.submitted[0]?.presence, null);
   });
 
+  it('saves a pet that has no breed', async () => {
+    const user = userEvent.setup();
+    const spies = await renderPetForm({ ...MITTENS, breed: '' });
+
+    await user.type(screen.getByLabelText(/^Pet Name/), ' II');
+    await user.click(saveButton());
+    assert.equal(spies.submitted[0]?.pet.breed, '');
+  });
+
   it('counts a picked photo as a change', async () => {
     const user = userEvent.setup();
     await renderPetForm();

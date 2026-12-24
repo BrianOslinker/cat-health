@@ -277,7 +277,6 @@ const PetForm: React.FC<PetFormProps> = ({
                   placeholder={t('settings.breed_placeholder')}
                   disabled={busy}
                   rules={{
-                    required: t('settings.breed_required'),
                     maxLength: {
                       value: 50,
                       message: t('settings.breed_max'),

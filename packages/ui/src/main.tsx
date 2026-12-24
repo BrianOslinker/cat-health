@@ -14,6 +14,7 @@ import Health from './pages/health/Health.tsx';
 import Devices from './pages/devices/Devices.tsx';
 import DeviceDetails from './pages/devices/DeviceDetails.tsx';
 import DeviceAnnotationPage from './pages/devices/DeviceAnnotationPage.tsx';
+import NotFound from './pages/NotFound.tsx';
 import Settings from './pages/settings/Settings.tsx';
 import LanguageRegionPage from './pages/settings/LanguageRegionPage.tsx';
 import AddEditPetPage from './pages/settings/AddEditPetPage.tsx';
@@ -79,6 +80,7 @@ const router = createBrowserRouter(
         },
         { path: '/settings/foods/new', element: <AddEditFoodPage /> },
         { path: '/settings/foods/:id', element: <AddEditFoodPage /> },
+        { path: '*', element: <NotFound /> },
       ],
     },
   ],

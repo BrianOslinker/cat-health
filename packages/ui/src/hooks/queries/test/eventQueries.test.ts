@@ -49,6 +49,16 @@ function seedTrends(client: QueryClient) {
   client.setQueryData(['petEvents', 2], []);
 }
 
+const CAT_CARDS = [
+  ['weightTrends', 2, 15, 'UTC'],
+  ['weightStatus', 'UTC'],
+  ['litterboxTrends', 2, 'summary', 'UTC'],
+];
+
+function seedCatCards(client: QueryClient) {
+  for (const key of CAT_CARDS) client.setQueryData(key, []);
+}
+
 function isStale(client: QueryClient, key: unknown[]): boolean {
   return client.getQueryState(key)?.isInvalidated ?? false;
 }
@@ -77,6 +87,35 @@ describe('invalidateQueriesAfterEventPatch', () => {
     assert.equal(isStale(client, ['petEvents', 2]), true);
     assert.equal(isStale(client, ['foodTrends', 2]), false);
     assert.equal(isStale(client, ['waterTrends', 2]), false);
+  });
+
+  it('refreshes the weight and litter box cards for a visit', () => {
+    const client = makeClient();
+    seedCatCards(client);
+
+    invalidateQueriesAfterEventPatch(client, {
+      data: { type: 'litterbox_use' },
+    });
+
+    for (const key of CAT_CARDS) assert.equal(isStale(client, key), true);
+  });
+
+  it('spares the weight and litter box cards for a meal', () => {
+    const client = makeClient();
+    seedCatCards(client);
+
+    invalidateQueriesAfterEventPatch(client, PATCHED_MEAL);
+
+    for (const key of CAT_CARDS) assert.equal(isStale(client, key), false);
+  });
+
+  it('refreshes the weight and litter box cards after a delete', () => {
+    const client = makeClient();
+    seedCatCards(client);
+
+    invalidateQueriesAfterEventPatch(client);
+
+    for (const key of CAT_CARDS) assert.equal(isStale(client, key), true);
   });
 
   it('assumes the worst when handed no event — the delete path', () => {

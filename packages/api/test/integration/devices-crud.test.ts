@@ -16,6 +16,45 @@ import {
 } from '../helpers/testDb.ts';
 
 describe('devices API CRUD', () => {
+  describe('a device that does not exist', () => {
+    let ctx: TestDbContext;
+    let app: FastifyInstance;
+
+    before(async () => {
+      ctx = await createTestDb();
+      app = await createTestApp(ctx, {
+        integrationManager: createTestIntegrationManager(ctx.db),
+      });
+    });
+
+    after(async () => {
+      await app.close();
+      await destroyTestDb(ctx);
+    });
+
+    for (const { method, path, payload } of [
+      { method: 'GET', path: '', payload: undefined },
+      { method: 'PATCH', path: '', payload: { name: 'Hall box' } },
+      { method: 'PUT', path: '/camera', payload: { camera_id: 1, config: {} } },
+      {
+        method: 'POST',
+        path: '/litterbox-visits/reidentify',
+        payload: undefined,
+      },
+    ] as const) {
+      it(`answers ${method} ${path || '/'} with 404`, async () => {
+        const response = await app.inject({
+          method,
+          url: `/api/devices/99${path}`,
+          ...(payload && { payload }),
+        });
+
+        assert.equal(response.statusCode, 404);
+        assert.equal(response.json().message, 'Device 99 not found');
+      });
+    }
+  });
+
   describe('provider accounts', () => {
     let ctx: TestDbContext;
     let app: FastifyInstance;

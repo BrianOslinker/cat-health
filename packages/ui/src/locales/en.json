@@ -345,7 +345,6 @@
     "pet_name_max": "Pet name must be less than 50 characters",
     "breed": "Breed",
     "breed_placeholder": "Enter your pet's breed",
-    "breed_required": "Breed is required",
     "breed_max": "Breed must be less than 50 characters",
     "birth_date": "Birth Date",
     "deleting": "Deleting…",
@@ -617,6 +616,11 @@
       "delete_confirm": "Delete forever",
       "lifecycle_error": "Could not update the profile."
     }
+  },
+  "not_found": {
+    "title": "Page not found",
+    "text": "This address leads nowhere. The page may have moved.",
+    "go_to_overview": "Go to Overview"
   },
   "common": {
     "back": "Back",
@@ -1596,6 +1600,8 @@
     "kilograms": "{{weight}} kg",
     "set_goal": "Set a goal weight",
     "last_weighed": "Last weighed {{date}}",
+    "today_middle_one": "today, {{count}} weigh-in",
+    "today_middle_other": "today, middle of {{count}} weigh-ins",
     "alert_title": "Lost weight quickly",
     "alert_loss": "Down {{grams}} g ({{percent}}%) since {{date}}.",
     "alert_call_vet": "Call your vet.",

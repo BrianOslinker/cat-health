@@ -86,10 +86,18 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
     const headerWeightLabel =
       headerWeight == null ? null : formatWeight(headerWeight);
 
-    const timeLabel =
-      shown.date === todayKey
-        ? formatRelative(new Date(shown.timestamp), new Date())
-        : formatDate(new Date(shown.timestamp), 'short');
+    const weighInsToday = points.filter(
+      (point) => point.date === todayKey,
+    ).length;
+    const shownTime = () => {
+      if (shown.date !== todayKey) {
+        return formatDate(new Date(shown.timestamp), 'short');
+      }
+      /* The middle of several was not weighed at any one time. */
+      return weighInsToday > 1
+        ? t('weight_goal.today_middle', { count: weighInsToday })
+        : formatRelative(new Date(shown.timestamp), new Date());
+    };
 
     const startLabel = formatDayMonth(new Date(days[0].timestamp));
     const endLabel = formatDayMonth(new Date(rangeEnd));
@@ -126,7 +134,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       startLabel: startLabel === endLabel ? null : startLabel,
       endLabel,
       headerWeightLabel,
-      timeLabel,
+      timeLabel: shownTime(),
     };
   }
 

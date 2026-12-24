@@ -85,6 +85,9 @@ function heuristicFractionDigits(
   return undefined;
 }
 
+/** Devices send 32-bit floats, which are off by up to 6e-8 of their value. */
+const FLOAT32_TOLERANCE = 1e-6;
+
 /**
  * How many fractional digits a positive `step` implies (e.g. 0.05 → 2).
  */
@@ -97,7 +100,7 @@ export function decimalsImpliedByStep(step: number): number | undefined {
   let s = step;
   while (
     n < MAX_INFERRED_DECIMALS &&
-    Math.abs(s - Math.round(s)) > 1e-9 * Math.max(1, Math.abs(s))
+    Math.abs(s - Math.round(s)) > FLOAT32_TOLERANCE * s
   ) {
     s *= 10;
     n += 1;

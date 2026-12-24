@@ -178,12 +178,18 @@ export async function runProcedureStep(
   return data;
 }
 
+/** The most the API gives at once; a loose scale can record hundreds in a day. */
+const DEVICE_EVENTS_MAX = 5000;
+
 export async function getDeviceEvents(
   deviceId: number,
   startTime?: string,
   endTime?: string,
 ) {
-  const params: Record<string, unknown> = { device_id: deviceId };
+  const params: Record<string, unknown> = {
+    device_id: deviceId,
+    limit: DEVICE_EVENTS_MAX,
+  };
   if (startTime) {
     params.startTime = startTime;
   }

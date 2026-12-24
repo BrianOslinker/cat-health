@@ -69,9 +69,10 @@ export function applyServerEventToEventCaches(
  * Invalidate list queries that are not updated by {@link applyServerEventToEventCaches}.
  * Call `applyServerEventToEventCaches(queryClient, result)` first when you have the patched event body.
  *
- * The overview trend cards only move with intake data — a food patch moves
- * water too, through the moisture child — so other event types skip those
- * refetches. With no event in hand (a delete), assume either could have moved.
+ * The food and water cards only move with intake data — a food patch moves
+ * water too, through the moisture child — and the weight and litter box cards
+ * with everything but that. With no event in hand (a delete), assume any of
+ * them could have moved.
  */
 export function invalidateQueriesAfterEventPatch(
   queryClient: QueryClient,
@@ -83,6 +84,11 @@ export function invalidateQueriesAfterEventPatch(
   if (type == null || type === 'food_intake' || type === 'water_intake') {
     queryClient.invalidateQueries({ queryKey: ['foodTrends'] });
     queryClient.invalidateQueries({ queryKey: ['waterTrends'] });
+  }
+  if (type !== 'food_intake' && type !== 'water_intake') {
+    queryClient.invalidateQueries({ queryKey: ['weightTrends'] });
+    queryClient.invalidateQueries({ queryKey: ['weightStatus'] });
+    queryClient.invalidateQueries({ queryKey: ['litterboxTrends'] });
   }
 }
 
@@ -189,8 +195,7 @@ export function useAnalyzeLitterboxEvent() {
     mutationFn: (eventId: number) => analyzeLitterboxEvent(eventId),
     onSuccess: (data) => {
       applyServerEventToEventCaches(queryClient, data);
-      queryClient.invalidateQueries({ queryKey: ['deviceEvents'] });
-      queryClient.invalidateQueries({ queryKey: ['petEvents'] });
+      invalidateQueriesAfterEventPatch(queryClient, data);
     },
   });
 }

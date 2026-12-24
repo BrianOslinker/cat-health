@@ -170,6 +170,19 @@ describe('the weight card', () => {
     assert.ok(screen.getByText('6.50 kg'));
   });
 
+  it('gives the time of the only weigh-in of the day', async () => {
+    await renderCard();
+    assert.ok(await screen.findByText(/^today at /));
+  });
+
+  it('claims no single time for the middle of several weigh-ins', async () => {
+    const [point] = TRENDS.points;
+    trends = { ...TRENDS, points: [{ ...point, weight: 7130 }, point] };
+    await renderCard();
+    assert.ok(await screen.findByText('today, middle of 2 weigh-ins'));
+    assert.equal(screen.queryByText(/^today at /), null);
+  });
+
   it('suggests a vet when she is well below the goal', async () => {
     statuses = [statusOf({ goal_g: 7600 })];
     await renderCard();

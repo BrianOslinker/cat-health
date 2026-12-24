@@ -9,6 +9,7 @@ export type TileControlType = Extract<
   ResolvedControlType,
   { kind: 'boolean' | 'number' | 'enum' }
 >;
+import { roundEntityNumericValue } from '@/lib/formatSensorNumericDisplay';
 import { cn } from '@/lib/utils';
 import './ControlTile.css';
 
@@ -75,7 +76,11 @@ const ControlTile: React.FC<ControlTileProps> = ({
               value={typeof value === 'string' ? value : ''}
               min={type.min}
               max={type.max}
-              step={type.step ?? 'any'}
+              step={
+                type.step === undefined
+                  ? 'any'
+                  : roundEntityNumericValue(type.step, { step: type.step })
+              }
               placeholder={placeholder}
               onChange={(event) => onChange(event.target.value)}
               onInput={(event) =>

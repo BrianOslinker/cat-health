@@ -13,6 +13,13 @@ describe('decimalsImpliedByStep', () => {
     assert.equal(decimalsImpliedByStep(0.05), 2);
     assert.equal(decimalsImpliedByStep(0), undefined);
   });
+
+  it('reads a step sent as a 32-bit float', () => {
+    assert.equal(decimalsImpliedByStep(Math.fround(0.1)), 1);
+    assert.equal(decimalsImpliedByStep(Math.fround(0.05)), 2);
+    assert.equal(decimalsImpliedByStep(Math.fround(0.001)), 3);
+    assert.equal(decimalsImpliedByStep(Math.fround(2.55)), 2);
+  });
 });
 
 describe('formatSensorNumericDisplay', () => {
@@ -40,6 +47,13 @@ describe('roundEntityNumericValue', () => {
     assert.equal(
       roundEntityNumericValue(12.345, { accuracyDecimals: 2 }),
       12.35,
+    );
+  });
+
+  it('drops the digits a 32-bit float adds', () => {
+    assert.equal(
+      roundEntityNumericValue(Math.fround(4.4), { step: Math.fround(0.1) }),
+      4.4,
     );
   });
 });
