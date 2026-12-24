@@ -151,8 +151,11 @@
     "box_offline": "{{name}} offline since {{time}}.",
     "box_offline_unknown": "{{name}} is offline.",
     "box_scale_fault": "{{name}} has a scale fault, so visits may be missing.",
+    "box_scale_unsteady": "{{name}} has an unsteady scale, so weights may be wrong.",
     "box_scale_fault_detail": "Scale fault. Check the box on the Devices page.",
+    "box_scale_unsteady_detail": "Weights may be wrong. Check the box on the Devices page.",
     "box_status_scale_fault": "Scale fault",
+    "box_status_scale_unsteady": "Scale unsteady",
     "box_status_working": "Working",
     "box_status_offline": "Offline",
     "box_always_on": "Always on",
@@ -1616,7 +1619,6 @@
     "preview_below": "{{grams}} g below the current weight, {{weight}} kg",
     "preview_same": "Same as the current weight, {{weight}} kg",
     "save_error": "Could not save the goal weight. Try again.",
-    "pet_has_alert": "{{pet}}, lost weight quickly",
     "slow_loss_brief": "{{grams}} g ({{percent}}%) lower than around {{date}}. Worth mentioning to your vet."
   },
   "weight_page": {

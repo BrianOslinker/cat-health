@@ -99,6 +99,7 @@ function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
       name: box.name,
       working: box.working,
       scale_fault: box.scaleFault,
+      scale_unsteady: box.scaleUnsteady,
       last_seen: box.lastSeen?.toISOString() ?? null,
       sleeps: box.sleeps,
     })),

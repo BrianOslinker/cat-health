@@ -122,7 +122,6 @@ function Standing({ summary, wording }: SectionProps) {
           key: box.device_id,
           name: box.name,
           detail: wording.boxDetail(box),
-          working: box.working,
           status: wording.boxStatus(box),
         }))}
       >

@@ -78,10 +78,35 @@ export function unsteadySince(movements: readonly Date[]): Date | null {
   return start ?? null;
 }
 
-/**
- * Attach a warning to every litterbox in `devices`, in place, whose scale has
- * lately moved again and again with no cat on it.
- */
+/** Which of these litterboxes have a scale that has lately moved again and again with no cat on it. */
+export async function loadUnsteadyScales(
+  db: Kysely<Database>,
+  boxIds: readonly number[],
+  now: Date = new Date(),
+): Promise<Set<number>> {
+  if (boxIds.length === 0) return new Set();
+
+  const movements = await db
+    .selectFrom('event')
+    .select(['device_id', 'timestamp'])
+    .where('device_id', 'in', [...boxIds])
+    .where('timestamp', '>=', subHours(now, WARN_FOR_HOURS))
+    .where('timestamp', '<=', now)
+    .where(scaleMovementRow())
+    .orderBy('timestamp', 'asc')
+    .execute();
+
+  return new Set(
+    boxIds.filter((id) => {
+      const own = movements
+        .filter(({ device_id }) => device_id === id)
+        .map(({ timestamp }) => timestamp);
+      return unsteadySince(own) !== null;
+    }),
+  );
+}
+
+/** Attach a warning to every litterbox in `devices`, in place, whose scale is unsteady. */
 export async function attachUnsteadyScales(
   db: Kysely<Database>,
   devices: readonly {
@@ -91,26 +116,12 @@ export async function attachUnsteadyScales(
   }[],
 ): Promise<void> {
   const boxes = devices.filter(({ type }) => type === 'litterbox');
-  if (boxes.length === 0) return;
-
-  const movements = await db
-    .selectFrom('event')
-    .select(['device_id', 'timestamp'])
-    .where(
-      'device_id',
-      'in',
-      boxes.map(({ id }) => id),
-    )
-    .where('timestamp', '>=', subHours(new Date(), WARN_FOR_HOURS))
-    .where(scaleMovementRow())
-    .orderBy('timestamp', 'asc')
-    .execute();
-
+  const unsteady = await loadUnsteadyScales(
+    db,
+    boxes.map(({ id }) => id),
+  );
   for (const box of boxes) {
-    const own = movements
-      .filter(({ device_id }) => device_id === box.id)
-      .map(({ timestamp }) => timestamp);
-    if (unsteadySince(own) === null) continue;
+    if (!unsteady.has(box.id)) continue;
     box.signals = [
       ...(box.signals ?? []),
       flagSignal(

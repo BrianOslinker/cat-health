@@ -7,6 +7,7 @@ import i18n from 'i18next';
 import {
   createDefaultSettingsResponse,
   type GetPetResponseDTO,
+  type LitterSummaryResponseDTO,
   type WeightStatusDTO,
   type WeightTrendsResponseDTO,
 } from 'shared';
@@ -78,6 +79,7 @@ const SETTINGS = { ...createDefaultSettingsResponse(), timezone: 'UTC' };
 
 let statuses: WeightStatusDTO[] = [];
 let trends = TRENDS;
+let peeGaps: Record<string, LitterSummaryResponseDTO['long_pee_gap']> = {};
 
 /* Installed for the life of the process, so no request reaches the network. */
 apiClient.defaults.adapter = async (config) => {
@@ -85,6 +87,9 @@ apiClient.defaults.adapter = async (config) => {
   let data: unknown = trends;
   if (url.endsWith('/weight-status')) data = statuses;
   if (url.endsWith('/settings')) data = SETTINGS;
+  if (url.endsWith('/litter-summary')) {
+    data = { long_pee_gap: peeGaps[url] ?? null };
+  }
   return {
     data,
     status: 200,
@@ -99,6 +104,7 @@ const queryClients: QueryClient[] = [];
 beforeEach(() => {
   statuses = [statusOf()];
   trends = TRENDS;
+  peeGaps = {};
 });
 
 afterEach(() => {
@@ -322,7 +328,25 @@ describe('the pet switcher', () => {
   it('marks only the cat with a warning', async () => {
     statuses = [statusOf(), statusOf({ pet_id: 2, alert: ALERT })];
     await renderCard();
-    assert.ok(await screen.findByTitle('Milo, lost weight quickly'));
+    assert.ok(await screen.findByTitle('Milo: Lost weight quickly'));
     assert.ok(screen.getByTitle('Luna'));
+  });
+
+  it('marks a cat that has gone long without a pee', async () => {
+    peeGaps = { '/pets/2/litter-summary': { hours: 99 } };
+    await renderCard();
+    assert.ok(await screen.findByTitle('Milo: No pee recorded for 4 days'));
+    assert.ok(screen.getByTitle('Luna'));
+  });
+
+  it('names the missing pee before the lost weight', async () => {
+    statuses = [statusOf(), statusOf({ pet_id: 2, alert: ALERT })];
+    peeGaps = { '/pets/2/litter-summary': { hours: 99 } };
+    await renderCard();
+    assert.ok(
+      await screen.findByTitle(
+        'Milo: No pee recorded for 4 days. Lost weight quickly',
+      ),
+    );
   });
 });

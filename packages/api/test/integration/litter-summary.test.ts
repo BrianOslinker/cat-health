@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { addDays, startOfDay, subDays } from 'date-fns';
+import { addDays, startOfDay, subDays, subHours } from 'date-fns';
 import type { FastifyInstance } from 'fastify';
 import type {
   FountainSummaryResponseDTO,
@@ -312,6 +312,29 @@ describe('pet litter summary', () => {
       boxes.map((box) => box.working),
       [true, false],
     );
+  });
+
+  it('says which scale is unsteady without calling today incomplete', async () => {
+    await addBox('Still', 40);
+    const moving = await addBox('Moving', 30);
+    for (let i = 0; i < 10; i += 1) {
+      await insertLitterboxEvent(ctx.db, {
+        pet_id: null,
+        device_id: moving,
+        elimination_type: 'no_elimination',
+        below_cat_weight: true,
+        timestamp: subHours(new Date(), 1 + i / 60),
+      });
+    }
+    const { today_incomplete, boxes } = await summary();
+    assert.deepEqual(
+      boxes.map(({ working, scale_unsteady }) => [working, scale_unsteady]),
+      [
+        [true, false],
+        [true, true],
+      ],
+    );
+    assert.equal(today_incomplete, false);
   });
 
   it('lists a visit no cat was matched to, and counts it for none', async () => {

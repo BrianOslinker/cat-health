@@ -38,6 +38,7 @@ const BOX = {
   name: 'Hall box',
   working: true,
   scale_fault: false,
+  scale_unsteady: false,
   last_seen: NOW.toISOString(),
   sleeps: false,
 };
@@ -220,6 +221,23 @@ describe('LitterBoxCard', () => {
     assert.equal(screen.queryByText(/working/), null);
   });
 
+  it('names an unsteady scale instead of saying the boxes work', async () => {
+    summary = summaryOf({
+      boxes: [
+        BOX,
+        { ...BOX, device_id: 2, name: 'Attic box', scale_unsteady: true },
+      ],
+    });
+    await renderCard();
+    assert.ok(
+      await screen.findByText(
+        'Attic box has an unsteady scale, so weights may be wrong.',
+      ),
+    );
+    assert.equal(screen.queryByText(/boxes working/), null);
+    assert.ok(screen.getByText('No clear change in pees'));
+  });
+
   it('puts a long time without a pee ahead of a usual count', async () => {
     summary = summaryOf({ long_pee_gap: { hours: 75 } });
     await renderCard();
@@ -336,6 +354,13 @@ describe('LitterSummarySections', () => {
         'About 1.2 pees a day over the last 56 full days, up from 0.8. Worth mentioning to your vet, sooner if Milo is also drinking more or losing weight.',
       ),
     );
+  });
+
+  it('marks the box whose scale is unsteady', async () => {
+    summary = summaryOf({ boxes: [{ ...BOX, scale_unsteady: true }] });
+    await renderPage();
+    assert.ok(await screen.findByText('Scale unsteady'));
+    assert.equal(screen.queryByText('Working'), null);
   });
 
   it('counts the good days while it is learning', async () => {

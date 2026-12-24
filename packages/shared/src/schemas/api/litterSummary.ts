@@ -41,6 +41,8 @@ export const LitterBoxStateSchema = Type.Object({
   working: Type.Boolean(),
   /** In contact, but its scale keeps failing, so visits go unseen. */
   scale_fault: Type.Boolean(),
+  /** In contact, but its scale keeps moving with no cat on it, so weights may be wrong. */
+  scale_unsteady: Type.Boolean(),
   last_seen: orNull(Type.String({ format: 'date-time' })),
   /** Sleeps between check-ins rather than staying connected. */
   sleeps: Type.Boolean(),

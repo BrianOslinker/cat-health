@@ -8,6 +8,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import type { LitterBoxStateDTO, LitterSummaryResponseDTO } from 'shared';
 
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
+import { useLongPeeGapTitle } from '@/hooks/useLongPeeGapTitle';
 import { formatCalendarDate, parseCalendarDate } from '@/lib/utils';
 import type { TranslationKey } from '@/lib/translationKey';
 
@@ -75,6 +76,7 @@ const SMALL_PEE_HOURS = 48;
 /** The words the litter box card and its page share. */
 export function useLitterWording(petName: string) {
   const { t } = useTranslation();
+  const longPeeGapTitle = useLongPeeGapTitle();
   const { formatTime, formatDayMonth, formatNumber, dateFnsLocale, timezone } =
     useFormatters();
 
@@ -172,13 +174,10 @@ export function useLitterWording(petName: string) {
   };
 
   const longGap = (
-    { hours }: { hours: number | null },
+    gap: NonNullable<LitterSummaryResponseDTO['long_pee_gap']>,
     isIncomplete: boolean,
   ): LitterVerdict => ({
-    title:
-      hours === null
-        ? t('litter_box.never_title')
-        : t('litter_box.long_gap_title', { count: Math.floor(hours / 24) }),
+    title: longPeeGapTitle(gap),
     text: [
       ...(isIncomplete ? [t('litter_box.long_gap_incomplete')] : []),
       t('litter_box.long_gap_advice', { pet: petName }),
@@ -259,13 +258,14 @@ export function useLitterWording(petName: string) {
         ? []
         : [t('litter_box.unassigned_short', { count: unnamed })];
     const failing = boxes.filter((box) => !box.working);
-    if (failing.length > 0) {
-      return {
-        lines: [...failing.map(failure), ...missing],
-        isWorking: false,
-      };
-    }
-    if (missing.length > 0) return { lines: missing, isWorking: false };
+    const lines = [
+      ...failing.map(failure),
+      ...boxes
+        .filter(isUnsteady)
+        .map(({ name }) => t('litter_box.box_scale_unsteady', { name })),
+      ...missing,
+    ];
+    if (lines.length > 0) return { lines, isWorking: false };
     if (summary.today_incomplete) {
       /* The verdict says so itself unless a count that is off took its place. */
       return summary.verdict === 'fewer' || summary.verdict === 'more'
@@ -274,6 +274,9 @@ export function useLitterWording(petName: string) {
     }
     return { lines: [allWorking(boxes.length)], isWorking: true };
   };
+
+  const isUnsteady = ({ working, scale_unsteady }: LitterBoxStateDTO) =>
+    working && scale_unsteady;
 
   const failure = ({ name, last_seen, scale_fault }: LitterBoxStateDTO) => {
     if (scale_fault) return t('litter_box.box_scale_fault', { name });
@@ -290,6 +293,7 @@ export function useLitterWording(petName: string) {
 
   const boxDetail = (box: LitterBoxStateDTO) => {
     if (box.scale_fault) return t('litter_box.box_scale_fault_detail');
+    if (isUnsteady(box)) return t('litter_box.box_scale_unsteady_detail');
     if (box.last_seen === null) return t('litter_box.box_never');
     const time = formatMoment(box.last_seen);
     if (!box.working) return t('litter_box.box_no_contact', { time });
@@ -298,11 +302,22 @@ export function useLitterWording(petName: string) {
       : t('litter_box.box_always_on');
   };
 
-  const boxStatus = ({ working, scale_fault }: LitterBoxStateDTO) => {
-    if (working) return t('litter_box.box_status_working');
-    return scale_fault
-      ? t('litter_box.box_status_scale_fault')
-      : t('litter_box.box_status_offline');
+  const boxStatus = (box: LitterBoxStateDTO) => {
+    if (isUnsteady(box)) {
+      return {
+        label: t('litter_box.box_status_scale_unsteady'),
+        isFine: false,
+      };
+    }
+    if (box.working) {
+      return { label: t('litter_box.box_status_working'), isFine: true };
+    }
+    return {
+      label: box.scale_fault
+        ? t('litter_box.box_status_scale_fault')
+        : t('litter_box.box_status_offline'),
+      isFine: false,
+    };
   };
 
   return {

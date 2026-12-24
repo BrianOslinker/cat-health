@@ -153,8 +153,11 @@
     "box_offline": "{{name}}: offline din {{time}}.",
     "box_offline_unknown": "{{name}}: offline.",
     "box_scale_fault": "{{name}}: defecțiune cântar, pot lipsi vizite.",
+    "box_scale_unsteady": "{{name}}: cântar instabil, greutățile pot fi greșite.",
     "box_scale_fault_detail": "Defecțiune cântar. Verifică litiera în pagina Dispozitive.",
+    "box_scale_unsteady_detail": "Greutățile pot fi greșite. Verifică litiera în pagina Dispozitive.",
     "box_status_scale_fault": "Defecțiune cântar",
+    "box_status_scale_unsteady": "Cântar instabil",
     "box_status_working": "Funcționează",
     "box_status_offline": "Offline",
     "box_always_on": "Mereu pornită",
@@ -1556,7 +1559,6 @@
     "preview_below": "Cu {{grams}} g sub greutatea actuală, {{weight}} kg",
     "preview_same": "La fel ca greutatea actuală, {{weight}} kg",
     "save_error": "Greutatea țintă nu a putut fi salvată. Încearcă din nou.",
-    "pet_has_alert": "{{pet}}, a slăbit rapid",
     "slow_loss_brief": "Cu {{grams}} g ({{percent}}%) mai puțin decât în jur de {{date}}. Merită să-i spui veterinarului."
   },
   "weight_page": {

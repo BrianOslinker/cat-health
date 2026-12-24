@@ -1,5 +1,7 @@
 import {
+  queryOptions,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   keepPreviousData,
@@ -215,14 +217,25 @@ export function usePetLitterboxTrends(
 const LITTER_SUMMARY_REFRESH_MS = 5 * 60_000;
 
 /** Keyed under `litterboxTrends`, so whatever refreshes the visits refreshes this. */
-export function useLitterSummary(petId: number) {
-  const { timezone } = useRegionalPreferences();
-  return useQuery({
+const litterSummaryQuery = (petId: number, timezone: string) =>
+  queryOptions({
     queryKey: ['litterboxTrends', petId, 'summary', timezone],
     queryFn: () => getLitterSummary(petId, timezone),
     enabled: petId > 0,
     refetchInterval: LITTER_SUMMARY_REFRESH_MS,
   });
+
+export function useLitterSummary(petId: number) {
+  const { timezone } = useRegionalPreferences();
+  return useQuery(litterSummaryQuery(petId, timezone));
+}
+
+/** Each pet's summary in the order asked for, undefined until it is known. */
+export function useLitterSummaries(petIds: readonly number[]) {
+  const { timezone } = useRegionalPreferences();
+  return useQueries({
+    queries: petIds.map((petId) => litterSummaryQuery(petId, timezone)),
+  }).map(({ data }) => data);
 }
 
 export function useCreatePet() {

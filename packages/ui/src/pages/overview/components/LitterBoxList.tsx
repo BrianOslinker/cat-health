@@ -8,8 +8,7 @@ export interface LitterBoxRow {
   key: number;
   name: string;
   detail: string;
-  working: boolean;
-  status: string;
+  status: { label: string; isFine: boolean };
 }
 
 interface LitterBoxListProps extends React.ComponentProps<'ul'> {
@@ -28,13 +27,13 @@ const LitterBoxList = React.forwardRef<HTMLUListElement, LitterBoxListProps>(
           name={box.name}
           detail={box.detail}
           action={
-            <StatusPill variant={box.working ? 'neutral' : 'warn'}>
-              {box.working ? (
+            <StatusPill variant={box.status.isFine ? 'neutral' : 'warn'}>
+              {box.status.isFine ? (
                 <CircleCheck size={14} aria-hidden="true" />
               ) : (
                 <TriangleAlert size={14} aria-hidden="true" />
               )}
-              {box.status}
+              {box.status.label}
             </StatusPill>
           }
         />

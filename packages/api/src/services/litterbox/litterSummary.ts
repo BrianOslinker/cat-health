@@ -18,6 +18,7 @@ import {
   type LitterboxTrendEvent,
 } from './litterboxAnalytics.ts';
 import { COMPARE_AFTER_DAYS, comparePees } from './peeComparison.ts';
+import { loadUnsteadyScales } from './scaleMovement.ts';
 
 const SHOWN_DAYS = 14;
 /** How far back a last visit is looked for, when the boxes changed since. */
@@ -174,6 +175,11 @@ export async function loadLitterSummary(
   const isUnseen = lastPee === null && goodDays.length >= NEVER_SEEN_AFTER_DAYS;
   const longGapHours = longPeeGapHours(ownPees, now, away);
 
+  const unsteady = await loadUnsteadyScales(
+    db,
+    devices.map(({ id }) => id),
+    now,
+  );
   const boxes = await Promise.all(
     devices.map(async (device) => {
       const online = device.status === 'online';
@@ -183,6 +189,7 @@ export async function loadLitterSummary(
         name: device.name,
         working: online && !scaleFault,
         scaleFault,
+        scaleUnsteady: online && unsteady.has(device.id),
         lastSeen: device.last_seen === null ? null : new Date(device.last_seen),
         sleeps: device.provider === 'mqtt',
       };
