@@ -123,16 +123,28 @@ describe('BatteryHistoryCard', () => {
   it('leaves the wake-ups out until a day of them is known', async () => {
     show(history({ wakes: { lastDay: null, perDay: null } }));
 
-    await screen.findByText('Details');
-    assert.equal(screen.queryByRole('table', { hidden: true }), null);
+    await screen.findByText('61.0%', { selector: 'strong' });
+    assert.equal(screen.queryByText('What uses the battery'), null);
   });
 
-  it('keeps the voltage under the details', async () => {
+  it('draws no voltage for a box that gives its level', async () => {
     show(history());
 
-    const details = (await screen.findByText('Details')).closest('details');
-    assert.equal(details?.open, false);
-    assert.ok(details?.querySelector('[aria-label$="4.10 V to 3.85 V"]'));
+    await screen.findByText('61.0%', { selector: 'strong' });
+    assert.equal(document.querySelector('[aria-label*=" V to "]'), null);
+  });
+
+  it('draws the voltage of a box that gives no level', async () => {
+    const { points, latest } = history();
+    show(
+      history({
+        points: points.map((point) => ({ ...point, percent: null })),
+        latest: latest && { ...latest, percent: null },
+      }),
+    );
+
+    await screen.findByText('3.85 V', { selector: 'strong' });
+    assert.ok(document.querySelector('[aria-label$="4.10 V to 3.85 V"]'));
   });
 
   it('reads out the point the arrow keys land on', async () => {
@@ -156,14 +168,11 @@ describe('BatteryHistoryCard', () => {
     assert.equal(screen.queryByText(/^Estimate/), null);
   });
 
-  it('folds away that it is too soon for a number of days', async () => {
+  it('says when it is too soon for a number of days', async () => {
     show(history({ daysLeft: null }));
 
-    const fold = (await screen.findByText('Too soon to estimate')).closest(
-      'details',
-    );
-    assert.equal(fold?.open, false);
-    assert.match(fold?.textContent ?? '', /after a few days and a 5% drop/);
+    const note = await screen.findByText(/^Too soon to say/);
+    assert.equal(note.closest('details'), null);
   });
 
   it('says to charge a nearly empty battery whose pace is unknown', async () => {

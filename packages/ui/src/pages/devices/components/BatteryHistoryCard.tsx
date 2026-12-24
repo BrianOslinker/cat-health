@@ -181,6 +181,35 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     return { from, now, edge, spoken };
   };
 
+  /** For a box without a gauge, whose volts are all there is to draw. */
+  const voltageChart = (history: GetBatteryHistoryResponseDTO) => {
+    const { from, now, edge, spoken } = spanOf(history);
+    const voltages = history.points.map(
+      (point): TimePoint => ({ at: Date.parse(point.at), value: point.volts }),
+    );
+    return (
+      <div className="battery-history-card-chart">
+        <TimeLineChart
+          points={voltages}
+          from={from}
+          to={now}
+          ticks={VOLT_TICKS.map((value) => ({
+            value,
+            label: volts(value, 1),
+          }))}
+          gapMs={history.gapMs}
+          spoken={spoken(t('battery_history.voltage'), voltages, (value) =>
+            volts(value, 2),
+          )}
+        />
+        <div className="battery-history-card-axis" aria-hidden="true">
+          <span>{edge(from)}</span>
+          <span>{edge(now)}</span>
+        </div>
+      </div>
+    );
+  };
+
   const rangeControl = (
     <SegmentedControl
       aria-label={t('battery_history.range')}
@@ -264,14 +293,15 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
           {expected && <span>{expected}</span>}
         </p>
         {!expected && (
-          <Fold title={t('battery_history.too_soon')} isQuiet>
-            <p>{t('battery_history.days_left_unknown')}</p>
-          </Fold>
+          <p className="battery-history-card-note">
+            {t('battery_history.too_soon')}
+          </p>
         )}
         {data.drain && (
           <p className="battery-history-card-note">{drain(data)}</p>
         )}
         {hasRanges && rangeControl}
+        {levels.length === 0 && voltageChart(data)}
         {levels.length > 0 && (
           <div className="battery-history-card-chart">
             <p className="battery-history-card-reading">{reading}</p>
@@ -317,46 +347,18 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     );
   };
 
-  const details = (history: GetBatteryHistoryResponseDTO) => {
-    const { from, now, edge, spoken } = spanOf(history);
-    const voltages = history.points.map(
-      (point): TimePoint => ({ at: Date.parse(point.at), value: point.volts }),
-    );
-    return (
-      <Fold
-        title={t('battery_history.details')}
-        open={levelsOf(history).length === 0}
-        isQuiet
-      >
-        {wakeTable(history)}
-        <h3>{t('battery_history.voltage')}</h3>
-        <TimeLineChart
-          points={voltages}
-          from={from}
-          to={now}
-          ticks={VOLT_TICKS.map((value) => ({
-            value,
-            label: volts(value, 1),
-          }))}
-          gapMs={history.gapMs}
-          spoken={spoken(t('battery_history.voltage'), voltages, (value) =>
-            volts(value, 2),
-          )}
-        />
-        <div className="battery-history-card-axis" aria-hidden="true">
-          <span>{edge(from)}</span>
-          <span>{edge(now)}</span>
-        </div>
-      </Fold>
-    );
-  };
+  const wakes = data && data.points.length > 0 ? wakeTable(data) : null;
 
   return (
     <section className="battery-history-card">
       <SectionHeader size="compact">{t('battery_history.title')}</SectionHeader>
       <Card>
         <CardContent>{content()}</CardContent>
-        {data && data.points.length > 0 && details(data)}
+        {wakes && (
+          <Fold title={t('battery_history.uses')} isQuiet>
+            {wakes}
+          </Fold>
+        )}
       </Card>
     </section>
   );

@@ -45,16 +45,6 @@
     border-top: 1px solid var(--color-border);
   }
 
-  .card-content > .fold {
-    margin: calc(-1 * var(--space-xs)) calc(-1 * var(--card-padding))
-      var(--space-sm);
-  }
-
-  h3 {
-    margin: var(--space-md) 0;
-    font-size: var(--text-sm);
-  }
-
   .battery-history-card-wakes {
     width: 100%;
     border-collapse: collapse;
