@@ -7,6 +7,7 @@ import type { GetPetResponseDTO, LitterSummaryResponseDTO } from 'shared';
 import EventDetailsModal from '@/components/events/EventDetailsModal';
 import { Button } from '@/components/ui/Button';
 import { Card, CardTitle } from '@/components/ui/Card';
+import { Fold } from '@/components/ui/Fold';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useEvent } from '@/hooks/queries/eventQueries';
 import { useLitterSummary } from '@/hooks/queries/petQueries';
@@ -18,6 +19,7 @@ import LitterDayGrid from './LitterDayGrid';
 import LitterLastVisits from './LitterLastVisits';
 import LitterVerdictBlock from './LitterVerdictBlock';
 import LitterVetNotice from './LitterVetNotice';
+import LitterWarning from './LitterWarning';
 import PeeAmountChart from './PeeAmountChart';
 import './LitterSummarySections.css';
 
@@ -38,13 +40,18 @@ const LitterSummarySections: React.FC<{ pet: GetPetResponseDTO }> = ({
   const { data: summary, error } = useLitterSummary(pet.id);
   const wording = useLitterWording(pet.name);
   const vetRef = React.useRef<HTMLElement>(null);
+  const isVetAsked = hash === `#${VET_ANCHOR}`;
+  const isVetDue =
+    summary !== undefined &&
+    (summary.long_pee_gap !== null ||
+      wording.smallPeeWarning(summary) !== null);
   const isSettled = summary !== undefined || error !== null;
 
   React.useEffect(() => {
-    if (isSettled && hash === `#${VET_ANCHOR}`) {
+    if (isSettled && isVetAsked) {
       vetRef.current?.scrollIntoView({ block: 'center' });
     }
-  }, [hash, isSettled]);
+  }, [isVetAsked, isSettled]);
 
   return (
     <div className="litter-summary-sections">
@@ -61,9 +68,16 @@ const LitterSummarySections: React.FC<{ pet: GetPetResponseDTO }> = ({
         <LitterVetNotice
           id={VET_ANCHOR}
           ref={vetRef}
-          question={t('litter_box.vet_question')}
-          action={t('litter_box.vet_action')}
-          detail={t('litter_box.vet_detail')}
+          isOpen={isVetAsked || isVetDue}
+          brief={{
+            question: t('litter_box.vet_line'),
+            action: t('litter_box.vet_action_brief'),
+          }}
+          full={{
+            question: t('litter_box.vet_question'),
+            action: t('litter_box.vet_action'),
+            detail: t('litter_box.vet_detail'),
+          }}
         />
         {summary && <DaysCard summary={summary} wording={wording} />}
       </div>
@@ -82,28 +96,39 @@ function Standing({ summary, wording }: SectionProps) {
   const { t } = useTranslation();
   const verdict = wording.verdict(summary);
   const compared = wording.comparison(summary);
+  const small = wording.smallPeeWarning(summary);
+  const today = wording.today(summary);
+  const hasBoxes = summary.boxes.length > 0;
 
   return (
     <>
       <div className="litter-summary-verdict">
-        <LitterVerdictBlock
-          heading={verdict.title}
-          level={2}
-          text={verdict.text}
-          today={wording.today(summary)}
-          isOutside={verdict.isOutside}
-          isQuiet={verdict.isQuiet}
-        />
-        {summary.boxes.length > 0 && summary.long_pee_gap && (
+        {verdict && (
+          <LitterVerdictBlock
+            heading={verdict.title}
+            level={2}
+            text={verdict.text}
+            today={today}
+            isOutside={verdict.isOutside}
+          />
+        )}
+        {small && <LitterWarning {...small} />}
+        {hasBoxes && summary.long_pee_gap && !compared.isQuiet && (
           <p className="litter-summary-note">{compared.text}</p>
         )}
-        {summary.first_estimate_on !== null && (
-          <p className="litter-summary-note">
-            {t('litter_box.learning_due', {
-              date: wording.formatDay(summary.first_estimate_on),
-            })}
-          </p>
+        {hasBoxes && compared.isQuiet && (
+          <Fold title={compared.title} isQuiet>
+            <p className="litter-summary-note">{compared.text}</p>
+            {summary.first_estimate_on !== null && (
+              <p className="litter-summary-note">
+                {t('litter_box.learning_due', {
+                  date: wording.formatDay(summary.first_estimate_on),
+                })}
+              </p>
+            )}
+          </Fold>
         )}
+        {!verdict && today && <p className="litter-summary-today">{today}</p>}
       </div>
       <LitterLastVisits
         pee={{

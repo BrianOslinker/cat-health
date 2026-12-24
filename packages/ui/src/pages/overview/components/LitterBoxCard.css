@@ -30,38 +30,6 @@
     color: var(--color-text-light);
   }
 
-  .litter-box-card-warning {
-    display: flex;
-    gap: var(--space-xs);
-    padding: var(--space-sm);
-    border-radius: var(--radius-lg);
-    background: color-mix(
-      in srgb,
-      var(--color-warning) 12%,
-      var(--color-surface)
-    );
-    font-size: var(--text-sm);
-    font-weight: var(--font-semibold);
-
-    svg {
-      flex: none;
-      color: color-mix(
-        in srgb,
-        var(--color-warning) var(--glyph-ink),
-        var(--color-text)
-      );
-    }
-
-    p {
-      margin: 0;
-    }
-
-    .litter-box-card-advice {
-      margin-top: var(--space-2xs);
-      font-weight: var(--font-normal);
-    }
-  }
-
   .litter-box-card-vet {
     display: flex;
     align-items: center;

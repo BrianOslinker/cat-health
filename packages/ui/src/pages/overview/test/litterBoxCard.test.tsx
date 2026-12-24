@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { MemoryRouter } from 'react-router';
@@ -112,7 +112,7 @@ afterEach(() => {
   for (const client of queryClients.splice(0)) client.clear();
 });
 
-async function renderLitter(node: React.ReactNode) {
+async function renderLitter(node: React.ReactNode, path = '/') {
   await ensureTestI18n();
   i18n.addResourceBundle('en', 'translation', en, true, true);
   const client = new QueryClient({
@@ -133,7 +133,7 @@ async function renderLitter(node: React.ReactNode) {
             error: null,
           }}
         >
-          <MemoryRouter>{node}</MemoryRouter>
+          <MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>
         </PetContext.Provider>
       </RegionalPreferencesProvider>
     </QueryClientProvider>,
@@ -141,7 +141,14 @@ async function renderLitter(node: React.ReactNode) {
 }
 
 const renderCard = () => renderLitter(<LitterBoxCard petId={1} />);
-const renderPage = () => renderLitter(<LitterSummarySections pet={MILO} />);
+const renderPage = (path?: string) =>
+  renderLitter(<LitterSummarySections pet={MILO} />, path);
+
+function vetNotice() {
+  const notice = document.querySelector<HTMLDetailsElement>('#vet details');
+  assert.ok(notice);
+  return notice;
+}
 
 describe('LitterBoxCard', () => {
   it('gives the last eight weeks beside the time before', async () => {
@@ -356,10 +363,28 @@ describe('LitterBoxCard', () => {
     assert.equal(screen.queryByText('none recorded today'), null);
   });
 
-  it('leaves the days to the page', async () => {
+  it('draws a week and today without a key on a quiet week', async () => {
+    summary = summaryOf({
+      boxes_changed_on: format(subDays(NOW, 3), 'yyyy-MM-dd'),
+    });
     await renderCard();
-    await screen.findByText('No clear change in pees');
-    assert.equal(screen.queryByRole('img'), null);
+    const grid = await screen.findByRole('img', { name: /^Today so far/ });
+    assert.equal(grid.querySelectorAll('.litter-day-grid-column').length, 8);
+    assert.equal(grid.querySelector('.boxes-changed'), null);
+    assert.equal(document.querySelector('.litter-day-grid-legend'), null);
+  });
+
+  it('explains the marks that say a day cannot be read as it stands', async () => {
+    const { days } = summaryOf();
+    summary = summaryOf({
+      days: days.map((day, index) =>
+        index === 10 ? { ...day, tracked: false } : day,
+      ),
+      small_pees: [subDays(NOW, 5).toISOString()],
+    });
+    await renderCard();
+    assert.ok(await screen.findByText('not fully recorded'));
+    assert.ok(screen.getByText('little or nothing left, not counted'));
   });
 
   it('tells 33 hours from a day', async () => {
@@ -398,11 +423,41 @@ describe('LitterSummarySections', () => {
     );
   });
 
-  it('says when to call a vet, and mentions small pees', async () => {
+  it('says when to call a vet in a line, with the rest folded', async () => {
+    await renderPage();
+    await screen.findByText('No clear change in pees');
+    assert.equal(vetNotice().open, false);
+    const line = vetNotice().querySelector('summary')?.textContent;
+    assert.match(line ?? '', /Straining, little or no pee\? Call a vet now\./);
+  });
+
+  it('opens the vet notice for whoever followed the card to it', async () => {
+    await renderPage('/overview/litterbox#vet');
+    await screen.findByText('No clear change in pees');
+    assert.equal(vetNotice().open, true);
+  });
+
+  it('opens the vet notice when it has been long without a pee', async () => {
+    summary = summaryOf({ long_pee_gap: { hours: 75 } });
+    await renderPage();
+    await screen.findByText('No pee recorded for 3 days');
+    assert.equal(vetNotice().open, true);
+  });
+
+  it('warns of small pees as the card does, and opens the vet notice', async () => {
     summary = summaryOf({ ...LEARNING, small_pees: [NOW.toISOString()] });
     await renderPage();
     assert.ok(await screen.findByText(/left little or no pee\.$/));
-    assert.ok(screen.getByText('Call a vet now, day or night.'));
+    assert.ok(screen.getByText(/^Watch Milo in the box/));
+    assert.equal(vetNotice().open, true);
+  });
+
+  it('leaves the vet notice folded for small pees of last week', async () => {
+    summary = summaryOf({ small_pees: [subDays(NOW, 5).toISOString()] });
+    await renderPage();
+    await screen.findByText('No clear change in pees');
+    assert.equal(screen.queryByText(/^Watch Milo/), null);
+    assert.equal(vetNotice().open, false);
   });
 
   it('marks the box whose scale is unsteady', async () => {
@@ -412,15 +467,26 @@ describe('LitterSummarySections', () => {
     assert.equal(screen.queryByText('Working'), null);
   });
 
-  it('counts the good days while it is learning', async () => {
-    summary = summaryOf({
-      verdict: 'learning',
-      good_days: 5,
-      recent_pees: null,
-      usual_pees_per_day: null,
-    });
+  it('folds the learning under its title, and keeps today in sight', async () => {
+    summary = summaryOf({ ...LEARNING, first_estimate_on: '2027-02-18' });
     await renderPage();
-    assert.ok(await screen.findByText(/5 of 56 full days so far/));
+    const fold = (await screen.findByText('Too soon to compare')).closest(
+      'details',
+    );
+    assert.ok(fold);
+    assert.equal(fold.open, false);
+    assert.ok(within(fold).getByText(/5 of 56 full days so far/));
+    assert.ok(within(fold).getByText(/^First estimate from/));
+    const today = screen.getByText('Today so far: no pee recorded');
+    assert.equal(fold.contains(today), false);
+  });
+
+  it('keeps an incomplete day out of the fold while it is learning', async () => {
+    summary = summaryOf({ ...LEARNING, today_incomplete: true });
+    await renderPage();
+    const title = await screen.findByText('Today is incomplete');
+    assert.equal(title.closest('details'), null);
+    assert.equal(screen.getAllByText(/5 of 56 full days so far/).length, 1);
   });
 
   it('shows a visit that left next to nothing instead of no visit', async () => {

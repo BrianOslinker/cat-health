@@ -14,8 +14,15 @@ type GridWording = Pick<
   'columns' | 'peeLabel' | 'poopLabel' | 'spoken' | 'legend'
 >;
 
-/** The last `count` days of a summary as the day grid draws and speaks them. */
-export function useLitterDayColumns(count: number) {
+/**
+ * The last `count` days of a summary as the day grid draws and speaks them.
+ * The brief grid leaves out the change of boxes, and the key to the dashes: it
+ * is for a glance, and the page has room for both.
+ */
+export function useLitterDayColumns(
+  count: number,
+  length: 'full' | 'brief' = 'full',
+) {
   const { t } = useTranslation();
   const { formatDayMonth, timezone } = useFormatters();
 
@@ -38,7 +45,7 @@ export function useLitterDayColumns(count: number) {
         smallPees: smallPeesOn(day.date),
         tracked: day.tracked,
         isToday: index === shown.length - 1,
-        boxesChanged: day.date === boxes_changed_on,
+        boxesChanged: length === 'full' && day.date === boxes_changed_on,
         footer: formatInTimeZone(
           parseCalendarDate(day.date, timezone),
           timezone,
@@ -78,10 +85,14 @@ export function useLitterDayColumns(count: number) {
           : []),
       ].join(' '),
       legend: {
-        none: t('litter_box.legend_none'),
+        ...(length === 'full'
+          ? {
+              none: t('litter_box.legend_none'),
+              boxesChanged: t('litter_box.legend_boxes_changed'),
+            }
+          : {}),
         small: t('litter_box.legend_uncertain'),
         untracked: t('litter_box.legend_untracked'),
-        boxesChanged: t('litter_box.legend_boxes_changed'),
       },
     };
   };

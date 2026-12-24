@@ -21,12 +21,12 @@ interface LitterDayGridProps extends React.ComponentProps<'div'> {
   poopLabel: string;
   /** The whole grid in words. */
   spoken: string;
-  /** Only the marks that appear; an absent one is null. */
+  /** The marks to explain; of these only the ones that appear are. */
   legend: {
-    none: string;
+    none?: string;
     small: string;
     untracked: string;
-    boxesChanged: string;
+    boxesChanged?: string;
   };
 }
 
@@ -40,9 +40,17 @@ const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
     ref,
   ) => {
     const pastColumns = columns.filter((column) => !column.isToday);
-    const hasNone = pastColumns.some(
-      (column) => column.pees + column.smallPees === 0 || column.poops === 0,
-    );
+    const hasNone =
+      legend.none !== undefined &&
+      pastColumns.some(
+        (column) => column.pees + column.smallPees === 0 || column.poops === 0,
+      );
+    const hasSmall = columns.some((column) => column.smallPees > 0);
+    const hasUntracked = columns.some((column) => !column.tracked);
+    const hasBreak =
+      legend.boxesChanged !== undefined &&
+      columns.some((column) => column.boxesChanged);
+    const hasLegend = hasNone || hasSmall || hasUntracked || hasBreak;
     return (
       <div className={cn('litter-day-grid', className)} ref={ref} {...props}>
         <div className="litter-day-grid-plot" role="img" aria-label={spoken}>
@@ -81,29 +89,31 @@ const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
             </div>
           ))}
         </div>
-        <div className="litter-day-grid-legend" aria-hidden="true">
-          {hasNone && (
-            <span>
-              <i className="litter-day-grid-none" /> {legend.none}
-            </span>
-          )}
-          {columns.some((column) => column.smallPees > 0) && (
-            <span>
-              <i className="litter-day-grid-mark small" /> {legend.small}
-            </span>
-          )}
-          {columns.some((column) => !column.tracked) && (
-            <span>
-              <i className="litter-day-grid-key untracked-pattern" />{' '}
-              {legend.untracked}
-            </span>
-          )}
-          {columns.some((column) => column.boxesChanged) && (
-            <span>
-              <i className="litter-day-grid-break" /> {legend.boxesChanged}
-            </span>
-          )}
-        </div>
+        {hasLegend && (
+          <div className="litter-day-grid-legend" aria-hidden="true">
+            {hasNone && (
+              <span>
+                <i className="litter-day-grid-none" /> {legend.none}
+              </span>
+            )}
+            {hasSmall && (
+              <span>
+                <i className="litter-day-grid-mark small" /> {legend.small}
+              </span>
+            )}
+            {hasUntracked && (
+              <span>
+                <i className="litter-day-grid-key untracked-pattern" />{' '}
+                {legend.untracked}
+              </span>
+            )}
+            {hasBreak && (
+              <span>
+                <i className="litter-day-grid-break" /> {legend.boxesChanged}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     );
   },

@@ -1,12 +1,14 @@
 import * as React from 'react';
 import { Link } from 'react-router';
-import { ChevronRight, TriangleAlert } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Card, CardAction, CardHeader, CardTitle } from '@/components/ui/Card';
-import type { LitterVerdict, LitterWarning } from '../useLitterWording';
+import type { LitterVerdict, LitterWarningWords } from '../useLitterWording';
+import LitterDayGrid, { type LitterDayGridProps } from './LitterDayGrid';
 import LitterLastVisits, {
   type LitterLastVisitsProps,
 } from './LitterLastVisits';
 import LitterVerdictBlock from './LitterVerdictBlock';
+import LitterWarning from './LitterWarning';
 import './LitterBoxCard.css';
 
 export type LitterBoxCardState =
@@ -15,8 +17,9 @@ export type LitterBoxCardState =
   | {
       status: 'data';
       verdict: LitterVerdict | null;
-      warnings: LitterWarning[];
+      warnings: LitterWarningWords[];
       lastVisits: Pick<LitterLastVisitsProps, 'pee' | 'poop'>;
+      grid: Omit<LitterDayGridProps, 'className'>;
     };
 
 export interface LitterBoxCardViewProps {
@@ -72,9 +75,10 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
           />
         )}
         {state.warnings.map((warning) => (
-          <Warning key={warning.lines.join()} {...warning} />
+          <LitterWarning key={warning.lines.join()} {...warning} />
         ))}
         <LitterLastVisits {...state.lastVisits} />
+        <LitterDayGrid {...state.grid} />
       </div>
     )}
     <Link className="litter-box-card-vet" to={`${DETAILS_PATH}#vet`}>
@@ -85,19 +89,5 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
     </Link>
   </Card>
 );
-
-function Warning({ lines, advice }: LitterWarning) {
-  return (
-    <div className="litter-box-card-warning">
-      <TriangleAlert size={18} aria-hidden="true" />
-      <div>
-        {lines.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-        {advice && <p className="litter-box-card-advice">{advice}</p>}
-      </div>
-    </div>
-  );
-}
 
 export default LitterBoxCardView;
