@@ -12,7 +12,9 @@ export function showBanner(scene: Scene): void {
   banner.className = 'demo-banner';
   const text = document.createElement('span');
   text.setAttribute('role', 'status');
-  text.textContent = "Demo, made-up cats. Changes aren't saved.";
+  const name = document.createElement('strong');
+  name.textContent = 'Demo';
+  text.append(name, ", made-up cats. Changes aren't saved.");
   banner.append(text, sceneMenu(scene));
   if (SOURCE_URL) {
     const link = document.createElement('a');
@@ -32,7 +34,7 @@ function sceneMenu(scene: Scene): HTMLElement {
   );
   menu.addEventListener('change', () => changeScene(menu.value));
   const label = document.createElement('label');
-  label.append('Show: ', menu);
+  label.append('Try another scene: ', menu);
   return label;
 }
 

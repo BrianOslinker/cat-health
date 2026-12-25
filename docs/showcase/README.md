@@ -4,7 +4,7 @@ I run Pet Assistant for two cats with two litter boxes. This branch is my versio
 your own way.
 
 **[Try the demo](https://brianoslinker.github.io/cat-health/)**: the real screens with two made-up cats, Biscuit and Pepper. Nothing is
-saved. **Show**, in the dark strip at the top, picks what is going on:
+saved. **Try another scene**, in the dark strip at the top, picks what is going on:
 
 - [Health changes](https://brianoslinker.github.io/cat-health/?scene=health), where it starts: Biscuit is losing weight quickly and leaves very little in the box; Pepper's
   changes are slow.
@@ -132,7 +132,7 @@ The messages are described in [`device-signals.md`](../device-signals.md), [`int
 
 ## Small fixes that stand alone
 
-These apply to `1731eab` without the rest:
+These cherry-pick onto `1731eab` without the rest:
 
 - [`df88998`](https://github.com/BrianOslinker/cat-health/commit/df889985): read litter box traces past single garbled readings, and
   when something was on the box before the cat.
@@ -150,7 +150,7 @@ Two you already have, one way or another:
 It is the normal interface reading saved answers. `npm run build:demo` fills a temporary database, runs the real server with pretend
 devices, saves every answer, and builds a site of plain files. The normal build contains none of it.
 
-Each choice under **Show** is a recording of its own, so its pages agree with each other. The recorder stops if one warns of more, or
+Each scene is a recording of its own, so its pages agree with each other. The recorder stops if one warns of more, or
 of less, than it should.
 
 Code: [`record-demo`](../../packages/api/src/scripts/record-demo), [`ui/src/demo`](../../packages/ui/src/demo),
