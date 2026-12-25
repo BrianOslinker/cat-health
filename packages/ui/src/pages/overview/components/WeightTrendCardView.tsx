@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { Card, CardContent } from '@/components/ui/Card';
-import { ArrowRight, Scale } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Scale } from 'lucide-react';
 import {
   createSmoothAreaPath,
   createSmoothLinePath,
@@ -9,9 +8,10 @@ import {
 import UntrackedRegionOverlay from '@/components/charts/UntrackedRegionOverlay';
 import type { UntrackedIntervalDTO } from 'shared';
 
-import type { WeighedDay, WeightTrend } from '../weightGoalModel';
+import type { WeighedDay } from '../weightGoalModel';
 import CardDetailsLink from './CardDetailsLink';
 import OverviewCardHeader from './OverviewCardHeader';
+import WeightReading, { type WeightTrendReading } from './WeightReading';
 import './WeightTrendCard.css';
 
 export type WeightTrendCardState =
@@ -25,9 +25,7 @@ export type WeightTrendCardState =
       rangeEnd: number;
       untrackedIntervals: UntrackedIntervalDTO[];
       /** Which way the charted days went, said beside the weight; null leaves it out. */
-      trend: { direction: WeightTrend; label: string; spoken: string } | null;
-      /** The chart in words. */
-      spokenChart: string;
+      trend: WeightTrendReading | null;
       /** Preformatted header weight (e.g. "4.20 kg"), or null when untracked. */
       headerWeightLabel: string | null;
       /** Preformatted relative/short timestamp for the header weight. */
@@ -133,9 +131,12 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
     return (
       <Card className="weight-trend-card">
         {header}
-        <div className="weight-trend-info">
-          <div className="weight-value">{placeholder}</div>
-        </div>
+        <WeightReading
+          weight={null}
+          placeholder={placeholder}
+          trend={null}
+          time=""
+        />
         {goal}
         <CardContent noPadding empty className="weight-chart-slot">
           <p>{emptyLabel}</p>
@@ -148,8 +149,13 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
     return (
       <Card className="weight-trend-card" isLoading>
         {header}
-        <div className="weight-trend-info" aria-hidden>
-          <div className="weight-value">{placeholder}</div>
+        <div aria-hidden>
+          <WeightReading
+            weight={null}
+            placeholder={placeholder}
+            trend={null}
+            time=""
+          />
         </div>
         <CardContent noPadding className="weight-chart-slot">
           <div className="weight-chart" aria-hidden />
@@ -164,7 +170,6 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
     rangeEnd,
     untrackedIntervals,
     trend,
-    spokenChart,
     headerWeightLabel,
     timeLabel,
     startLabel,
@@ -201,31 +206,15 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
   return (
     <Card className="weight-trend-card">
       {header}
-      <div className="weight-trend-info">
-        <div
-          className={cn('weight-value', {
-            'weight-value--untracked': headerWeightLabel == null,
-          })}
-        >
-          {headerWeightLabel ?? placeholder}
-        </div>
-        {trend && (
-          <p className="weight-trend">
-            <ArrowRight
-              className={cn('trend-icon', trend.direction)}
-              aria-hidden
-            />
-            <span aria-hidden>{trend.label}</span>
-            <span className="sr-only">{trend.spoken}</span>
-          </p>
-        )}
-        <div className="weight-time">{timeLabel}</div>
-      </div>
+      <WeightReading
+        weight={headerWeightLabel}
+        placeholder={placeholder}
+        trend={trend}
+        time={timeLabel}
+      />
       {goal}
       <CardContent noPadding className="weight-chart-slot">
         <svg
-          role="img"
-          aria-label={spokenChart}
           viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
           className="weight-chart"
           preserveAspectRatio="none"
