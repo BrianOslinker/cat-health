@@ -17,7 +17,7 @@ afterEach(() => {
   for (const client of queryClients.splice(0)) client.clear();
 });
 
-async function shownRange(date: string, endDate: string) {
+async function shownRange(date: string, endDate?: string) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -40,7 +40,18 @@ async function shownRange(date: string, endDate: string) {
   return document.querySelector('.date-navigation-display')?.textContent ?? '';
 }
 
-describe('DateNavigation range', () => {
+describe('DateNavigation', () => {
+  it('names the month of a single day, with the year only for another', async () => {
+    const shown = await shownRange(`${THIS_YEAR}-03-05`);
+    assert.match(shown, /Mar/);
+    assert.ok(!shown.includes(String(THIS_YEAR)));
+    cleanup();
+    assert.match(
+      await shownRange(`${THIS_YEAR - 1}-03-05`),
+      new RegExp(`Mar.*${THIS_YEAR - 1}`),
+    );
+  });
+
   it('names the months and leaves out this year', async () => {
     const shown = await shownRange(`${THIS_YEAR}-03-05`, `${THIS_YEAR}-04-03`);
     assert.match(shown, /Mar.* – .*Apr/);

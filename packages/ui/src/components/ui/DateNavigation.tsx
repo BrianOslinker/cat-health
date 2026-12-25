@@ -30,13 +30,10 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
   const { t } = useTranslation();
   const { formatDate, formatDayMonth, timezone } = useFormatters();
 
-  const formatNavDate = (value: string) =>
-    formatDate(parseCalendarDate(value, timezone), 'short');
-
   const yearOf = (value: string) => value.slice(0, 4);
   const thisYear = yearOf(formatCalendarDate(new Date(), timezone));
-  /** An end of a range; the years are left out when the range starts this year. */
-  const formatEdge = (value: string) => {
+  /** A day shown; the years are left out when the first is in this year. */
+  const formatDay = (value: string) => {
     const day = parseCalendarDate(value, timezone);
     return yearOf(date) === thisYear
       ? formatDayMonth(day)
@@ -75,8 +72,8 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
       </Button>
       <span className="date-navigation-display">
         {isRange && endDate
-          ? `${formatEdge(date)} – ${formatEdge(endDate)}`
-          : formatNavDate(date)}
+          ? `${formatDay(date)} – ${formatDay(endDate)}`
+          : formatDay(date)}
       </span>
       <Button
         variant="ghost"
