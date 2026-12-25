@@ -51,6 +51,7 @@ type LitterboxEventSeed = {
   human_reviewed?: boolean;
   raw_data?: Buffer | null;
   below_cat_weight?: boolean;
+  straining?: boolean;
 } & Partial<
   Pick<
     LitterboxUseEventData,
@@ -155,6 +156,7 @@ export async function insertLitterboxEvent(
     elimination_weight: seed.elimination_weight ?? 30,
     duration: seed.duration ?? 60,
     ...(seed.below_cat_weight ? { below_cat_weight: true } : {}),
+    ...(seed.straining ? { straining: true } : {}),
   };
 
   return db

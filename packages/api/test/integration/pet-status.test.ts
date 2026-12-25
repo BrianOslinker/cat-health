@@ -339,6 +339,36 @@ describe('pet status readers', () => {
       assert.equal(dismissed?.weightAlert, null);
     });
 
+    it('leaves a very small urination out of the count and the last time', async () => {
+      const deviceId = await insertLitterbox();
+      const earlier = at('2026-11-10T11:00:00Z');
+      await insertLitterboxEvent(ctx.db, {
+        device_id: deviceId,
+        pet_id: mochi,
+        timestamp: earlier,
+        elimination_type: 'urination',
+      });
+      await insertLitterboxEvent(ctx.db, {
+        device_id: deviceId,
+        pet_id: mochi,
+        timestamp: THIS_MORNING,
+        elimination_type: 'urination',
+        straining: true,
+      });
+
+      const status = await statusOf(mochi);
+
+      assert.deepEqual(
+        [
+          status?.litterbox.visitsToday,
+          status?.litterbox.urinationsToday,
+          status?.litterbox.smallUrinationsToday,
+          status?.litterbox.lastUrinationAt,
+        ],
+        [2, 1, 1, earlier],
+      );
+    });
+
     it('has no bands for a pet never weighed', async () => {
       const status = await statusOf(mochi);
 

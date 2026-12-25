@@ -120,6 +120,17 @@ export function hasUrination(type: LitterboxUseEliminationType): boolean {
   return type === 'urination' || type === 'both';
 }
 
+/**
+ * Whether a visit is a pee that says she can. A squat that left next to
+ * nothing may be one that failed, so it is told apart rather than counted.
+ */
+export function countsAsPee(visit: {
+  type: LitterboxUseEliminationType;
+  straining?: boolean;
+}): boolean {
+  return hasUrination(visit.type) && !visit.straining;
+}
+
 export function hasDefecation(type: LitterboxUseEliminationType): boolean {
   return type === 'defecation' || type === 'both';
 }

@@ -50,7 +50,7 @@ The "today" entities are totals that restart at local midnight and report when t
 
 Readings are entities. Attributes carry what sits beside a reading: why a pet is away (`context`) and since when (`since`), when a weight was taken (`measured_at`), and the targets it is judged against, which are settings rather than readings: `target` on Weight, `target_minimum` and `target_maximum` on Water today and Food today (null while none is set). Counts and amounts carry an icon of their own.
 
-**Fast weight loss** is on while the app's own warning is, so dismissing it in the app turns it off; `since`, `loss_kg` and `loss_percent` sit beside it.
+**Fast weight loss** is on while the app's own warning is, so dismissing it in the app turns it off; `since`, `loss_kg` and `loss_percent` sit beside it. Urinations today and Last urination leave out a urination that left next to nothing, as the app's litter page does; `very_small` says how many today.
 
 Pets are devices in Home Assistant, not persons. A person counts toward "is anybody home"; a cat should not.
 

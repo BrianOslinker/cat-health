@@ -11,11 +11,11 @@ import {
 import { loadAppOffIntervals } from '../analytics/appUptime.ts';
 import { isDeviceReachable } from '../devices/deviceEnablement.ts';
 import {
+  countsAsPee,
   hasDefecation,
   hasUrination,
   loadLitterboxTrends,
   type LitterboxTrendDay,
-  type LitterboxTrendEvent,
 } from './litterboxAnalytics.ts';
 import { COMPARE_AFTER_DAYS, comparePees } from './peeComparison.ts';
 import { loadUnsteadyScales } from './scaleMovement.ts';
@@ -279,14 +279,6 @@ function leftSomething(stored: unknown): boolean {
   if (data?.type !== 'litterbox_use') return false;
   const type = data.elimination_type ?? 'unknown';
   return hasUrination(type) || hasDefecation(type);
-}
-
-/**
- * Whether an event is a pee that says she can. A squat that left next to
- * nothing may be one that failed, so it is told apart rather than counted.
- */
-function countsAsPee(event: LitterboxTrendEvent): boolean {
-  return hasUrination(event.type) && !event.straining;
 }
 
 function countDay({ date, events }: LitterboxTrendDay) {

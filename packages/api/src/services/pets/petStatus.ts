@@ -19,6 +19,7 @@ import {
   type PresenceRecord,
 } from '../events/petPresence.ts';
 import {
+  countsAsPee,
   hasDefecation,
   hasUrination,
 } from '../litterbox/litterboxAnalytics.ts';
@@ -65,6 +66,8 @@ export interface PetStatus {
   litterbox: {
     visitsToday: number;
     urinationsToday: number;
+    /** Left out of `urinationsToday`; see `countsAsPee`. */
+    smallUrinationsToday: number;
     defecationsToday: number;
     lastVisitAt: Date | null;
     lastUrinationAt: Date | null;
@@ -78,6 +81,7 @@ export interface PetStatus {
 interface DayTotals {
   visits: number;
   urinations: number;
+  smallUrinations: number;
   defecations: number;
   ml: number;
   kcal: number;
@@ -94,6 +98,7 @@ interface LastTimes {
 const NO_TOTALS: DayTotals = {
   visits: 0,
   urinations: 0,
+  smallUrinations: 0,
   defecations: 0,
   ml: 0,
   kcal: 0,
@@ -136,7 +141,11 @@ async function loadDayTotals(
     switch (data?.type) {
       case 'litterbox_use':
         totals.visits += 1;
-        if (hasUrination(data.elimination_type)) totals.urinations += 1;
+        if (countsAsPee({ ...data, type: data.elimination_type })) {
+          totals.urinations += 1;
+        } else if (hasUrination(data.elimination_type)) {
+          totals.smallUrinations += 1;
+        }
         if (hasDefecation(data.elimination_type)) totals.defecations += 1;
         break;
       case 'water_intake':
@@ -191,6 +200,7 @@ function lastTimesQuery(
         latest('litterbox_use').as('visit'),
         latest('litterbox_use')
           .where(eliminationType, 'in', URINATING)
+          .where(sql<boolean>`json_extract(event.data, '$.straining') IS NOT 1`)
           .as('urination'),
         latest('litterbox_use')
           .where(eliminationType, 'in', DEFECATING)
@@ -301,6 +311,7 @@ export async function loadPetStatuses(
       litterbox: {
         visitsToday: totals.visits,
         urinationsToday: totals.urinations,
+        smallUrinationsToday: totals.smallUrinations,
         defecationsToday: totals.defecations,
         lastVisitAt: last.visit,
         lastUrinationAt: last.urination,

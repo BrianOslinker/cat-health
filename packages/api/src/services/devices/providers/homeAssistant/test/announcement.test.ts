@@ -50,6 +50,7 @@ const luna = (overrides: Partial<PetStatus> = {}): PetStatus => ({
   litterbox: {
     visitsToday: 3,
     urinationsToday: 2,
+    smallUrinationsToday: 0,
     defecationsToday: 1,
     lastVisitAt: new Date('2026-12-01T20:00:00.000Z'),
     lastUrinationAt: new Date('2026-12-01T20:00:00.000Z'),
@@ -200,6 +201,16 @@ describe('buildAnnouncement', () => {
     const pet = find(announce(), 'cats_pet_1');
     const state = stateOf(pet, 'cats/hub/pets/1/state');
     assert.equal(state.weight_loss, 'OFF');
+  });
+
+  it('says how many very small urinations the count leaves out', () => {
+    const base = luna();
+    const pets = [
+      { ...base, litterbox: { ...base.litterbox, smallUrinationsToday: 1 } },
+    ];
+    const pet = find(announce({ pets }), 'cats_pet_1');
+    const state = stateOf(pet, 'cats/hub/pets/1/state');
+    assert.deepEqual(state.urinations_today_attributes, { very_small: 1 });
   });
 
   it('pairs a daily total with the midnight it restarted at', () => {

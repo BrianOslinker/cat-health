@@ -117,7 +117,10 @@ function litterboxFacts(status: PetStatus): PetFact[] {
   });
   return [
     count('litterbox_visits_today', litterbox.visitsToday),
-    count('urinations_today', litterbox.urinationsToday),
+    {
+      ...count('urinations_today', litterbox.urinationsToday),
+      attributes: { very_small: litterbox.smallUrinationsToday },
+    },
     count('defecations_today', litterbox.defecationsToday),
     last('last_litterbox_visit', litterbox.lastVisitAt),
     last('last_urination', litterbox.lastUrinationAt),
