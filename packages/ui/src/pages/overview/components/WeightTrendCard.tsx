@@ -48,7 +48,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const { timezone } = useRegionalPreferences();
-  const { formatDate, formatDayMonth, formatNumber } = useFormatters();
+  const { formatDayMonth, formatNumber } = useFormatters();
   const { formatWeight, formatDay, goalReading } = useWeightWording();
   const {
     data: weightData,
@@ -87,7 +87,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
     ).length;
     const shownTime = () => {
       if (shown.date !== todayKey) {
-        return formatDate(new Date(shown.timestamp), 'short');
+        return formatDay(shown.date);
       }
       /* The middle of several was not weighed at any one time. */
       return weighInsToday > 1

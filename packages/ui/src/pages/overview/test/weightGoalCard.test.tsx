@@ -174,6 +174,19 @@ describe('the weight card', () => {
     assert.ok(await screen.findByText(/^today at /));
   });
 
+  it('dates an older weigh-in as the chart does', async () => {
+    const [point] = TRENDS.points;
+    const older = { date: '2026-06-04', timestamp: '2026-06-04T12:00:00.000Z' };
+    trends = { ...TRENDS, points: [{ ...point, ...older }] };
+    statuses = [statusOf({ latest: { ...older, weight_g: 7180 } })];
+    await renderCard();
+    await screen.findByText('7.18 kg');
+    assert.match(
+      document.querySelector('.weight-time')?.textContent ?? '',
+      /^(4 Jun|Jun 4)$/,
+    );
+  });
+
   it('claims no single time for the middle of several weigh-ins', async () => {
     const [point] = TRENDS.points;
     trends = { ...TRENDS, points: [{ ...point, weight: 7130 }, point] };
