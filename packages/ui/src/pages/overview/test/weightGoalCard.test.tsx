@@ -165,9 +165,8 @@ const GAINING = trendsFrom(6900, 7230);
 describe('the weight card', () => {
   it('shows the weight and how far it is from the goal', async () => {
     await renderCard();
-    assert.ok(await screen.findByText('680 g above goal'));
+    assert.ok(await screen.findByText('680 g above 6.50 kg goal'));
     assert.ok(screen.getByText('7.18 kg'));
-    assert.ok(screen.getByText('6.50 kg'));
   });
 
   it('gives the time of the only weigh-in of the day', async () => {
@@ -183,11 +182,17 @@ describe('the weight card', () => {
     assert.equal(screen.queryByText(/^today at /), null);
   });
 
+  it('names the goal when she is at it', async () => {
+    statuses = [statusOf({ goal_g: 7200, at_goal: true })];
+    await renderCard();
+    assert.ok(await screen.findByText('At 7.20 kg goal'));
+  });
+
   it('suggests a vet when she is well below the goal', async () => {
     statuses = [statusOf({ goal_g: 7600 })];
     await renderCard();
     assert.ok(
-      await screen.findByText('420 g below goal. Check with your vet.'),
+      await screen.findByText('420 g below 7.60 kg goal. Check with your vet.'),
     );
   });
 
@@ -201,7 +206,7 @@ describe('the weight card', () => {
     trends = { ...TRENDS, todayTracked: false };
     await renderCard();
     assert.ok(await screen.findByText(/^Last weighed /));
-    assert.equal(screen.queryByText('680 g above goal'), null);
+    assert.equal(screen.queryByText('680 g above 6.50 kg goal'), null);
   });
 
   it('puts a fast-loss warning in place of the goal', async () => {
@@ -212,7 +217,7 @@ describe('the weight card', () => {
     );
     assert.ok(screen.getByText('Call your vet.'));
     assert.equal(document.querySelector('.trend-icon'), null);
-    assert.equal(screen.queryByText('680 g above goal'), null);
+    assert.equal(screen.queryByText('680 g above 6.50 kg goal'), null);
   });
 
   it('puts a slow loss under the goal, not in its place', async () => {
@@ -224,13 +229,13 @@ describe('the weight card', () => {
         /^300 g \(5%\) lower than around (17 May|May 17)\. Worth mentioning to your vet\.$/,
       ),
     );
-    assert.ok(screen.getByText('680 g above goal'));
+    assert.ok(screen.getByText('680 g above 6.50 kg goal'));
   });
 
   it('drops the two-week arrow beside a slow loss', async () => {
     trends = GAINING;
     await renderCard();
-    await screen.findByText('680 g above goal');
+    await screen.findByText('680 g above 6.50 kg goal');
     assert.ok(document.querySelector('.trend-icon'));
     cleanup();
     statuses = [statusOf({ slow_loss: SLOW_LOSS })];
@@ -242,7 +247,7 @@ describe('the weight card', () => {
   it('does not show a gain over the goal as good', async () => {
     trends = GAINING;
     await renderCard();
-    await screen.findByText('680 g above goal');
+    await screen.findByText('680 g above 6.50 kg goal');
     assert.match(arrowTone(), /gaining bad/);
   });
 
@@ -250,25 +255,25 @@ describe('the weight card', () => {
     trends = GAINING;
     statuses = [statusOf({ goal_g: 7600 })];
     await renderCard();
-    await screen.findByText(/below goal/);
+    await screen.findByText(/below 7\.60 kg goal/);
     assert.match(arrowTone(), /gaining good/);
   });
 
   it('shows only a gentle loss over the goal as good', async () => {
     trends = trendsFrom(7430, 7230);
     await renderCard();
-    await screen.findByText('680 g above goal');
+    await screen.findByText('680 g above 6.50 kg goal');
     assert.match(arrowTone(), /losing good/);
     cleanup();
     trends = trendsFrom(7830, 7230);
     await renderCard();
-    await screen.findByText('680 g above goal');
+    await screen.findByText('680 g above 6.50 kg goal');
     assert.match(arrowTone(), /losing bad/);
   });
 
   it('leaves the arrow out until there are enough weighed days', async () => {
     await renderCard();
-    await screen.findByText('680 g above goal');
+    await screen.findByText('680 g above 6.50 kg goal');
     assert.equal(document.querySelector('.trend-icon'), null);
   });
 
@@ -320,7 +325,7 @@ describe('the weight card', () => {
       rangeEnd: '2026-06-15T18:00:00.000Z',
     };
     await renderCard();
-    await screen.findByText('680 g above goal');
+    await screen.findByText('680 g above 6.50 kg goal');
     assert.ok(screen.getByText(/^(15 Jun|Jun 15)$/));
   });
 

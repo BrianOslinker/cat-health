@@ -178,7 +178,7 @@ describe('the weight page', () => {
   it('draws the goal line and how far she is from it', async () => {
     await renderPage();
     assert.ok(await screen.findByText('Goal 6.50 kg'));
-    assert.ok(screen.getByText('680 g above goal'));
+    assert.ok(screen.getByText('680 g above 6.50 kg goal'));
     assert.equal(document.querySelectorAll('.time-line-chart-dots').length, 2);
   });
 

@@ -1628,10 +1628,10 @@
     "link_help": "Cum deosebește aplicația urina de fecale"
   },
   "weight_goal": {
-    "above_goal": "{{grams}} g peste țintă",
-    "below_goal": "{{grams}} g sub țintă",
-    "well_below_goal": "{{grams}} g sub țintă. Întreabă medicul veterinar.",
-    "at_goal": "La țintă",
+    "above_goal": "{{grams}} g peste ținta de {{goal}}",
+    "below_goal": "{{grams}} g sub ținta de {{goal}}",
+    "well_below_goal": "{{grams}} g sub ținta de {{goal}}. Întreabă medicul veterinar.",
+    "at_goal": "La ținta de {{goal}}",
     "kilograms": "{{weight}} kg",
     "set_goal": "Setează o greutate țintă",
     "last_weighed": "Cântărire: {{date}}",

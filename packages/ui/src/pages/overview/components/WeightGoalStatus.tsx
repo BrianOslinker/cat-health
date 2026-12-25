@@ -12,7 +12,7 @@ export interface WeightGoalStatusProps {
   /** Whether `label` is a quiet prompt rather than a reading. */
   muted?: boolean;
   /** The bar from the goal to her weight; null when there is no reading to place. */
-  bar: { position: number; goalLabel: string } | null;
+  bar: { position: number } | null;
   /** A slow loss, said under the goal; a fast one takes its place. */
   note?: { title: string; text: string } | null;
 }
@@ -58,7 +58,6 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
             <span className="weight-goal-tick" />
             <span className="weight-goal-dot" />
           </div>
-          <span className="weight-goal-value">{bar.goalLabel}</span>
         </div>
       )}
       {note && (

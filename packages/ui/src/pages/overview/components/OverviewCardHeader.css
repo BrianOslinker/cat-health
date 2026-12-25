@@ -1,11 +1,21 @@
 .overview-card-header {
+  /* A quiet label: the card's own reading is what stands out. */
   .overview-card-header-icon {
     display: flex;
     flex: none;
+    color: var(--color-text-light);
+
+    svg {
+      width: var(--text-lg);
+      height: var(--text-lg);
+    }
   }
 
   /* Whatever follows the title goes to the far end. */
-  > :nth-child(2) {
+  .overview-card-header-title {
     margin-right: auto;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--color-text-light);
   }
 }

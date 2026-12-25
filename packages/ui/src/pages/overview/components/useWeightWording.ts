@@ -51,18 +51,17 @@ export function useWeightWording() {
         bar: null,
       };
     }
+    const goal = formatWeight(goal_g);
     const distance = goalDistance(latest.weight_g, goal_g, at_goal);
     return {
       label:
         distance.kind === 'at_goal'
-          ? t('weight_goal.at_goal')
+          ? t('weight_goal.at_goal', { goal })
           : t(DISTANCE_KEYS[distance.kind], {
               grams: formatNumber(distance.grams),
+              goal,
             }),
-      bar: {
-        position: barPosition(latest.weight_g, goal_g),
-        goalLabel: formatWeight(goal_g),
-      },
+      bar: { position: barPosition(latest.weight_g, goal_g) },
     };
   };
 

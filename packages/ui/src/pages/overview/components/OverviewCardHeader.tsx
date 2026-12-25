@@ -24,7 +24,11 @@ const OverviewCardHeader = React.forwardRef<
     <span className="overview-card-header-icon" aria-hidden="true">
       {icon}
     </span>
-    <CardTitle role="heading" aria-level={2}>
+    <CardTitle
+      className="overview-card-header-title"
+      role="heading"
+      aria-level={2}
+    >
       {title}
     </CardTitle>
     {children}

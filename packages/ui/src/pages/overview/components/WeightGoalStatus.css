@@ -1,5 +1,5 @@
 .weight-goal-status {
-  padding-top: var(--space-md);
+  padding-top: var(--space-2xs);
 
   .weight-goal-label {
     margin: 0;
@@ -15,10 +15,6 @@
   }
 
   .weight-goal-bar {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-2xs);
     padding: var(--space-xs) var(--space-xs) 0;
   }
 
@@ -64,17 +60,8 @@
     background: var(--color-primary);
   }
 
-  .weight-goal-value {
-    font-size: var(--text-xs);
-    line-height: var(--line-height-tight);
-    color: var(--color-text-light);
-  }
-
-  .weight-goal-note {
-    margin-top: var(--space-sm);
-  }
-
   .weight-goal-alert {
+    margin-top: var(--space-xs);
     padding: var(--space-sm);
 
     .callout-body {
