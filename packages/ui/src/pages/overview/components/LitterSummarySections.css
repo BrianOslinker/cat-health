@@ -32,6 +32,11 @@
       margin-inline: calc(-1 * var(--card-padding));
     }
 
+    /* Its title line brings a padding of its own to the card's. */
+    > .fold:first-child {
+      margin-top: calc(-1 * var(--space-sm));
+    }
+
     .fold-body {
       padding-bottom: 0;
     }
