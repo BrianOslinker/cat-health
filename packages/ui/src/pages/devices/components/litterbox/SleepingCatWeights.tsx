@@ -5,30 +5,32 @@ import { apiErrorMessage } from '@/api/apiClient';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useChangeBoxSettings } from '@/hooks/queries/boxOrdersQueries';
-import { CatWeightForm, useCatWeightDraft, type BoxCat } from './CatWeightForm';
+import { CatWeightForm } from './CatWeightForm';
 import { CatWeightsSection } from './CatWeightsSection';
 import { SleepingBoxSetting } from './SleepingBoxSetting';
+import { useCatWeightDraft, type BoxCat } from './useCatWeightDraft';
 import { useCatWeightText } from './useCatWeightText';
+import { isWaiting } from './useWaitText';
 
 interface CatWeightChangeProps {
   deviceId: number;
   cats: readonly [BoxCat, ...BoxCat[]];
+  boxCats: readonly BoxCat[];
   label: string;
-  question: string;
   quiet?: boolean;
 }
 
 const CatWeightChange: React.FC<CatWeightChangeProps> = ({
   deviceId,
   cats,
+  boxCats,
   label,
-  question,
   quiet = false,
 }) => {
   const { t } = useTranslation();
   const change = useChangeBoxSettings(deviceId);
   const [isOpen, setIsOpen] = React.useState(false);
-  const draft = useCatWeightDraft(cats);
+  const draft = useCatWeightDraft(cats, boxCats);
 
   const save = () => {
     const kg = draft.number.take();
@@ -54,12 +56,8 @@ const CatWeightChange: React.FC<CatWeightChangeProps> = ({
       </Button>
       <ConfirmDialog
         open={isOpen}
-        title={question}
-        confirmLabel={
-          draft.isFarOff
-            ? t('devices.litterbox_page.save_anyway')
-            : t('common.save')
-        }
+        title={draft.title}
+        confirmLabel={draft.confirmLabel}
         isConfirming={change.isPending}
         onConfirm={save}
         onCancel={() => setIsOpen(false)}
@@ -85,7 +83,15 @@ export const SleepingCatWeights: React.FC<{
   const { t } = useTranslation();
   const weightText = useCatWeightText();
   if (orders.cats.length === 0) return null;
-  const cats = orders.cats.map(({ key, name, kg }) => ({ id: key, name, kg }));
+  const waiting = isWaiting(orders.settings?.state)
+    ? orders.settings?.values
+    : undefined;
+  const cats = orders.cats.map(({ key, name, kg }) => ({
+    id: key,
+    name,
+    kg,
+    waiting: waiting?.[key],
+  }));
   const [first, ...others] = cats.filter(({ kg }) => kg !== null);
 
   return (
@@ -96,8 +102,8 @@ export const SleepingCatWeights: React.FC<{
             quiet
             deviceId={deviceId}
             cats={[first, ...others]}
+            boxCats={cats}
             label={t('devices.litterbox_page.correct_weight')}
-            question={t('devices.litterbox_page.correct_weight')}
           />
         )
       }
@@ -122,10 +128,8 @@ export const SleepingCatWeights: React.FC<{
             <CatWeightChange
               deviceId={deviceId}
               cats={[cat]}
+              boxCats={cats}
               label={t('devices.litterbox_page.set_starting_weight')}
-              question={t('devices.litterbox_page.set_cat_weight', {
-                cat: cat.name,
-              })}
             />
           )}
         </SleepingBoxSetting>

@@ -261,6 +261,37 @@ describe('a sleeping litter box', () => {
       within(dialog).getByRole('button', { name: 'Save anyway' });
     });
 
+    it('name the cat when there is none to pick', async () => {
+      show(<SleepingBoxSettings deviceId={7} />);
+      await correct();
+
+      screen.getByRole('dialog', { name: "Set Miso's weight" });
+    });
+
+    it('start from a change that still waits', async () => {
+      orders = MISO_WAITS;
+      show(<SleepingBoxSettings deviceId={7} />);
+      const dialog = await correct();
+
+      within(dialog).getByText('Now 4.10 kg');
+      within(dialog).getByText('Changing to 4.30 kg.');
+      await press(dialog, 'Save');
+      await waitFor(() => assert.deepEqual(asked, [{ cat1_kg: 4.3 }]));
+    });
+
+    it('start from what the box has once nothing waits', async () => {
+      orders = {
+        ...NOTHING_ASKED,
+        settings: { state: 'refused', at: ASKED_AT, values: { cat1_kg: 4.3 } },
+      };
+      show(<SleepingBoxSettings deviceId={7} />);
+      const dialog = await correct();
+
+      assert.equal(within(dialog).queryByText(/Changing/), null);
+      await press(dialog, 'Save');
+      await waitFor(() => assert.deepEqual(asked, [{ cat1_kg: 4.1 }]));
+    });
+
     it('stay in question when one is not saved', async () => {
       isRefusing = true;
       show(<SleepingBoxSettings deviceId={7} />);

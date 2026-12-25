@@ -6,9 +6,10 @@ import { isOffline } from '@/lib/deviceSignalRanking';
 import { catsIn } from '@/lib/litterboxEntityGroups';
 import { BoxCommand } from './BoxCommand';
 import { BoxSettingRow } from './BoxSettingRow';
-import { CatWeightForm, useCatWeightDraft, type BoxCat } from './CatWeightForm';
+import { CatWeightForm } from './CatWeightForm';
 import { CatWeightsSection } from './CatWeightsSection';
 import { SET_CAT_WEIGHT } from './litterboxActions';
+import { useCatWeightDraft, type BoxCat } from './useCatWeightDraft';
 import { useCatWeightText } from './useCatWeightText';
 
 interface CatWeightCommandProps {
@@ -16,25 +17,25 @@ interface CatWeightCommandProps {
   disabled: boolean;
   action: ActionControl;
   cats: readonly [BoxCat, ...BoxCat[]];
+  boxCats: readonly BoxCat[];
   label: string;
-  question: string;
   quiet?: boolean;
 }
 
 const CatWeightCommand: React.FC<CatWeightCommandProps> = ({
   cats,
+  boxCats,
   ...command
 }) => {
-  const { t } = useTranslation();
-  const draft = useCatWeightDraft(cats);
-  const { cat, number, kilos, isFarOff } = draft;
+  const draft = useCatWeightDraft(cats, boxCats);
+  const { cat, number, kilos } = draft;
 
   return (
     <BoxCommand
       {...command}
-      confirmLabel={
-        isFarOff ? t('devices.litterbox_page.save_anyway') : t('common.save')
-      }
+      question={draft.title}
+      subject={cat.name}
+      confirmLabel={draft.confirmLabel}
       args={{ cat: Number(cat.id), weight: kilos }}
       onOpen={draft.start}
       isReady={() => number.take() !== null}
@@ -71,6 +72,7 @@ export const CatWeightSettings: React.FC<{ device: GetDeviceResponseDTO }> = ({
     deviceId: device.id,
     disabled: isOffline(device.signals ?? []),
     action,
+    boxCats: cats,
   };
   const [first, ...others] = cats.filter(({ kg }) => kg !== null);
 
@@ -83,7 +85,6 @@ export const CatWeightSettings: React.FC<{ device: GetDeviceResponseDTO }> = ({
             quiet
             cats={[first, ...others]}
             label={t('devices.litterbox_page.correct_weight')}
-            question={t('devices.litterbox_page.correct_weight')}
           />
         )
       }
@@ -104,9 +105,6 @@ export const CatWeightSettings: React.FC<{ device: GetDeviceResponseDTO }> = ({
               {...command}
               cats={[cat]}
               label={t('devices.litterbox_page.set_starting_weight')}
-              question={t('devices.litterbox_page.set_cat_weight', {
-                cat: cat.name,
-              })}
             />
           )}
         </BoxSettingRow>
