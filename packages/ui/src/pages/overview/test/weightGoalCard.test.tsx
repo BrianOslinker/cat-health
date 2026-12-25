@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { cleanup, screen } from '@testing-library/react';
 import { subDays } from 'date-fns';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -33,6 +33,11 @@ const LUNA: GetPetResponseDTO = {
 };
 const MILO: GetPetResponseDTO = { ...LUNA, id: 2, name: 'Milo' };
 
+/* The dates below are in 2026, and the app adds the year to any other year's. */
+mock.timers.enable({
+  apis: ['Date'],
+  now: new Date('2026-06-20T12:00:00.000Z'),
+});
 const NOW = new Date();
 const TRENDS: WeightTrendsResponseDTO = {
   points: [

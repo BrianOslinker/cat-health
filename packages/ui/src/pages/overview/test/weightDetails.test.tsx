@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -31,6 +31,11 @@ const LUNA: GetPetResponseDTO = {
 };
 
 const DAY_MS = 86_400_000;
+/* The dates below are in 2026, and the app adds the year to any other year's. */
+mock.timers.enable({
+  apis: ['Date'],
+  now: new Date('2026-06-20T12:00:00.000Z'),
+});
 const NOW = Date.now();
 
 function weighIn(daysAgo: number, overrides: Partial<WeighInDTO>): WeighInDTO {
