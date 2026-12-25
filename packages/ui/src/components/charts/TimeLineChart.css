@@ -59,13 +59,13 @@
   .time-line-chart-dots {
     path {
       stroke: currentColor;
-      stroke-width: 6;
+      stroke-width: var(--time-line-chart-dot-size, 6px);
     }
 
     /* Parts a dot from a line of the same colour. */
     .time-line-chart-dots-ring {
       stroke: var(--color-surface);
-      stroke-width: 9;
+      stroke-width: var(--time-line-chart-ring-size, 9px);
     }
   }
 
@@ -119,8 +119,8 @@
 
   .time-line-chart-dot {
     position: absolute;
-    width: var(--space-sm);
-    height: var(--space-sm);
+    width: var(--time-line-chart-picked-size, var(--space-sm));
+    height: var(--time-line-chart-picked-size, var(--space-sm));
     transform: translate(-50%, 50%);
     border: 2px solid var(--color-surface);
     border-radius: var(--radius-full);

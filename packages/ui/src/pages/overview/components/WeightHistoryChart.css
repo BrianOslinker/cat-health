@@ -12,8 +12,50 @@
 
   .time-line-chart {
     --time-line-chart-gutter: 3.25rem;
-    height: 11rem;
+    --time-line-chart-picked-size: 1rem;
+    height: 13rem;
     margin-block: var(--space-xs);
+
+    @media (min-width: 768px) {
+      height: 16rem;
+    }
+  }
+
+  /* Where dots stand close, a ring around each would rub out the line. */
+  &.roomy {
+    --time-line-chart-dot-size: 8px;
+    --time-line-chart-ring-size: 10px;
+
+    @media (min-width: 768px) {
+      --time-line-chart-dot-size: 10px;
+      --time-line-chart-ring-size: 14px;
+    }
+  }
+
+  &.close {
+    --time-line-chart-dot-size: 4px;
+    --time-line-chart-ring-size: 0px;
+
+    @media (min-width: 768px) {
+      --time-line-chart-dot-size: 6px;
+      --time-line-chart-ring-size: 9px;
+    }
+  }
+
+  &.packed {
+    --time-line-chart-dot-size: 3px;
+    --time-line-chart-ring-size: 0px;
+
+    @media (min-width: 768px) {
+      --time-line-chart-dot-size: 4px;
+    }
+  }
+
+  .weight-history-chart-key {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    border-radius: var(--radius-full);
   }
 
   .weight-history-chart-axis {

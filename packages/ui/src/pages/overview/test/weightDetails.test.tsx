@@ -190,6 +190,29 @@ describe('the weight page', () => {
     assert.equal(dots?.getAttribute('d')?.match(/M/g)?.length, 3);
   });
 
+  it('makes room between the dots by the days drawn', async () => {
+    const user = userEvent.setup();
+    const chart = () => document.querySelector('.weight-history-chart');
+    weighIns = [weighIn(0, {}), weighIn(20, {})];
+    await renderPage();
+    await screen.findByText('Goal 6.50 kg');
+    assert.ok(chart()?.classList.contains('roomy'));
+    await user.click(screen.getByRole('radio', { name: '90 days' }));
+    await waitFor(() => assert.ok(chart()?.classList.contains('close')));
+    await user.click(screen.getByRole('radio', { name: 'All' }));
+    await waitFor(() => assert.ok(chart()?.classList.contains('roomy')));
+  });
+
+  it('packs the dots over a long history', async () => {
+    const user = userEvent.setup();
+    weighIns = [weighIn(0, {}), weighIn(200, {})];
+    await renderPage();
+    await user.click(await screen.findByRole('radio', { name: 'All' }));
+    await waitFor(() =>
+      assert.ok(document.querySelector('.weight-history-chart.packed')),
+    );
+  });
+
   it('asks for the time span chosen', async () => {
     const user = userEvent.setup();
     await renderPage();
