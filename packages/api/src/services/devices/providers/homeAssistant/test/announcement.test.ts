@@ -46,6 +46,7 @@ const luna = (overrides: Partial<PetStatus> = {}): PetStatus => ({
   },
   weight: { grams: 4200, measuredAt: new Date('2026-12-01T06:00:00.000Z') },
   targetWeightG: null,
+  weightAlert: null,
   litterbox: {
     visitsToday: 3,
     urinationsToday: 2,
@@ -175,6 +176,30 @@ describe('buildAnnouncement', () => {
       context: null,
       since: '2026-11-30T08:00:00.000Z',
     });
+  });
+
+  it('raises a problem while a pet is losing weight fast', () => {
+    const losing = luna({
+      weightAlert: { since: '2026-11-28', lossG: 350, lossPercent: 7 },
+    });
+    const pet = find(announce({ pets: [losing] }), 'cats_pet_1');
+    const config = pet.config.components.weight_loss;
+    assert.equal(config.platform, 'binary_sensor');
+    assert.equal(config.device_class, 'problem');
+
+    const state = stateOf(pet, 'cats/hub/pets/1/state');
+    assert.equal(state.weight_loss, 'ON');
+    assert.deepEqual(state.weight_loss_attributes, {
+      since: '2026-11-28',
+      loss_kg: 0.35,
+      loss_percent: 7,
+    });
+  });
+
+  it('says there is no fast weight loss rather than leaving it unknown', () => {
+    const pet = find(announce(), 'cats_pet_1');
+    const state = stateOf(pet, 'cats/hub/pets/1/state');
+    assert.equal(state.weight_loss, 'OFF');
   });
 
   it('pairs a daily total with the midnight it restarted at', () => {

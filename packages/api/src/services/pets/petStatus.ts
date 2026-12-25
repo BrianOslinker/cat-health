@@ -34,6 +34,7 @@ import {
   resolvePetFactSources,
   type PetFactSources,
 } from './petFactSources.ts';
+import { loadWeightStatuses, type WeightAlert } from './weightStatus.ts';
 
 /** The bounds a day's total is judged against. */
 type DayBounds = ReturnType<typeof boundsOf>;
@@ -60,6 +61,7 @@ export interface PetStatus {
   } | null;
   weight: { grams: number; measuredAt: Date } | null;
   targetWeightG: number | null;
+  weightAlert: WeightAlert | null;
   litterbox: {
     visitsToday: number;
     urinationsToday: number;
@@ -253,6 +255,7 @@ export async function loadPetStatuses(
     reachableDevices,
     totalsByPet,
     lastTimesByPet,
+    weightStatuses,
   ] = await Promise.all([
     presenceAt(db, petIds, at.now),
     loadTargetEvents(db, petIds, at.now),
@@ -260,7 +263,11 @@ export async function loadPetStatuses(
     loadReachableDevices(db),
     loadDayTotals(db, petIds, dayStart, at.now),
     loadLastTimes(db, petIds, at.now),
+    loadWeightStatuses(db, petIds, at),
   ]);
+  const weightAlerts = new Map(
+    weightStatuses.map(({ petId, alert }) => [petId, alert]),
+  );
 
   return pets.flatMap((pet) => {
     const presence = presenceByPet.get(pet.id);
@@ -290,6 +297,7 @@ export async function loadPetStatuses(
         ? { grams: latestWeighIn.grams, measuredAt: latestWeighIn.at }
         : null,
       targetWeightG: targets.targetWeightG,
+      weightAlert: weightAlerts.get(pet.id) ?? null,
       litterbox: {
         visitsToday: totals.visits,
         urinationsToday: totals.urinations,

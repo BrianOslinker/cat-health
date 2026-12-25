@@ -4,6 +4,7 @@ import type { PetStatus } from './petStatus.ts';
 export type PetFactKey =
   | 'presence'
   | 'weight'
+  | 'weight_loss'
   | 'litterbox_visits_today'
   | 'urinations_today'
   | 'defecations_today'
@@ -17,10 +18,12 @@ export type PetFactKey =
 
 /**
  * What a fact holds. Each quantity has one unit: `weight` is kilograms,
- * `volume` millilitres, `energy` kilocalories; `state` is a word.
+ * `volume` millilitres, `energy` kilocalories; `state` is a word and `problem`
+ * whether there is one.
  */
 export type PetFactQuantity =
   | 'state'
+  | 'problem'
   | 'timestamp'
   | 'weight'
   | 'volume'
@@ -41,7 +44,7 @@ export interface PetFact {
   quantity: PetFactQuantity;
   accumulation?: PetFactAccumulation;
   /** Null when it is not known yet. */
-  value: number | string | Date | null;
+  value: number | string | boolean | Date | null;
   /** Metadata beside the value, never a value of its own. */
   attributes?: Record<string, unknown>;
 }
@@ -78,6 +81,20 @@ function weightFacts(status: PetStatus): PetFact[] {
           status.targetWeightG === null
             ? null
             : kilograms(status.targetWeightG),
+      },
+    },
+    {
+      key: 'weight_loss',
+      group: 'weight',
+      quantity: 'problem',
+      value: status.weightAlert !== null,
+      attributes: {
+        since: status.weightAlert?.since ?? null,
+        loss_kg:
+          status.weightAlert === null
+            ? null
+            : kilograms(status.weightAlert.lossG),
+        loss_percent: status.weightAlert?.lossPercent ?? null,
       },
     },
   ];

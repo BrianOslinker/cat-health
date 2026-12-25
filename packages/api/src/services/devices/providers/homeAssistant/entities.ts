@@ -49,6 +49,10 @@ export interface HaUnreadEntity {
   alwaysAvailable?: boolean;
 }
 
+/** What a binary sensor reads, as Home Assistant expects by default. */
+export const ON = 'ON';
+export const OFF = 'OFF';
+
 export const TIMESTAMP = { device_class: 'timestamp' };
 
 /**
