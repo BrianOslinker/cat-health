@@ -1631,11 +1631,11 @@
     "link_help": "Cum deosebește aplicația urina de fecale"
   },
   "weight_goal": {
-    "above_goal": "{{grams}} g peste ținta de {{goal}}",
-    "below_goal": "{{grams}} g sub ținta de {{goal}}",
-    "well_below_goal": "{{grams}} g sub ținta de {{goal}}. Întreabă medicul veterinar.",
-    "at_goal": "La ținta de {{goal}}",
-    "goal_mark": "Țintă",
+    "above_goal": "{{grams}} g peste țintă",
+    "below_goal": "{{grams}} g sub țintă",
+    "at_goal": "La țintă",
+    "at_goal_above": "La țintă, cu {{grams}} g peste",
+    "at_goal_below": "La țintă, cu {{grams}} g sub",
     "kilograms": "{{weight}} kg",
     "set_goal": "Setează o greutate țintă",
     "last_weighed": "Cântărire: {{date}}",
@@ -1656,6 +1656,9 @@
     "slow_cause": "Nota nu poate deosebi o slăbire planificată de o boală. Spune-i veterinarului.",
     "dismiss_note": "Închide nota",
     "dismiss_note_error": "Nota nu a putut fi închisă. Încearcă din nou.",
+    "gaining": "În creștere",
+    "stable": "Stabilă",
+    "losing": "În scădere",
     "trend_gaining": "în creștere din {{date}}",
     "trend_stable": "stabilă din {{date}}",
     "trend_losing": "în scădere din {{date}}",
@@ -1666,7 +1669,7 @@
     "preview_below": "Cu {{grams}} g sub greutatea actuală, {{weight}} kg",
     "preview_same": "La fel ca greutatea actuală, {{weight}} kg",
     "save_error": "Greutatea țintă nu a putut fi salvată. Încearcă din nou.",
-    "slow_loss_brief": "Cu {{grams}} g ({{percent}}%) mai puțin decât în jur de {{date}}. Merită să-i spui veterinarului."
+    "slow_loss_brief": "Cu {{grams}} g ({{percent}}%) mai puțin decât în jur de {{date}}."
   },
   "weight_page": {
     "open_details": "Deschide detaliile despre greutate",

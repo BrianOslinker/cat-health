@@ -1690,11 +1690,11 @@
     "link_help": "How the app tells a pee from a poop"
   },
   "weight_goal": {
-    "above_goal": "{{grams}} g above {{goal}} goal",
-    "below_goal": "{{grams}} g below {{goal}} goal",
-    "well_below_goal": "{{grams}} g below {{goal}} goal. Check with your vet.",
-    "at_goal": "At {{goal}} goal",
-    "goal_mark": "Goal",
+    "above_goal": "{{grams}} g above goal",
+    "below_goal": "{{grams}} g below goal",
+    "at_goal": "At goal",
+    "at_goal_above": "At goal, {{grams}} g above",
+    "at_goal_below": "At goal, {{grams}} g below",
     "kilograms": "{{weight}} kg",
     "set_goal": "Set a goal weight",
     "last_weighed": "Last weighed {{date}}",
@@ -1714,6 +1714,9 @@
     "slow_cause": "This note can't tell a planned loss from an illness. Mention it to your vet.",
     "dismiss_note": "Dismiss note",
     "dismiss_note_error": "Could not dismiss the note. Try again.",
+    "gaining": "Gaining",
+    "stable": "Steady",
+    "losing": "Losing",
     "trend_gaining": "gaining since {{date}}",
     "trend_stable": "steady since {{date}}",
     "trend_losing": "losing since {{date}}",
@@ -1724,7 +1727,7 @@
     "preview_below": "{{grams}} g below the current weight, {{weight}} kg",
     "preview_same": "Same as the current weight, {{weight}} kg",
     "save_error": "Could not save the goal weight. Try again.",
-    "slow_loss_brief": "{{grams}} g ({{percent}}%) lower than around {{date}}. Worth mentioning to your vet."
+    "slow_loss_brief": "{{grams}} g ({{percent}}%) lower than around {{date}}."
   },
   "weight_page": {
     "open_details": "Open weight details",

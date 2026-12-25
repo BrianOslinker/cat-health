@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { useTranslation } from 'react-i18next';
 
 import { Callout } from '@/components/ui/Callout';
+import { cn } from '@/lib/utils';
 
 import './WeightGoalStatus.css';
 
@@ -13,7 +13,7 @@ export interface WeightGoalStatusProps {
   /** Whether `label` is a quiet prompt rather than a reading. */
   muted?: boolean;
   /** The bar from the goal to her weight; null when there is no reading to place. */
-  bar: { position: number } | null;
+  bar: { position: number; past: boolean; goalLabel: string } | null;
   /** A slow loss, said under the goal; a fast one takes its place. */
   note?: { title: string; text: string } | null;
 }
@@ -26,8 +26,6 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
   bar,
   note = null,
 }) => {
-  const { t } = useTranslation();
-
   if (alert) {
     return (
       <div className="weight-goal-status">
@@ -59,11 +57,14 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
           <div className="weight-goal-track" aria-hidden>
             <span className="weight-goal-gap" />
             <span className="weight-goal-tick" />
-            <span className="weight-goal-dot" />
+            <span
+              className={cn('weight-goal-dot', {
+                'past-end': bar.past,
+                below: bar.position < 50,
+              })}
+            />
           </div>
-          <span className="weight-goal-mark" aria-hidden>
-            {t('weight_goal.goal_mark')}
-          </span>
+          <span className="weight-goal-mark">{bar.goalLabel}</span>
         </div>
       )}
       {note && (

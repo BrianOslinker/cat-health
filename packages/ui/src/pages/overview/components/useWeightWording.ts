@@ -4,14 +4,20 @@ import type { WeightStatusDTO } from 'shared';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import type { TranslationKey } from '@/lib/translationKey';
 import { formatCalendarDate, parseCalendarDate } from '@/lib/utils';
-import { barPosition, goalDistance } from '../weightGoalModel';
+import {
+  barPosition,
+  goalDistance,
+  type GoalDistance,
+} from '../weightGoalModel';
 import type { WeightGoalStatusProps } from './WeightGoalStatus';
 
 const DISTANCE_KEYS = {
+  at_goal: 'weight_goal.at_goal',
+  at_goal_above: 'weight_goal.at_goal_above',
+  at_goal_below: 'weight_goal.at_goal_below',
   above: 'weight_goal.above_goal',
   below: 'weight_goal.below_goal',
-  well_below: 'weight_goal.well_below_goal',
-} as const satisfies Record<string, TranslationKey>;
+} as const satisfies Record<GoalDistance['kind'], TranslationKey>;
 
 /** How the Overview card and the weight page say a weight and its goal. */
 export function useWeightWording() {
@@ -51,17 +57,13 @@ export function useWeightWording() {
         bar: null,
       };
     }
-    const goal = formatWeight(goal_g);
-    const distance = goalDistance(latest.weight_g, goal_g, at_goal);
+    const { kind, grams } = goalDistance(latest.weight_g, goal_g, at_goal);
     return {
-      label:
-        distance.kind === 'at_goal'
-          ? t('weight_goal.at_goal', { goal })
-          : t(DISTANCE_KEYS[distance.kind], {
-              grams: formatNumber(distance.grams),
-              goal,
-            }),
-      bar: { position: barPosition(latest.weight_g, goal_g) },
+      label: t(DISTANCE_KEYS[kind], { grams: formatNumber(grams) }),
+      bar: {
+        ...barPosition(latest.weight_g, goal_g),
+        goalLabel: t('weight_page.goal_line', { weight: formatWeight(goal_g) }),
+      },
     };
   };
 

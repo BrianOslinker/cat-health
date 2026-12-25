@@ -9,7 +9,7 @@ import {
 import UntrackedRegionOverlay from '@/components/charts/UntrackedRegionOverlay';
 import type { UntrackedIntervalDTO } from 'shared';
 
-import type { TrendTone, WeighedDay, WeightTrend } from '../weightGoalModel';
+import type { WeighedDay, WeightTrend } from '../weightGoalModel';
 import CardDetailsLink from './CardDetailsLink';
 import OverviewCardHeader from './OverviewCardHeader';
 import './WeightTrendCard.css';
@@ -24,8 +24,10 @@ export type WeightTrendCardState =
       /** Right edge of the plotted time range, in epoch ms. */
       rangeEnd: number;
       untrackedIntervals: UntrackedIntervalDTO[];
-      /** The arrow beside the weight; null leaves it out. */
-      trend: { direction: WeightTrend; tone: TrendTone; label: string } | null;
+      /** Which way the charted days went, said over them; null leaves it out. */
+      trend: { direction: WeightTrend; label: string; spoken: string } | null;
+      /** The chart in words. */
+      spokenChart: string;
       /** Preformatted header weight (e.g. "4.20 kg"), or null when untracked. */
       headerWeightLabel: string | null;
       /** Preformatted relative/short timestamp for the header weight. */
@@ -162,6 +164,7 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
     rangeEnd,
     untrackedIntervals,
     trend,
+    spokenChart,
     headerWeightLabel,
     timeLabel,
     startLabel,
@@ -206,20 +209,23 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
         >
           {headerWeightLabel ?? placeholder}
         </div>
-        {trend && (
-          <>
-            <ArrowRight
-              className={cn('trend-icon', trend.direction, trend.tone)}
-              aria-hidden
-            />
-            <span className="sr-only">{trend.label}</span>
-          </>
-        )}
         <div className="weight-time">{timeLabel}</div>
       </div>
       {goal}
       <CardContent noPadding className="weight-chart-slot">
+        {trend && (
+          <p className="weight-trend">
+            <ArrowRight
+              className={cn('trend-icon', trend.direction)}
+              aria-hidden
+            />
+            <span aria-hidden>{trend.label}</span>
+            <span className="sr-only">{trend.spoken}</span>
+          </p>
+        )}
         <svg
+          role="img"
+          aria-label={spokenChart}
           viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
           className="weight-chart"
           preserveAspectRatio="none"

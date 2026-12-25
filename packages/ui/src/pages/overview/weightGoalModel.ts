@@ -2,12 +2,10 @@ import { differenceInCalendarDays, parseISO } from 'date-fns';
 import type { WeightTrendPointDTO } from 'shared';
 
 /** How far a weight is from the goal, as the card says it. */
-export type GoalDistance =
-  | { kind: 'at_goal' }
-  | { kind: 'above' | 'below' | 'well_below'; grams: number };
-
-/** Below her goal by more than this share of it, the card suggests asking a vet. */
-const WELL_BELOW_SHARE = 0.05;
+export interface GoalDistance {
+  kind: 'at_goal' | 'at_goal_above' | 'at_goal_below' | 'above' | 'below';
+  grams: number;
+}
 
 /** The bar spans the goal plus and minus this share of it. */
 const BAR_SPAN_SHARE = 0.15;
@@ -23,18 +21,25 @@ export function goalDistance(
   goalG: number,
   atGoal: boolean,
 ): GoalDistance {
-  if (atGoal) return { kind: 'at_goal' };
   const difference = toShownGrams(weightG) - toShownGrams(goalG);
   const grams = Math.abs(difference);
-  if (difference >= 0) return { kind: 'above', grams };
-  if (grams > goalG * WELL_BELOW_SHARE) return { kind: 'well_below', grams };
-  return { kind: 'below', grams };
+  if (atGoal && difference === 0) return { kind: 'at_goal', grams };
+  if (atGoal) {
+    return { kind: difference > 0 ? 'at_goal_above' : 'at_goal_below', grams };
+  }
+  return { kind: difference >= 0 ? 'above' : 'below', grams };
 }
 
-/** Where a weight sits on the bar, from 0 to 100 with the goal at 50; beyond the span it stops at the end. */
-export function barPosition(weightG: number, goalG: number): number {
+/** Where a weight sits on the bar, from 0 to 100 with the goal at 50; `past` when it lies beyond the end it stops at. */
+export function barPosition(
+  weightG: number,
+  goalG: number,
+): { position: number; past: boolean } {
   const share = (weightG - goalG) / (goalG * BAR_SPAN_SHARE);
-  return 50 + 50 * Math.min(1, Math.max(-1, share));
+  return {
+    position: 50 + 50 * Math.min(1, Math.max(-1, share)),
+    past: Math.abs(share) > 1,
+  };
 }
 
 /** A day a pet was weighed on. */
@@ -102,30 +107,6 @@ export function weightTrend(days: readonly WeighedDay[]): {
   if (changePercent >= TREND_CHANGE_PERCENT) direction = 'gaining';
   if (changePercent <= -TREND_CHANGE_PERCENT) direction = 'losing';
   return { direction, changePercent, spanDays };
-}
-
-/** Whether a trend is welcome: it is judged by where the weight stands against the goal. */
-export type TrendTone = 'good' | 'bad' | 'neutral';
-
-export function trendTone(
-  trend: WeightTrend,
-  distance: GoalDistance | null,
-  fastLoss: boolean,
-): TrendTone {
-  /* Too fast a loss is never welcome, whatever the goal. */
-  if (trend === 'losing' && fastLoss) return 'bad';
-  if (trend === 'stable' || distance?.kind === 'at_goal') return 'neutral';
-  /* Without a goal, gaining reads as well and losing as a thing to watch. */
-  const wanted = distance?.kind === 'above' ? 'losing' : 'gaining';
-  return trend === wanted ? 'good' : 'bad';
-}
-
-/** The API's limit for planned loss, `FAST_LOSS_PERCENT_A_WEEK`. */
-const FAST_LOSS_PERCENT_A_WEEK = 2;
-
-/** `lossPercent` over `spanDays`; less than a week counts as a week, so one low reading is not a rate. */
-export function isFastLoss(lossPercent: number, spanDays: number): boolean {
-  return (lossPercent * 7) / Math.max(spanDays, 7) >= FAST_LOSS_PERCENT_A_WEEK;
 }
 
 /** Steps a weight scale may be ruled in, in grams. */

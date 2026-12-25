@@ -5,8 +5,6 @@ import {
   barPosition,
   dailyMedians,
   goalDistance,
-  isFastLoss,
-  trendTone,
   weightTicks,
   weightTrend,
 } from '../weightGoalModel.ts';
@@ -24,53 +22,32 @@ describe('goalDistance', () => {
     });
   });
 
-  it('sets apart a weight more than 5 % below the goal', () => {
-    assert.equal(goalDistance(6170, 6500, false).kind, 'well_below');
-    assert.equal(goalDistance(6180, 6500, false).kind, 'below');
-  });
-
-  it('is at the goal when the server says so', () => {
-    assert.deepEqual(goalDistance(6640, 6500, true), { kind: 'at_goal' });
+  it('says how far off a weight is that the server counts as at the goal', () => {
+    assert.deepEqual(goalDistance(6640, 6500, true), {
+      kind: 'at_goal_above',
+      grams: 140,
+    });
+    assert.deepEqual(goalDistance(6410, 6500, true), {
+      kind: 'at_goal_below',
+      grams: 90,
+    });
+    assert.deepEqual(goalDistance(6503, 6500, true), {
+      kind: 'at_goal',
+      grams: 0,
+    });
   });
 });
 
 describe('barPosition', () => {
   it('puts the goal in the middle and 15 % either way at the ends', () => {
-    assert.equal(barPosition(6000, 6000), 50);
-    assert.equal(barPosition(6900, 6000), 100);
-    assert.equal(barPosition(5100, 6000), 0);
+    assert.deepEqual(barPosition(6000, 6000), { position: 50, past: false });
+    assert.deepEqual(barPosition(6900, 6000), { position: 100, past: false });
+    assert.deepEqual(barPosition(5100, 6000), { position: 0, past: false });
   });
 
-  it('stops at the end for a weight further away', () => {
-    assert.equal(barPosition(9000, 6000), 100);
-    assert.equal(barPosition(100, 6000), 0);
-  });
-});
-
-describe('the colour of a trend', () => {
-  it('follows the goal', () => {
-    const above = { kind: 'above', grams: 100 } as const;
-    const below = { kind: 'below', grams: 100 } as const;
-    assert.equal(trendTone('gaining', above, false), 'bad');
-    assert.equal(trendTone('losing', above, false), 'good');
-    assert.equal(trendTone('gaining', below, false), 'good');
-    assert.equal(trendTone('losing', below, false), 'bad');
-    assert.equal(trendTone('gaining', { kind: 'at_goal' }, false), 'neutral');
-    assert.equal(trendTone('stable', above, false), 'neutral');
-  });
-
-  it('never welcomes a fast loss', () => {
-    const above = { kind: 'above', grams: 100 } as const;
-    assert.equal(trendTone('losing', above, true), 'bad');
-    assert.equal(trendTone('losing', { kind: 'at_goal' }, true), 'bad');
-    assert.equal(isFastLoss(7, 14), true);
-    assert.equal(isFastLoss(3, 14), false);
-    assert.equal(isFastLoss(1.5, 0), false);
-  });
-
-  it('keeps a loss worth watching when there is no goal', () => {
-    assert.equal(trendTone('losing', null, false), 'bad');
-    assert.equal(trendTone('gaining', null, false), 'good');
+  it('stops at the end for a weight further away, and says so', () => {
+    assert.deepEqual(barPosition(9000, 6000), { position: 100, past: true });
+    assert.deepEqual(barPosition(100, 6000), { position: 0, past: true });
   });
 });
 

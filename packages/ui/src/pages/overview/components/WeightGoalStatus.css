@@ -59,6 +59,19 @@
     height: 10px;
     border-radius: var(--radius-full);
     background: var(--color-primary);
+
+    /* An arrowhead: the weight lies further out than the bar reaches. */
+    &.past-end {
+      top: calc(50% - 7px);
+      width: 10px;
+      height: 14px;
+      border-radius: 0;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+
+      &.below {
+        clip-path: polygon(100% 0, 0 50%, 100% 100%);
+      }
+    }
   }
 
   /* Under the tick, which always stands in the middle. */

@@ -14,10 +14,7 @@ import type { TranslationKey } from '@/lib/translationKey';
 import { formatCalendarDate, parseCalendarDate } from '@/lib/utils';
 import {
   dailyMedians,
-  goalDistance,
-  isFastLoss,
   toShownGrams,
-  trendTone,
   weightTrend,
   type WeightTrend,
 } from '../weightGoalModel';
@@ -35,6 +32,13 @@ interface WeightTrendCardProps {
 }
 
 const TREND_KEYS = {
+  gaining: 'weight_goal.gaining',
+  stable: 'weight_goal.stable',
+  losing: 'weight_goal.losing',
+} as const satisfies Record<WeightTrend, TranslationKey>;
+
+/** Spoken, where the dates under the chart are not at hand. */
+const SPOKEN_TREND_KEYS = {
   gaining: 'weight_goal.trend_gaining',
   stable: 'weight_goal.trend_stable',
   losing: 'weight_goal.trend_losing',
@@ -117,21 +121,19 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
           ? null
           : {
               direction: trend.direction,
-              label: t(TREND_KEYS[trend.direction], { date: startLabel }),
-              tone: trendTone(
-                trend.direction,
-                status?.goal_g != null && status.latest
-                  ? goalDistance(
-                      status.latest.weight_g,
-                      status.goal_g,
-                      status.at_goal,
-                    )
-                  : null,
-                isFastLoss(-trend.changePercent, trend.spanDays),
-              ),
+              label: t(TREND_KEYS[trend.direction]),
+              spoken: t(SPOKEN_TREND_KEYS[trend.direction], {
+                date: startLabel,
+              }),
             },
       startLabel: startLabel === endLabel ? null : startLabel,
       endLabel,
+      spokenChart: t('weight_page.spoken', {
+        from: startLabel,
+        to: endLabel,
+        first: formatWeight(days[0].grams),
+        last: formatWeight(days[days.length - 1].grams),
+      }),
       headerWeightLabel,
       timeLabel: shownTime(),
     };

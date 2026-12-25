@@ -12,34 +12,26 @@
     }
   }
 
+  .weight-trend {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    margin: 0;
+    padding: var(--space-md) var(--card-padding) 0;
+    font-size: var(--text-sm);
+    color: var(--color-text);
+  }
+
   .trend-icon {
-    /* The glyph has room around it; this keeps it by the weight. */
-    margin-left: calc(-1 * var(--space-xs));
-    margin-right: calc(-1 * var(--space-2xs));
-    color: var(--color-text-light);
+    width: var(--text-lg);
+    height: var(--text-lg);
+
     &.gaining {
       transform: rotate(-45deg);
     }
     &.losing {
       transform: rotate(45deg);
     }
-    &.good {
-      color: color-mix(
-        in srgb,
-        var(--color-success) var(--glyph-ink),
-        var(--color-text)
-      );
-    }
-    &.bad {
-      color: color-mix(
-        in srgb,
-        var(--color-warning) var(--glyph-ink),
-        var(--color-text)
-      );
-    }
-    transition:
-      color var(--transition-fast),
-      transform var(--transition-fast);
   }
 
   .weight-chart {
