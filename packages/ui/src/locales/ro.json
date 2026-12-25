@@ -1639,6 +1639,7 @@
     "set_goal": "Setează o greutate țintă",
     "last_weighed": "Cântărire: {{date}}",
     "today": "azi",
+    "today_at": "azi la {{time}}",
     "middle_of_one": "{{count}} cântărire în acea zi",
     "middle_of_few": "mediana a {{count}} cântăriri",
     "middle_of_other": "mediana a {{count}} de cântăriri",

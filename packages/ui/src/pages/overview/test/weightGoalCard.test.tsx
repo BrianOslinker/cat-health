@@ -82,6 +82,8 @@ const SLOW_LOSS = {
 
 const SETTINGS = { ...createDefaultSettingsResponse(), timezone: 'UTC' };
 
+let settings = SETTINGS;
+
 let statuses: WeightStatusDTO[] = [];
 let trends = TRENDS;
 let peeGaps: Record<string, LitterSummaryResponseDTO['long_pee_gap']> = {};
@@ -91,7 +93,7 @@ apiClient.defaults.adapter = async (config) => {
   const url = config.url ?? '';
   let data: unknown = trends;
   if (url.endsWith('/weight-status')) data = statuses;
-  if (url.endsWith('/settings')) data = SETTINGS;
+  if (url.endsWith('/settings')) data = settings;
   if (url.endsWith('/litter-summary')) {
     data = { long_pee_gap: peeGaps[url] ?? null };
   }
@@ -108,6 +110,7 @@ const queryClients: QueryClient[] = [];
 
 beforeEach(() => {
   statuses = [statusOf()];
+  settings = SETTINGS;
   trends = TRENDS;
   peeGaps = {};
 });
@@ -124,7 +127,7 @@ async function renderCard() {
     defaultOptions: { queries: { retry: false }, mutations: { gcTime: 0 } },
   });
   queryClients.push(client);
-  client.setQueryData(['settings'], SETTINGS);
+  client.setQueryData(['settings'], settings);
   await renderWithProviders(
     <QueryClientProvider client={client}>
       <RegionalPreferencesProvider>
@@ -177,6 +180,12 @@ describe('the weight card', () => {
   it('gives the time of the only weigh-in of the day', async () => {
     await renderCard();
     assert.ok(await screen.findByText(/^today at /));
+  });
+
+  it('gives that time in the household time zone and format', async () => {
+    settings = { ...SETTINGS, timezone: 'Asia/Tokyo', time_format: 'h24' };
+    await renderCard();
+    assert.ok(await screen.findByText('today at 21:00'));
   });
 
   it('dates an older weigh-in as the chart does', async () => {

@@ -1698,6 +1698,7 @@
     "set_goal": "Set a goal weight",
     "last_weighed": "Last weighed {{date}}",
     "today": "today",
+    "today_at": "today at {{time}}",
     "middle_of_one": "{{count}} weigh-in that day",
     "middle_of_other": "middle of {{count}} weigh-ins",
     "alert_title": "Lost weight quickly",

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { addDays, differenceInDays, formatRelative } from 'date-fns';
+import { addDays, differenceInDays } from 'date-fns';
 import type { WeightStatusDTO } from 'shared';
 import {
   usePetWeightTrends,
@@ -48,7 +48,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const { timezone } = useRegionalPreferences();
-  const { formatDayMonth, formatNumber } = useFormatters();
+  const { formatDayMonth, formatNumber, formatTime } = useFormatters();
   const { formatWeight, formatDay, goalReading } = useWeightWording();
   const {
     data: weightData,
@@ -92,7 +92,9 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       /* The middle of several was not weighed at any one time. */
       return weighInsToday > 1
         ? t('weight_goal.today')
-        : formatRelative(new Date(shown.timestamp), new Date());
+        : t('weight_goal.today_at', {
+            time: formatTime(new Date(shown.timestamp)),
+          });
     };
 
     const startLabel = formatDayMonth(new Date(days[0].timestamp));
