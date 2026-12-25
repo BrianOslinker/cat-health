@@ -228,11 +228,22 @@ async function rescoreVisit(
       score = await judge(row.pet_id);
     }
   }
-  const { analysis, candidates, verdict } = score;
 
-  const recorded = await recordVerdict(db, row.id, verdict);
+  let recorded = await recordVerdict(db, row.id, score.verdict);
   if (!recorded) return { kind: 'skipped' };
-  const { before, after, verdicts } = recorded;
+  const { before, after } = recorded;
+  // This pass handed the visit to the camera's cat, so that cat's rule applies.
+  if (
+    after.attributed_by === 'recognizer' &&
+    after.pet_id !== null &&
+    after.pet_id !== score.analysis.judgedAsPetId
+  ) {
+    score = await judge(after.pet_id);
+    recorded = await recordVerdict(db, row.id, score.verdict);
+    if (!recorded) return { kind: 'skipped' };
+  }
+  const { verdicts } = recorded;
+  const { analysis, candidates } = score;
   const petChanged = after.pet_id !== before.pet_id;
 
   const data = visitDataFrom(existing, analysis, sampleRateHz);

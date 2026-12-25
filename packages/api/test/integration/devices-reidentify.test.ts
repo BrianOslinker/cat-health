@@ -719,33 +719,38 @@ describe('devices API litterbox reidentify', () => {
       assert.deepEqual(weightReading(after), { pet_id: null, weight: 5200 });
     });
 
-    it('lets the camera choose, and judges by the rule of the cat it chose', async () => {
-      const visit = await insertTraceVisit(
-        longAt,
-        { catG: 5200, stillS: 25 },
-        { pet_id: twinPetId, attributed_by: 'recognizer' },
-      );
-      await insertVerdicts(ctx.db, visit.id, [
-        {
-          source: 'recognizer',
-          analyzer: 'mock-model',
-          result: { candidates: [twinPetId] },
-        },
-      ]);
-      await saveLitterboxRules(ctx.db, deviceId, {
-        box: DEFAULT_LITTERBOX_BOX_RULES,
-        pets: [{ pet_id: twinPetId, ...DURATION_CAT_RULES }],
+    for (const filed of ['recognizer', 'weight'] as const) {
+      it(`lets the camera choose, and judges by that cat's rule, when filed by ${filed}`, async () => {
+        const visit = await insertTraceVisit(
+          longAt,
+          { catG: 5200, stillS: 25 },
+          {
+            pet_id: filed === 'weight' ? heavyPetId : twinPetId,
+            attributed_by: filed,
+          },
+        );
+        await insertVerdicts(ctx.db, visit.id, [
+          {
+            source: 'recognizer',
+            analyzer: 'mock-model',
+            result: { candidates: [twinPetId] },
+          },
+        ]);
+        await saveLitterboxRules(ctx.db, deviceId, {
+          box: DEFAULT_LITTERBOX_BOX_RULES,
+          pets: [{ pet_id: twinPetId, ...DURATION_CAT_RULES }],
+        });
+
+        await rescore();
+
+        const after = await readVisit(visit.id);
+        assert.equal(after.pet_id, twinPetId);
+        assert.equal(after.attributed_by, 'recognizer');
+        assert.ok(after.data.type === 'litterbox_use');
+        assert.equal(after.data.analysis?.pet?.rule, 'duration');
+        assert.equal(weightReading(after).pet_id, twinPetId);
       });
-
-      await rescore();
-
-      const after = await readVisit(visit.id);
-      assert.equal(after.pet_id, twinPetId);
-      assert.equal(after.attributed_by, 'recognizer');
-      assert.ok(after.data.type === 'litterbox_use');
-      assert.equal(after.data.analysis?.pet?.rule, 'duration');
-      assert.equal(weightReading(after).pet_id, twinPetId);
-    });
+    }
   });
 
   it('stores nothing more when nothing changed', async () => {
