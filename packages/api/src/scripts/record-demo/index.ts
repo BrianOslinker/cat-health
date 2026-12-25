@@ -140,6 +140,21 @@ await db
   .where('type', '=', 'device_connectivity')
   .execute();
 
+/* A change the box has not come to fetch yet, to show how one waits. */
+await write('PATCH', `/devices/${household.batteryBox}/box-orders/settings`, {
+  deep_clean_days: 21,
+});
+
+/* With a main food, Health says how much of it makes a day. */
+const { id: mainFood } = await db
+  .selectFrom('food')
+  .select('id')
+  .where('food_type', '=', 'complete_dry')
+  .executeTakeFirstOrThrow();
+for (const pet of [household.biscuit, household.pepper]) {
+  await write('PUT', `/pets/${pet}/dietary-needs`, { main_food_id: mainFood });
+}
+
 await setGoal(household.biscuit, 5600, 60);
 await setGoal(household.pepper, 4500, 120);
 
@@ -219,11 +234,13 @@ for (const { id } of await read<Array<{ id: number }>>('/devices')) {
 }
 for (const id of [household.mainsBox, household.batteryBox]) {
   await record(`/devices/${id}/litterbox-rules`);
+  await record(`/devices/${id}/scale-repair`);
 }
 for (const days of BATTERY_HISTORY_DAYS) {
   await record(`/devices/${household.batteryBox}/battery?days=${days}`);
 }
 await record(`/devices/${household.batteryBox}/stay-awake`);
+await record(`/devices/${household.batteryBox}/box-orders`);
 await record(`/devices/${household.batteryBox}/firmware`);
 
 const events: GetEventsResponseDTO['data'] = [];
@@ -272,6 +289,15 @@ process.exit(0);
 
 function save(name: string, value: unknown): Promise<void> {
   return fs.writeFile(path.join(out, name), JSON.stringify(value));
+}
+
+async function write(
+  method: 'PATCH' | 'PUT',
+  url: string,
+  payload: object,
+): Promise<void> {
+  const res = await app.inject({ method, url: `/api${url}`, payload });
+  assert.equal(res.statusCode, 200, `${url}: ${res.body.slice(0, 300)}`);
 }
 
 function pause(ms: number): Promise<void> {

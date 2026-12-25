@@ -5,7 +5,7 @@ import type {
   MockEntityType,
   MockState,
 } from '../../../test/helpers/mockEspHomeDevice.ts';
-import { batteryAt } from './household.ts';
+import { batteryAt, WAKE_TOTALS, wakeTotalsAt } from './household.ts';
 
 type Reading = [
   type: MockEntityType,
@@ -19,6 +19,18 @@ const sensor = (unit: string, decimals = 0): MockEntity['fields'] => ({
   accuracyDecimals: decimals,
 });
 
+const setting = (
+  unit: string,
+  [minValue, maxValue, step]: [number, number, number],
+): MockEntity['fields'] => ({
+  unitOfMeasurement: unit,
+  minValue,
+  maxValue,
+  step,
+  /* `config`, as the firmware files them. */
+  entityCategory: 1,
+});
+
 /** What the mains box says of itself, under the names its firmware uses. */
 function mainsReadings(now: Date): Reading[] {
   const epoch = (days: number) => now.getTime() / 1000 + days * 86_400;
@@ -27,10 +39,18 @@ function mainsReadings(now: Date): Reading[] {
     ['sensor', 'Unfiltered Weight', 4, sensor('g')],
     ['sensor', 'Litter Remaining', 3.1, sensor('kg', 2)],
     ['sensor', 'Litter Level', 78, sensor('%')],
-    ['number', 'Full Litter Weight', 4, { unitOfMeasurement: 'kg' }],
+    ['number', 'Full Litter Weight', 4, setting('kg', [0, 20, 0.1])],
+    ['number', 'Empty Box Weight', 3290, setting('g', [0, 10_000, 1])],
+    ['number', 'Lid Weight', 480, setting('g', [0, 2000, 1])],
+    [
+      'number',
+      'Calibration Known Weight',
+      5000,
+      setting('g', [1000, 40_000, 1]),
+    ],
     ['sensor', 'Visits since clean', 4],
     ['sensor', 'Deep Clean Timer', 9, sensor('d', 1)],
-    ['sensor', 'Litter Change Interval', 28, sensor('d')],
+    ['number', 'Litter Change Interval', 28, setting('d', [7, 30, 1])],
     [
       'sensor',
       'Calibration Last Performed',
@@ -66,6 +86,9 @@ function mainsReadings(now: Date): Reading[] {
     ['button', 'Reset Clean', undefined],
     ['button', 'Reset Deep Clean Timer', undefined],
     ['button', 'Calibrate Scale', undefined],
+    ['button', 'Set Empty Box Weight', undefined],
+    ['button', 'Set Full Litter Weight', undefined],
+    ['button', 'Measure Scale Noise', undefined],
   ];
 }
 
@@ -123,6 +146,11 @@ export function batteryCheckIn(now: Date): BoxCheckIn {
     ota_reason: null,
     battery_v: Math.round(volts * 1000) / 1000,
     battery_pct: percent,
+    battery_rate: 0,
+    ...wakeTotalsAt(WAKE_TOTALS.hours),
+    timeouts: 0,
+    missing_cells_mask: 0,
+    mode: 'heartbeat',
     rssi: -64,
     waste_g: 88,
     litter_kg: 3.4,
@@ -130,5 +158,16 @@ export function batteryCheckIn(now: Date): BoxCheckIn {
     visits_since_clean: 3,
     deep_clean_due: nowS + 16 * 86_400,
     deep_clean_days: 28,
+    cat1: 'Biscuit',
+    cat1_kg: 6.02,
+    cat2: 'Pepper',
+    cat2_kg: 4.31,
+    scale_kg: 5.19,
+    box_g: 1700,
+    lid_g: 460,
+    set_id: null,
+    set_result: null,
+    clean_id: null,
+    clean_result: null,
   };
 }

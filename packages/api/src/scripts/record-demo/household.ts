@@ -365,6 +365,25 @@ export const batteryAt = (daysAgo: number) => {
   return { percent, volts: 3.45 + (percent / 100) * 0.7 };
 };
 
+/** What the box counts while it sleeps: a check of the scale every 2.5 s. */
+export const WAKE_TOTALS = {
+  hours: BATTERY_DAYS * 24,
+  checksAnHour: 1430,
+  visitsADay: 3,
+  secondsAwakeAnHour: 47,
+} as const;
+
+/** Its running totals after `hours` of the history. */
+export function wakeTotalsAt(hours: number) {
+  const visits = Math.floor((hours / 24) * WAKE_TOTALS.visitsADay);
+  return {
+    checks: Math.round(hours * WAKE_TOTALS.checksAnHour),
+    visit_wakes: visits,
+    false_wakes: Math.floor(hours / 60),
+    full_awake_s: Math.round(hours * WAKE_TOTALS.secondsAwakeAnHour),
+  };
+}
+
 async function fillBatteryHistory(
   db: Kysely<Database>,
   { batteryBox }: DemoHousehold,
@@ -374,19 +393,19 @@ async function fillBatteryHistory(
   const rows = Array.from({ length: BATTERY_DAYS * 24 }, (_, hour) => {
     const atMs = start.getTime() + hour * 3_600_000;
     const { percent, volts } = batteryAt((now.getTime() - atMs) / DAY_MS);
+    const { full_awake_s: awake_s, ...totals } = wakeTotalsAt(hour);
     return {
       device_id: batteryBox,
       at: atMs,
       volts: Math.round(volts * 1000) / 1000,
       percent: Math.round(percent * 10) / 10,
       heartbeat_s: 3600,
-      checks: null,
-      visit_wakes: null,
-      false_wakes: null,
-      awake_s: null,
+      ...totals,
+      awake_s,
       base_g: null,
       warm_g: null,
       cold_offset_g: null,
+      rate: 0,
     };
   });
   for (let i = 0; i < rows.length; i += 50) {
