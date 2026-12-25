@@ -373,7 +373,7 @@ describe('the last visit', () => {
       ),
     ];
     await showBox({});
-    assert.ok(await screen.findByText('Poop, 60 g · 3 min 1 s'));
+    assert.ok(await screen.findByText('Poop, 60 g · 3m 1s'));
     assert.ok(await screen.findByText('Luna'));
     assert.ok(screen.getByText('This box today: Luna 1'));
   });

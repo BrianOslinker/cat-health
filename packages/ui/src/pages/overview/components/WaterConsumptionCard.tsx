@@ -50,7 +50,7 @@ const WaterConsumptionCard: React.FC<WaterConsumptionCardProps> = ({
     <WaterConsumptionCardView
       state={state}
       title={t('overview.water')}
-      unit="ml"
+      unit="mL"
       emptyLabel={t('overview.no_water_data')}
     />
   );

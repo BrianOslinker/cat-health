@@ -12,6 +12,7 @@ import { useLatestVisits } from '@/hooks/queries/deviceQueries';
 import { usePets } from '@/hooks/queries/petQueries';
 import { deviceTabSearch } from '@/lib/deviceDetailsTabs';
 import { causeLabelKey } from '@/lib/eventAttribution';
+import { formatDuration } from '@/lib/formatDuration';
 import type { TranslationKey } from '@/lib/translationKey';
 import {
   addCalendarDays,
@@ -31,7 +32,7 @@ const RESULT_KEYS: Record<LitterboxUseEliminationType, TranslationKey> = {
 
 /** The box's latest visit, and who has been in it today. */
 export const LastVisitCard: React.FC<{ deviceId: number }> = ({ deviceId }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { formatDayMonth, formatNumber, formatTime, timezone } =
     useFormatters();
   const { data: pets } = usePets();
@@ -63,23 +64,12 @@ export const LastVisitCard: React.FC<{ deviceId: number }> = ({ deviceId }) => {
     return pet?.name ?? t(causeLabelKey(caused_by));
   };
 
-  const duration = (seconds: number) => {
-    const whole = Math.round(seconds);
-    if (whole < 60) {
-      return t('devices.litterbox_page.seconds', { count: whole });
-    }
-    return t('devices.litterbox_page.minutes', {
-      minutes: Math.floor(whole / 60),
-      seconds: whole % 60,
-    });
-  };
-
   const result = ({ data: visit }: GetEventListItemDTO) => {
     if (visit.type !== 'litterbox_use') return null;
     const left = t(RESULT_KEYS[visit.elimination_type ?? 'unknown']);
     const grams = Math.round(visit.elimination_weight ?? 0);
     const amount = grams > 0 ? `${left}, ${formatNumber(grams)} g` : left;
-    return `${amount} · ${duration(visit.duration)}`;
+    return `${amount} · ${formatDuration(visit.duration, i18n.language)}`;
   };
 
   const last = data?.last;

@@ -111,7 +111,10 @@ const Health: React.FC = () => {
       }
       if (food.setting.preset === 'lose' && targetWeight !== null) {
         return t('health.dietary_needs.goal_lose_to', {
-          weight: formatNumber(targetWeight, { maximumFractionDigits: 2 }),
+          weight: formatNumber(targetWeight, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
         });
       }
       return t(FOOD_GOAL_KEYS[food.setting.preset]);

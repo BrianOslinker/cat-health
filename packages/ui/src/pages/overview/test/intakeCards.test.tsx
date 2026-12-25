@@ -45,7 +45,7 @@ async function show(card: React.ReactElement) {
 
 describe('the water and food cards', () => {
   const cards = [
-    { title: 'Water', unit: /ml/, card: <WaterConsumptionCard petId={1} /> },
+    { title: 'Water', unit: /mL/, card: <WaterConsumptionCard petId={1} /> },
     { title: 'Food', unit: /kcal/, card: <FoodIntakeCard petId={1} /> },
   ];
 

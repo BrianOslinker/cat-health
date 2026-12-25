@@ -411,7 +411,7 @@ describe('EventDetailsModal', () => {
     /* The title names the kind and nothing else: a sentence naming the cat
        overflows on a long name and asks every translation to carry English
        subject-verb grammar. */
-    assert.ok(screen.getByRole('heading', { name: /Litterbox visit/ }));
+    assert.ok(screen.getByRole('heading', { name: /Litter box visit/ }));
 
     const dialog = screen.getByRole('dialog');
     assert.match(dialog.textContent ?? '', /Luna\s*Cat/);
@@ -456,7 +456,7 @@ describe('EventDetailsModal', () => {
     /* The spill line only appears when some of the draw was excluded. */
     assert.match(
       screen.getByRole('dialog').textContent ?? '',
-      /5\s*ml\s*Spilled/,
+      /5\s*mL\s*Spilled/,
     );
   });
 
@@ -629,7 +629,7 @@ describe('EventDetailsModal', () => {
     /* The consequence is named before Save, in the field's own hint slot. */
     assert.match(
       form.textContent ?? '',
-      /other 25 ml the sensor saw will count as spilled/,
+      /other 25 mL the sensor saw will count as spilled/,
     );
 
     await user.click(within(form).getByRole('button', { name: 'Save' }));
@@ -657,7 +657,7 @@ describe('EventDetailsModal', () => {
 
     assert.match(
       form.textContent ?? '',
-      /other 0\.4 ml the sensor saw will count as spilled/,
+      /other 0\.4 mL the sensor saw will count as spilled/,
     );
 
     await user.click(within(form).getByRole('button', { name: 'Save' }));
@@ -682,7 +682,7 @@ describe('EventDetailsModal', () => {
     await user.type(amount, '5000');
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
-    assert.ok(within(form).getByText('Amount must be between 0 and 2000 ml.'));
+    assert.ok(within(form).getByText('Amount must be between 0 and 2000 mL.'));
     assert.equal(writes().length, 0);
   });
 

@@ -225,7 +225,7 @@ const EventEditForm: React.FC<EventEditFormProps> = ({
       ? {
           label: t('event_details.edit_water_amount_label'),
           range: WATER_AMOUNT_RANGE_ML,
-          unit: 'ml',
+          unit: 'mL',
         }
       : null;
   const amountChanged = amountField != null && amountText !== baselineAmount;
