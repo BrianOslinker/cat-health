@@ -134,6 +134,25 @@ export async function changeBoxSettings(
   });
 }
 
+/** The last order for each cat's weight, by the cat's number in the box. */
+export async function lastWeightOrders(
+  db: Kysely<Database>,
+  deviceId: number,
+): Promise<Map<number, { isWaiting: boolean; askedAtMs: number }>> {
+  const order = await orderRow(db, deviceId, 'settings');
+  if (!order) return new Map();
+  const { cat1_kg, cat2_kg } = settingsIn(order.payload);
+  const last = {
+    isWaiting: order.state === 'waiting',
+    askedAtMs: order.asked_at,
+  };
+  return new Map(
+    [cat1_kg, cat2_kg].flatMap((kg, index) =>
+      kg == null ? [] : [[index + 1, last]],
+    ),
+  );
+}
+
 /**
  * A scoop names the totals it is about. The box may read it an hour later, and
  * must not wipe out a visit from in between.

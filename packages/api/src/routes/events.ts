@@ -38,9 +38,12 @@ import type {
 import { MediaManager } from '../services/media/MediaManager.ts';
 import { reconcileFoodIntakeDerived } from '../services/food/enrichFoodIntake.ts';
 import {
-  markVisitWeightRemoved,
-  moveVisitWeight,
-} from '../services/litterbox/visitWeight.ts';
+  insertVerdicts,
+  nameVisitWeight,
+  recordVerdict,
+  WEIGHT_REMOVED,
+} from '../services/verdicts/eventVerdicts.ts';
+import { markVisitWeightRemoved } from '../services/litterbox/visitWeight.ts';
 import { computeLitterboxAnalysisData } from '../services/devices/providers/esphome/analyzeLitterboxUse.ts';
 import { loadLitterboxTrends } from '../services/litterbox/litterboxAnalytics.ts';
 import { scaleMovementRow } from '../services/litterbox/scaleMovement.ts';
@@ -695,6 +698,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         .where('id', '=', eventId)
         .returningAll()
         .executeTakeFirstOrThrow();
+      await recordVerdict(db, eventId, result.verdict);
 
       return requireSerializedEventRow(updated);
     },
@@ -901,7 +905,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           .executeTakeFirstOrThrow();
 
         if (attribution && row.data.type === 'litterbox_use') {
-          await moveVisitWeight(trx, eventId, attribution);
+          await nameVisitWeight(trx, eventId, attribution);
         }
 
         // Children were produced by the event, so they keep its time.
@@ -997,6 +1001,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           target?.data.type === 'weight_measurement' &&
           target.parent_event_id !== null
         ) {
+          await insertVerdicts(trx, target.parent_event_id, [WEIGHT_REMOVED]);
           await markVisitWeightRemoved(trx, target.parent_event_id);
         }
         return files;

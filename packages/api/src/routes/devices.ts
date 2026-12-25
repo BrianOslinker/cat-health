@@ -56,6 +56,10 @@ import {
 import { isRecord } from 'shared';
 import type { Device } from '../database/types/DeviceTable.ts';
 import type { ProviderAccount } from '../database/types/ProviderAccountTable.ts';
+import {
+  noteWeightSetByHand,
+  SET_CAT_WEIGHT_ACTION,
+} from '../services/litterbox/handSetWeights.ts';
 import type {
   DeviceType,
   GetDeviceResponseDTO,
@@ -91,7 +95,10 @@ import type {
   StayAwakeCapable,
   BoxOrdersCapable,
 } from '../services/devices/types.ts';
-import type { ControlResult } from '../services/devices/control/DeviceControl.ts';
+import {
+  sendControlFailure,
+  sendControllerFailure,
+} from './deviceControlReplies.ts';
 import {
   isCamera,
   isFirmwareUpdatable,
@@ -201,63 +208,6 @@ const LIVE_FEED_SIGNAL_FAILED: Static<typeof Http502BadGatewaySchema> = {
   error: 'Bad Gateway',
   message: 'Failed to exchange live feed signal',
 };
-
-/**
- * One answer for every route that needs a working controller, so a device the
- * user switched off never reads as a misconfiguration.
- */
-function sendControllerFailure(
-  reply: FastifyReply,
-  deviceId: number,
-  reason: LiveControllerFailure,
-) {
-  if (reason === 'disabled') {
-    return reply.code(400).send({
-      statusCode: 400,
-      error: 'Bad Request',
-      message: `Device ${deviceId} is disabled`,
-    });
-  }
-
-  return reply.code(404).send({
-    statusCode: 404,
-    error: 'Not Found',
-    message:
-      reason === 'missing'
-        ? `Device ${deviceId} not found`
-        : `Device ${deviceId} has no controller available`,
-  });
-}
-
-/** Why `DeviceControl` refused a write, as HTTP. */
-function sendControlFailure(
-  reply: FastifyReply,
-  deviceId: number,
-  failure: Exclude<ControlResult<unknown>, { ok: true }>,
-) {
-  switch (failure.reason) {
-    case 'offline':
-      return reply.code(503).send({
-        statusCode: 503,
-        error: 'Service Unavailable',
-        message: `Device ${deviceId} is offline`,
-      });
-    case 'unknown_key':
-      return reply.code(404).send({
-        statusCode: 404,
-        error: 'Not Found',
-        message: failure.message,
-      });
-    case 'invalid':
-      return reply.code(400).send({
-        statusCode: 400,
-        error: 'Bad Request',
-        message: failure.message,
-      });
-    default:
-      return sendControllerFailure(reply, deviceId, failure.reason);
-  }
-}
 
 /** HTTP status for each way a write the device got can still fail. */
 const WRITE_FAILURE_STATUS: Record<WriteFailureReason, [number, string]> = {
@@ -1350,6 +1300,12 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const device = await resolveBoxOrders(id);
       if (!device.ok) return sendControllerFailure(reply, id, device.reason);
       await device.controller.changeBoxSettings(request.body);
+      if (request.body.cat1_kg !== undefined) {
+        await noteWeightSetByHand(fastify.db, id, 1);
+      }
+      if (request.body.cat2_kg !== undefined) {
+        await noteWeightSetByHand(fastify.db, id, 2);
+      }
       return device.controller.boxOrders();
     },
   );
@@ -1849,6 +1805,10 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!result.ok) return sendControlFailure(reply, id, result);
       if (result.value.status === 'failed') {
         return sendWriteFailure(reply, result.value);
+      }
+      const { cat } = request.body;
+      if (key === SET_CAT_WEIGHT_ACTION && typeof cat === 'number') {
+        await noteWeightSetByHand(fastify.db, id, cat);
       }
       return { status: 'applied' as const };
     },

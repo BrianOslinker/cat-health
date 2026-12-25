@@ -26,6 +26,7 @@ export async function wipeDomainData(db: Kysely<Database>): Promise<void> {
   await db.deleteFrom('device_recognition').execute();
   const devices = await db.selectFrom('device').select('id').execute();
   for (const { id } of devices) await removeDeviceFirmware(db, id, console);
+  await db.deleteFrom('device_pet_link').execute();
   await db.deleteFrom('device').execute();
   await db.deleteFrom('media_link').execute();
   await db.deleteFrom('media').execute();

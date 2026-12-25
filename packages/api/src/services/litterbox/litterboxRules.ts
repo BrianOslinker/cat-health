@@ -11,7 +11,7 @@ import {
 
 import type { Database } from '../../database/index.ts';
 import type { CatCandidate } from './analyzeVisit.ts';
-import { getLitterboxCandidateWeights } from './candidateWeights.ts';
+import { referenceWeights } from '../pets/referenceWeights.ts';
 
 /**
  * A stored row's rules, or the defaults where there is none. A row this version
@@ -113,7 +113,7 @@ export async function getCatCandidates(
   rules: LitterboxRulesDTO,
   chosenPetId: number | null = null,
 ): Promise<CatCandidate[]> {
-  const weights = await getLitterboxCandidateWeights(db, at);
+  const weights = await referenceWeights(db, at);
   return rules.pets.flatMap(({ pet_id, ...petRules }) => {
     const weightG =
       weights.get(pet_id) ?? (pet_id === chosenPetId ? 0 : undefined);
