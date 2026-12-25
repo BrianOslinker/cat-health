@@ -338,10 +338,20 @@ describe('the weight page', () => {
 });
 
 describe('the goal editor on the weight page', () => {
+  it('opens from a button when there is no goal to tap', async () => {
+    statuses = [statusOf({ goal_g: null })];
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(
+      await screen.findByRole('button', { name: 'Set a goal weight' }),
+    );
+    assert.ok(await screen.findByRole('textbox', { name: 'Goal weight' }));
+  });
+
   async function openSheet() {
     const user = userEvent.setup();
     await user.click(
-      await screen.findByRole('button', { name: 'Change goal' }),
+      await screen.findByRole('button', { name: /^Change goal/ }),
     );
     return {
       user,

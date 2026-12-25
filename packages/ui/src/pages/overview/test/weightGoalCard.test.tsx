@@ -150,7 +150,11 @@ async function renderCard() {
   );
 }
 
-/** The distance under the bar, whose grams are set apart from its side. */
+/** Words under the bar, whose numbers are set apart. */
+const goalMark = (text: string) => (_: string, element: Element | null) =>
+  element?.classList.contains('weight-goal-mark') === true &&
+  element.textContent === text;
+
 const distance = (text: string) => (_: string, element: Element | null) =>
   element?.className.includes?.('weight-goal-distance') === true &&
   element.textContent === text;
@@ -212,19 +216,19 @@ describe('the weight card', () => {
 
   it('names the mark on the bar, for a screen reader too', async () => {
     await renderCard();
-    const mark = await screen.findByText('Goal 6.50 kg');
+    const mark = await screen.findByText(goalMark('Goal 6.50 kg'));
     assert.equal(mark.closest('[aria-hidden]'), null);
     cleanup();
     statuses = [statusOf({ goal_g: null })];
     await renderCard();
     await screen.findByText('Set a goal weight');
-    assert.equal(screen.queryByText(/^Goal /), null);
+    assert.equal(screen.queryByText('Goal'), null);
   });
 
   it('says how far off she is while she counts as at the goal', async () => {
     statuses = [statusOf({ goal_g: 7100, at_goal: true })];
     await renderCard();
-    assert.ok(await screen.findByText('At goal, 7.10 kg'));
+    assert.ok(await screen.findByText(goalMark('At goal 7.10 kg')));
     assert.ok(screen.getByText(distance('80 g above')));
   });
 

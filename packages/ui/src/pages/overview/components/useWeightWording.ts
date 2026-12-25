@@ -112,7 +112,6 @@ export function useWeightWording() {
       goal_g,
       at_goal,
     );
-    const goal = formatWeight(goal_g);
     return {
       label: null,
       bar: {
@@ -125,9 +124,10 @@ export function useWeightWording() {
           ),
         },
         ...barPosition(latest.weight_g, goal_g),
-        goalLabel: atGoal
-          ? t('weight_goal.at_goal', { goal })
-          : t('weight_page.goal_line', { weight: goal }),
+        goal: {
+          name: t(atGoal ? 'weight_goal.at_goal' : 'weight_goal.goal'),
+          weight: formatWeight(goal_g),
+        },
       },
     };
   };

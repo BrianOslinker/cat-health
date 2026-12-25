@@ -14,6 +14,11 @@
     margin-bottom: 0;
   }
 
+  /* On a wide page the distance would end up far from the dot. */
+  .weight-goal-status {
+    max-width: 28rem;
+  }
+
   .weight-details-goal-button {
     margin-top: var(--space-md);
   }

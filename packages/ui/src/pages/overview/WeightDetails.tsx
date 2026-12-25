@@ -57,6 +57,7 @@ const WeightDetails: React.FC = () => {
     );
   }
 
+  const goal = status && goalReading(status, status.latest !== null);
   const weighInsThatDay =
     weighIns?.filter(({ date }) => date === status?.latest?.date).length ?? 0;
 
@@ -117,19 +118,27 @@ const WeightDetails: React.FC = () => {
                 />
               )}
               {/* A loss has its own notes below, so only the goal is said here. */}
-              <WeightGoalStatus
-                alert={null}
-                {...goalReading(status, status.latest !== null)}
-              />
-              <Button
-                className="weight-details-goal-button"
-                variant="neutral"
-                onClick={() => setGoalOpen(true)}
-              >
-                {status.goal_g === null
-                  ? t('weight_goal.set_goal')
-                  : t('weight_page.change_goal')}
-              </Button>
+              {goal?.bar && (
+                <WeightGoalStatus
+                  alert={null}
+                  {...goal}
+                  edit={{
+                    label: t('weight_page.change_goal'),
+                    onClick: () => setGoalOpen(true),
+                  }}
+                />
+              )}
+              {!goal?.bar && (
+                <Button
+                  className="weight-details-goal-button"
+                  variant="neutral"
+                  onClick={() => setGoalOpen(true)}
+                >
+                  {status.goal_g === null
+                    ? t('weight_goal.set_goal')
+                    : t('weight_page.change_goal')}
+                </Button>
+              )}
             </CardContent>
           </Card>
           <WeightLossNotes key={petId} status={status} />

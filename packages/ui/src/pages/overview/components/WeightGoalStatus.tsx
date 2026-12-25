@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Pencil } from 'lucide-react';
 
 import { Callout } from '@/components/ui/Callout';
 import { cn } from '@/lib/utils';
@@ -16,12 +17,14 @@ export interface WeightGoalStatusProps {
   bar: {
     position: number;
     past: boolean;
-    goalLabel: string;
+    goal: { name: string; weight: string };
     /** How far from the goal, and which side; null when there is no difference. */
     distance: { amount: string; side: string } | null;
   } | null;
   /** A slow loss, said under the goal; a fast one takes its place. */
   note?: { title: string; text: string } | null;
+  /** Makes the goal under the bar a button that opens its editor. */
+  edit?: { label: string; onClick: () => void };
 }
 
 /** What the weight card says under the weight: the warning, or how far she is from her goal. */
@@ -31,6 +34,7 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
   muted = false,
   bar,
   note = null,
+  edit,
 }) => {
   if (alert) {
     return (
@@ -43,6 +47,12 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
       </div>
     );
   }
+
+  const goalWords = bar && (
+    <>
+      {bar.goal.name} <strong>{bar.goal.weight}</strong>
+    </>
+  );
 
   return (
     <div className="weight-goal-status">
@@ -78,7 +88,19 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
                 <strong>{bar.distance.amount}</strong> {bar.distance.side}
               </span>
             )}
-            <span className="weight-goal-mark">{bar.goalLabel}</span>
+            {edit ? (
+              <button
+                type="button"
+                className="weight-goal-mark weight-goal-edit"
+                aria-label={`${edit.label}: ${bar.goal.weight}`}
+                onClick={edit.onClick}
+              >
+                {goalWords}
+                <Pencil aria-hidden />
+              </button>
+            ) : (
+              <span className="weight-goal-mark">{goalWords}</span>
+            )}
           </div>
         </div>
       )}
