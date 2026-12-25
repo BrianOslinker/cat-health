@@ -252,6 +252,9 @@ export abstract class BaseESPHomeController implements DeviceController {
         `Received ${data.length} entities from ${this.deviceTypeName} ${this.device.name}`,
       );
 
+      // The list is always whole, and its order numbers a litter box's cats.
+      this.entityDefinitions.clear();
+      this.objectIdToKeyMap.clear();
       for (const entity of data) {
         this.entityDefinitions.set(entity.key, entity);
         // ESPHome ≥2025.10 omits object_id from ListEntities when it is
