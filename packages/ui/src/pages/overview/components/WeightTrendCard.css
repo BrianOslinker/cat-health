@@ -13,6 +13,9 @@
   }
 
   .trend-icon {
+    /* The glyph has room around it; this keeps it by the weight. */
+    margin-left: calc(-1 * var(--space-xs));
+    margin-right: calc(-1 * var(--space-2xs));
     color: var(--color-text-light);
     &.gaining {
       transform: rotate(-45deg);

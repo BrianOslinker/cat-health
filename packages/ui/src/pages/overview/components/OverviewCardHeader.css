@@ -1,9 +1,9 @@
 .overview-card-header {
-  /* A quiet label: the card's own reading is what stands out. */
+  /* Small, so the card's own reading is what stands out. */
   .overview-card-header-icon {
     display: flex;
     flex: none;
-    color: var(--color-text-light);
+    color: var(--color-text);
 
     svg {
       width: var(--text-lg);
@@ -16,6 +16,5 @@
     margin-right: auto;
     font-size: var(--text-sm);
     font-weight: var(--font-semibold);
-    color: var(--color-text-light);
   }
 }

@@ -1,11 +1,12 @@
 .weight-goal-status {
-  padding-top: var(--space-2xs);
+  padding-top: var(--space-sm);
 
   .weight-goal-label {
     margin: 0;
     font-size: var(--text-sm);
     font-weight: var(--font-semibold);
     line-height: var(--line-height-tight);
+    text-wrap: balance;
     color: var(--color-text);
 
     &.muted {
@@ -60,8 +61,11 @@
     background: var(--color-primary);
   }
 
+  .weight-goal-note {
+    margin-top: var(--space-sm);
+  }
+
   .weight-goal-alert {
-    margin-top: var(--space-xs);
     padding: var(--space-sm);
 
     .callout-body {
