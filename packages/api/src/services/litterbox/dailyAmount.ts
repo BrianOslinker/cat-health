@@ -20,37 +20,41 @@ export interface DailyAmount {
   /** The day a first average is due if none is missed; null once there is one. */
   readyOn: string | null;
   recent: { from: string; mlPerDay: number; isAtLeast: boolean } | null;
-  /** Over every full day before the recent ones; null while those are few. */
+  /** Over the full days before those with no pee missing; null while they are few. */
   usualMlPerDay: number | null;
 }
 
 /**
  * How much she pees a day over her newest full days. `days` holds only fully
- * recorded days before `today` since the boxes last changed, oldest first.
- * Those before `recentFrom` are too old to say how she is now.
+ * recorded days before `today` since the boxes last changed, oldest first. Only
+ * the `windowDays` that end today can say how she is now.
  */
 export function dailyAmount(
   days: readonly MeasuredDay[],
   {
     today,
-    recentFrom,
+    windowDays,
     isTodayFull,
-  }: { today: string; recentFrom: string; isTodayFull: boolean },
+  }: { today: string; windowDays: number; isTodayFull: boolean },
 ): DailyAmount {
-  const recent = days
-    .filter((day) => day.date >= recentFrom)
-    .slice(-AMOUNT_DAYS);
+  /** Full days so far that still count `wait` days from now. */
+  const inWindow = (wait: number) => {
+    const from = shiftDate(today, wait + 1 - windowDays);
+    return days.filter((day) => day.date >= from);
+  };
+  const recent = inWindow(0).slice(-AMOUNT_DAYS);
   if (recent.length < AMOUNT_DAYS) {
-    /* An average is due the day after its last full day. */
-    const wait = AMOUNT_DAYS - recent.length + (isTodayFull ? 0 : 1);
+    const missed = isTodayFull ? 0 : 1;
+    let wait = 1;
+    while (inWindow(wait).length + wait - missed < AMOUNT_DAYS) wait += 1;
     return {
       fullDays: recent.length,
-      readyOn: format(addDays(parseISO(today), wait), 'yyyy-MM-dd'),
+      readyOn: shiftDate(today, wait),
       recent: null,
       usualMlPerDay: null,
     };
   }
-  const before = days.slice(0, -AMOUNT_DAYS);
+  const before = days.slice(0, -AMOUNT_DAYS).filter((day) => !day.isPartial);
   return {
     fullDays: AMOUNT_DAYS,
     readyOn: null,
@@ -61,6 +65,10 @@ export function dailyAmount(
     },
     usualMlPerDay: before.length < USUAL_MIN_DAYS ? null : meanMl(before),
   };
+}
+
+function shiftDate(date: string, days: number): string {
+  return format(addDays(parseISO(date), days), 'yyyy-MM-dd');
 }
 
 function meanMl(days: readonly MeasuredDay[]): number {

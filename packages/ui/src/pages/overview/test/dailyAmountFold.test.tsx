@@ -67,8 +67,9 @@ describe('DailyAmountFold', () => {
   });
 
   it('says at least when pees are missing from it', async () => {
-    await show({ at_least: true, usual_ml_per_day: 50 });
+    await show({ at_least: true, ml_per_kg: 8.9, usual_ml_per_day: 50 });
     assert.ok(screen.getByText('At least 8 mL/kg a day'));
+    assert.ok(screen.getByText(/^At least 44 mL a day/));
     assert.ok(screen.getByText('About 50 mL a day'));
     assert.ok(screen.getByText(/the real total may be higher/));
   });

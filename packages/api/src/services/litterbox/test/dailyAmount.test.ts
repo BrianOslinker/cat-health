@@ -5,7 +5,6 @@ import { addDays, format, parseISO } from 'date-fns';
 import { dailyAmount, type MeasuredDay } from '../dailyAmount.ts';
 
 const TODAY = '2026-06-30';
-const FIRST_SHOWN = '2026-06-17';
 
 /** One full day per amount, the last of them `daysAgo` before today. */
 function fullDays(amounts: number[], daysAgo = 1): MeasuredDay[] {
@@ -24,7 +23,7 @@ const days = (count: number, ml: number) => Array<number>(count).fill(ml);
 const amountOf = (measured: MeasuredDay[], isTodayFull = true) =>
   dailyAmount(measured, {
     today: TODAY,
-    recentFrom: FIRST_SHOWN,
+    windowDays: 14,
     isTodayFull,
   });
 
@@ -62,6 +61,24 @@ describe('daily amount', () => {
     const { recent, fullDays: count } = amountOf(fullDays(days(30, 40), 10));
     assert.equal(recent, null);
     assert.equal(count, 4);
+  });
+
+  it('does not count on full days that will be too old by then', () => {
+    /* 17 to 19 June: all three have left the fourteen days by 4 July. */
+    const { fullDays: count, readyOn } = amountOf(fullDays(days(3, 40), 11));
+    assert.equal(count, 3);
+    assert.equal(readyOn, '2026-07-07');
+  });
+
+  it('leaves days with a pee missing out of her usual', () => {
+    const earlier = fullDays([...days(22, 60), ...days(7, 40)]).map(
+      (day, index) => (index === 0 ? { ...day, ml: 0, isPartial: true } : day),
+    );
+    assert.equal(amountOf(earlier).usualMlPerDay, 60);
+    assert.equal(
+      amountOf(earlier.slice(0, 1).concat(earlier.slice(2))).usualMlPerDay,
+      null,
+    );
   });
 
   it('is a least amount when a pee in those days has none', () => {

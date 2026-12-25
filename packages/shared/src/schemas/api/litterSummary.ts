@@ -62,7 +62,7 @@ export const LitterAmountSchema = Type.Object({
   ml_per_kg: orNull(Type.Number()),
   /** Some pees had no amount or no cat, so she may have made more. */
   at_least: Type.Boolean(),
-  /** Over the full days before those; null while they are few. */
+  /** Over the full days before those with no pee missing; null while they are few. */
   usual_ml_per_day: orNull(Type.Number()),
 });
 export type LitterAmountDTO = Static<typeof LitterAmountSchema>;
@@ -100,7 +100,7 @@ export const LitterSummaryResponseSchema = Type.Object({
   /** The last fourteen days, oldest first, today last. */
   days: Type.Array(LitterDaySchema),
   pees: Type.Array(LitterPeeSchema),
-  /** Null when there is no litter box. */
+  /** Null when there is no litter box, or none has seen her yet. */
   amount: orNull(LitterAmountSchema),
   /** Pees in `days` that left next to nothing and are not counted, oldest first. */
   small_pees: Type.Array(Type.String({ format: 'date-time' })),

@@ -66,11 +66,14 @@ function Average({
 }) {
   const { t } = useTranslation();
   const { formatNumber } = useFormatters();
-  const whole = (value: number) => formatNumber(Math.round(value));
   const { ml_per_kg, usual_ml_per_day, at_least } = amount;
+  const whole = (value: number) => formatNumber(Math.round(value));
+  /* "At least" must not promise more than was measured. */
+  const measured = (value: number) =>
+    at_least ? formatNumber(Math.floor(value)) : whole(value);
   const perDay = t(
     at_least ? 'litter_box.daily_ml_least' : 'litter_box.daily_ml',
-    { ml: whole(mlPerDay) },
+    { ml: measured(mlPerDay) },
   );
   const span = t('litter_box.daily_span', { count: amount.days_needed });
 
@@ -84,7 +87,7 @@ function Average({
                 at_least
                   ? 'litter_box.daily_per_kg_least'
                   : 'litter_box.daily_per_kg',
-                { ml: whole(ml_per_kg) },
+                { ml: measured(ml_per_kg) },
               )}
         </p>
         <p className="litter-summary-note">
