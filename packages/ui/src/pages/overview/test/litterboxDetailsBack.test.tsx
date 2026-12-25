@@ -165,6 +165,7 @@ describe('LitterboxDetails box change', () => {
         poops: 0,
       })),
       pees: [],
+      amount: null,
       small_pees: [],
       unassigned: [],
     };

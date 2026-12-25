@@ -14,6 +14,7 @@ import { useEvent } from '@/hooks/queries/eventQueries';
 import { useLitterSummary } from '@/hooks/queries/petQueries';
 import { useLitterDayColumns } from '../useLitterDayColumns';
 import { useLitterWording } from '../useLitterWording';
+import DailyAmountFold from './DailyAmountFold';
 import FountainNote from './FountainNote';
 import LitterBoxList, { LitterBoxListRow } from './LitterBoxList';
 import LitterDayGrid from './LitterDayGrid';
@@ -82,7 +83,9 @@ const LitterSummarySections: React.FC<{ pet: GetPetResponseDTO }> = ({
         />
         {summary && <DaysCard summary={summary} wording={wording} />}
       </div>
-      {summary && <AmountCard summary={summary} wording={wording} />}
+      {summary && (
+        <AmountCard summary={summary} wording={wording} petName={pet.name} />
+      )}
       <FountainNote />
     </div>
   );
@@ -220,7 +223,11 @@ function DaysCard({ summary, wording }: SectionProps) {
   );
 }
 
-function AmountCard({ summary, wording }: SectionProps) {
+function AmountCard({
+  summary,
+  wording,
+  petName,
+}: SectionProps & { petName: string }) {
   const { t } = useTranslation();
   const { formatNumber, timezone } = useFormatters();
   const { days, boxes_changed_on } = summary;
@@ -300,6 +307,13 @@ function AmountCard({ summary, wording }: SectionProps) {
           </div>
         )}
         <p className="litter-summary-note">{t('litter_box.amount_note')}</p>
+        {summary.amount && (
+          <DailyAmountFold
+            amount={summary.amount}
+            petName={petName}
+            formatDay={wording.formatDay}
+          />
+        )}
       </Card>
     </section>
   );

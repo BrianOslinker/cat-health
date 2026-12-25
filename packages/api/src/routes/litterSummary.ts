@@ -11,6 +11,7 @@ import {
   loadLitterSummary,
   type LitterSummary,
 } from '../services/litterbox/litterSummary.ts';
+import { AMOUNT_DAYS } from '../services/litterbox/dailyAmount.ts';
 import { COMPARE_AFTER_DAYS } from '../services/litterbox/peeComparison.ts';
 import { Http404NotFoundSchema } from './httpErrorSchemas.ts';
 import { PET_NOT_FOUND } from './pets.ts';
@@ -79,7 +80,7 @@ export const litterSummaryRoutes: FastifyPluginAsyncTypebox = async (
 };
 
 function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
-  const { comparison } = summary;
+  const { comparison, amount } = summary;
   return {
     verdict: comparison.verdict,
     good_days: comparison.goodDays,
@@ -111,6 +112,15 @@ function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
       poops,
     })),
     pees: summary.pees,
+    amount: amount && {
+      full_days: amount.fullDays,
+      days_needed: AMOUNT_DAYS,
+      ready_on: amount.readyOn,
+      ml_per_day: amount.recent?.mlPerDay ?? null,
+      ml_per_kg: amount.mlPerKg,
+      at_least: amount.recent?.isAtLeast ?? false,
+      usual_ml_per_day: amount.usualMlPerDay,
+    },
     small_pees: summary.smallPees,
     unassigned: summary.unassigned.map((visit) => ({
       event_id: visit.id,

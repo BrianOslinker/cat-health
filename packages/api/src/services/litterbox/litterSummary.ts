@@ -10,6 +10,9 @@ import {
 } from '../analytics/analyticsCoverage.ts';
 import { loadAppOffIntervals } from '../analytics/appUptime.ts';
 import { isDeviceReachable } from '../devices/deviceEnablement.ts';
+import { loadWeighIns } from '../nutrition/dietaryNeeds.ts';
+import { dailyMedians, median } from '../pets/weighedDays.ts';
+import { dailyAmount } from './dailyAmount.ts';
 import {
   countsAsPee,
   hasDefecation,
@@ -199,6 +202,34 @@ export async function loadLitterSummary(
   const todayTracked =
     shown.find((day) => day.date === today)?.tracked ?? false;
 
+  const unmatchedPeeDates = new Set(
+    unassigned
+      .filter((visit) => leftPee(visit.data))
+      .map((visit) =>
+        formatInTimeZone(visit.timestamp, timezone, 'yyyy-MM-dd'),
+      ),
+  );
+  const amount = dailyAmount(
+    goodDays.map((day) => {
+      const pees = peesOf(day).filter((pee) => pee.counted);
+      return {
+        date: day.date,
+        ml: sum(pees.map((pee) => pee.ml ?? 0)),
+        isPartial:
+          pees.some((pee) => pee.ml === null) ||
+          unmatchedPeeDates.has(day.date),
+      };
+    }),
+    { today, recentFrom: firstShown, isTodayFull: todayTracked },
+  );
+  const weightG =
+    amount.recent &&
+    (await loadWeightSince(db, petId, {
+      from: startOf(amount.recent.from),
+      until: now,
+      timezone,
+    }));
+
   return {
     comparison,
     firstEstimateOn:
@@ -218,6 +249,16 @@ export async function loadLitterSummary(
     boxes,
     boxesChangedOn,
     days: shown,
+    amount:
+      devices.length > 0
+        ? {
+            ...amount,
+            mlPerKg:
+              amount.recent && weightG
+                ? amount.recent.mlPerDay / (weightG / 1000)
+                : null,
+          }
+        : null,
     pees: shown.flatMap(peesOf),
     smallPees: shown
       .flatMap(({ events }) => events)
@@ -279,6 +320,26 @@ function leftSomething(stored: unknown): boolean {
   if (data?.type !== 'litterbox_use') return false;
   const type = data.elimination_type ?? 'unknown';
   return hasUrination(type) || hasDefecation(type);
+}
+
+function leftPee(stored: unknown): boolean {
+  const data = parseStoredEventData(stored);
+  return (
+    data?.type === 'litterbox_use' &&
+    hasUrination(data.elimination_type ?? 'unknown')
+  );
+}
+
+/** Her middle weight between the two moments, or null when nothing weighed her. */
+async function loadWeightSince(
+  db: Kysely<Database>,
+  petId: number,
+  { from, until, timezone }: { from: Date; until: Date; timezone: string },
+): Promise<number | null> {
+  const weighIns = await loadWeighIns(db, [petId], from, until);
+  const inRange = (weighIns.get(petId) ?? []).filter(({ at }) => at >= from);
+  const days = dailyMedians(inRange, timezone);
+  return days.length === 0 ? null : median(days.map((day) => day.grams));
 }
 
 function countDay({ date, events }: LitterboxTrendDay) {

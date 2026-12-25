@@ -66,6 +66,7 @@ function summaryOf(
       poops: 1,
     })),
     pees: [],
+    amount: null,
     small_pees: [],
     unassigned: [],
     ...overrides,
