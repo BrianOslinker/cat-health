@@ -29,7 +29,6 @@ const FACT_LOOKS: Record<PetFactKey, FactLook> = {
   weight_loss: { name: 'Fast weight loss' },
   litterbox_visits_today: { name: 'Litterbox visits today', icon: 'mdi:paw' },
   urinations_today: { name: 'Urinations today', icon: 'mdi:water-outline' },
-  urine_today: { name: 'Urine volume today', icon: 'mdi:water-opacity' },
   defecations_today: { name: 'Defecations today', icon: 'mdi:emoticon-poop' },
   last_litterbox_visit: { name: 'Last litterbox visit' },
   last_urination: { name: 'Last urination' },

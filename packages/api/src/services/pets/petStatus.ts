@@ -68,8 +68,6 @@ export interface PetStatus {
     urinationsToday: number;
     /** Left out of `urinationsToday`; see `countsAsPee`. */
     smallUrinationsToday: number;
-    /** Leaves out a visit that did both: its weight can't be split. */
-    urineMlToday: number;
     defecationsToday: number;
     lastVisitAt: Date | null;
     lastUrinationAt: Date | null;
@@ -84,7 +82,6 @@ interface DayTotals {
   visits: number;
   urinations: number;
   smallUrinations: number;
-  urineG: number;
   defecations: number;
   ml: number;
   kcal: number;
@@ -98,14 +95,10 @@ interface LastTimes {
   meal: Date | null;
 }
 
-/** Typical for a cat's urine, which runs from about 1.035 to 1.060. */
-const URINE_G_PER_ML = 1.05;
-
 const NO_TOTALS: DayTotals = {
   visits: 0,
   urinations: 0,
   smallUrinations: 0,
-  urineG: 0,
   defecations: 0,
   ml: 0,
   kcal: 0,
@@ -152,9 +145,6 @@ async function loadDayTotals(
           totals.urinations += 1;
         } else if (hasUrination(data.elimination_type)) {
           totals.smallUrinations += 1;
-        }
-        if (data.elimination_type === 'urination') {
-          totals.urineG += Math.max(data.elimination_weight ?? 0, 0);
         }
         if (hasDefecation(data.elimination_type)) totals.defecations += 1;
         break;
@@ -322,7 +312,6 @@ export async function loadPetStatuses(
         visitsToday: totals.visits,
         urinationsToday: totals.urinations,
         smallUrinationsToday: totals.smallUrinations,
-        urineMlToday: totals.urineG / URINE_G_PER_ML,
         defecationsToday: totals.defecations,
         lastVisitAt: last.visit,
         lastUrinationAt: last.urination,

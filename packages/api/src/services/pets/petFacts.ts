@@ -7,7 +7,6 @@ export type PetFactKey =
   | 'weight_loss'
   | 'litterbox_visits_today'
   | 'urinations_today'
-  | 'urine_today'
   | 'defecations_today'
   | 'last_litterbox_visit'
   | 'last_urination'
@@ -121,13 +120,6 @@ function litterboxFacts(status: PetStatus): PetFact[] {
     {
       ...count('urinations_today', litterbox.urinationsToday),
       attributes: { very_small: litterbox.smallUrinationsToday },
-    },
-    {
-      key: 'urine_today',
-      group: 'litterbox',
-      quantity: 'volume',
-      accumulation: 'daily_total',
-      value: litterbox.urineMlToday,
     },
     count('defecations_today', litterbox.defecationsToday),
     last('last_litterbox_visit', litterbox.lastVisitAt),

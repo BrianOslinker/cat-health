@@ -38,19 +38,19 @@ A message is sent only when it differs from the last one sent. The app looks aga
 
 An entity exists only when something can feed it. A household with no fountain gets no water entities, where it would otherwise get ones that read unknown forever.
 
-| Group     | Entities                                                                                                                               | Exists when                                                     |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Presence  | Presence (`home`, `outside`, `away`)                                                                                                   | Always                                                          |
-| Weight    | Weight, Fast weight loss                                                                                                               | The pet has been weighed                                        |
-| Litterbox | Litterbox visits today, Urinations today, Urine volume today, Defecations today, Last litterbox visit, Last urination, Last defecation | An enabled litterbox exists                                     |
-| Water     | Water today, Last drink                                                                                                                | Water is tracked and a fountain exists, or a drink is on record |
-| Food      | Food today (kcal), Last meal                                                                                                           | Food is tracked and a feeder exists, or a meal is on record     |
+| Group     | Entities                                                                                                           | Exists when                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Presence  | Presence (`home`, `outside`, `away`)                                                                               | Always                                                          |
+| Weight    | Weight, Fast weight loss                                                                                           | The pet has been weighed                                        |
+| Litterbox | Litterbox visits today, Urinations today, Defecations today, Last litterbox visit, Last urination, Last defecation | An enabled litterbox exists                                     |
+| Water     | Water today, Last drink                                                                                            | Water is tracked and a fountain exists, or a drink is on record |
+| Food      | Food today (kcal), Last meal                                                                                       | Food is tracked and a feeder exists, or a meal is on record     |
 
 The "today" entities are totals that restart at local midnight and report when they last did (`last_reset`), so Home Assistant's statistics treat the drop to zero as a new day. Times are real timestamps; an unknown one is unknown, never text.
 
 Readings are entities. Attributes carry what sits beside a reading: why a pet is away (`context`) and since when (`since`), when a weight was taken (`measured_at`), and the targets it is judged against, which are settings rather than readings: `target` on Weight, `target_minimum` and `target_maximum` on Water today and Food today (null while none is set). Counts and amounts carry an icon of their own.
 
-**Fast weight loss** is on while the app's own warning is, so dismissing it in the app turns it off; `since`, `loss_kg` and `loss_percent` sit beside it. Urinations today and Last urination leave out a urination that left next to nothing, as the app's litter page does; `very_small` says how many today. Urine volume today adds up every box, very small ones included, at 1.05 g per mL; a visit that did both is left out, because its weight can't be split.
+**Fast weight loss** is on while the app's own warning is, so dismissing it in the app turns it off; `since`, `loss_kg` and `loss_percent` sit beside it. Urinations today and Last urination leave out a urination that left next to nothing, as the app's litter page does; `very_small` says how many today.
 
 Pets are devices in Home Assistant, not persons. A person counts toward "is anybody home"; a cat should not.
 

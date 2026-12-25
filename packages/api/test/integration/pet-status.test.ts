@@ -369,62 +369,6 @@ describe('pet status readers', () => {
       );
     });
 
-    it('adds up the urine of both boxes today, very small ones included', async () => {
-      const boxes = [await insertLitterbox(), await insertLitterbox()];
-      const visit = {
-        pet_id: mochi,
-        elimination_type: 'urination',
-        timestamp: THIS_MORNING,
-      } as const;
-      await insertLitterboxEvent(ctx.db, {
-        ...visit,
-        device_id: boxes[0],
-        elimination_weight: 63,
-      });
-      await insertLitterboxEvent(ctx.db, {
-        ...visit,
-        device_id: boxes[1],
-        elimination_weight: 19,
-      });
-      await insertLitterboxEvent(ctx.db, {
-        ...visit,
-        device_id: boxes[1],
-        elimination_weight: 2,
-        straining: true,
-      });
-      await insertLitterboxEvent(ctx.db, {
-        ...visit,
-        device_id: boxes[0],
-        elimination_weight: 50,
-        timestamp: LAST_NIGHT,
-      });
-
-      const status = await statusOf(mochi);
-
-      assert.equal(status?.litterbox.urineMlToday, 80);
-    });
-
-    it('leaves out weights that are not urine alone, and negative ones', async () => {
-      for (const [elimination_type, elimination_weight] of [
-        ['urination', 21],
-        ['urination', -5],
-        ['both', 70],
-        ['defecation', 40],
-        ['no_elimination', 30],
-      ] as const) {
-        await insertLitterboxEvent(ctx.db, {
-          pet_id: mochi,
-          timestamp: THIS_MORNING,
-          elimination_type,
-          elimination_weight,
-        });
-      }
-
-      const status = await statusOf(mochi);
-
-      assert.equal(status?.litterbox.urineMlToday, 20);
-    });
-
     it('has no bands for a pet never weighed', async () => {
       const status = await statusOf(mochi);
 

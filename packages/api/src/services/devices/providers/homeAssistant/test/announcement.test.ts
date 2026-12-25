@@ -51,7 +51,6 @@ const luna = (overrides: Partial<PetStatus> = {}): PetStatus => ({
     visitsToday: 3,
     urinationsToday: 2,
     smallUrinationsToday: 0,
-    urineMlToday: 68.5714,
     defecationsToday: 1,
     lastVisitAt: new Date('2026-12-01T20:00:00.000Z'),
     lastUrinationAt: new Date('2026-12-01T20:00:00.000Z'),
@@ -212,17 +211,6 @@ describe('buildAnnouncement', () => {
     const pet = find(announce({ pets }), 'cats_pet_1');
     const state = stateOf(pet, 'cats/hub/pets/1/state');
     assert.deepEqual(state.urinations_today_attributes, { very_small: 1 });
-  });
-
-  it('publishes the urine of the day in millilitres, restarting at midnight', () => {
-    const pet = find(announce(), 'cats_pet_1');
-    const urine = pet.config.components.urine_today;
-
-    assert.equal(urine.default_entity_id, 'sensor.luna_urine_volume_today');
-    assert.equal(urine.device_class, 'volume');
-    assert.equal(urine.unit_of_measurement, 'mL');
-    assert.equal(urine.state_class, 'total');
-    assert.equal(stateOf(pet, 'cats/hub/pets/1/state').urine_today, 68.6);
   });
 
   it('pairs a daily total with the midnight it restarted at', () => {
