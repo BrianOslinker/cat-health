@@ -34,6 +34,8 @@ interface BoxCommandProps {
   /** What the box has to be told first; the command is not sent if it fails. */
   before?: () => Promise<unknown>;
   disabled: boolean;
+  /** Draws the button as a link, for what is seldom needed. */
+  quiet?: boolean;
   /**
    * The reading that shows the box did as asked, since it ignores a press while
    * it moves and says nothing. Without one, the command only reports being sent.
@@ -57,6 +59,7 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
   onOpen,
   before = () => Promise.resolve(),
   disabled,
+  quiet = false,
   proof,
   children,
 }) => {
@@ -121,7 +124,7 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
     <div className="box-command">
       <Button
         type="button"
-        variant="outline"
+        variant={quiet ? 'ghost' : 'outline'}
         disabled={disabled || !action.available || isSending}
         onClick={() => {
           onOpen?.();
