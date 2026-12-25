@@ -114,17 +114,16 @@ export function useWeightWording() {
     );
     const goal = formatWeight(goal_g);
     return {
-      label:
-        side &&
-        t(
-          side === 'above'
-            ? 'weight_goal.above_goal'
-            : 'weight_goal.below_goal',
-          {
-            grams: formatNumber(grams),
-          },
-        ),
+      label: null,
       bar: {
+        distance: side && {
+          amount: t('weight_goal.grams', { grams: formatNumber(grams) }),
+          side: t(
+            side === 'above'
+              ? 'weight_goal.above_goal'
+              : 'weight_goal.below_goal',
+          ),
+        },
         ...barPosition(latest.weight_g, goal_g),
         goalLabel: atGoal
           ? t('weight_goal.at_goal', { goal })

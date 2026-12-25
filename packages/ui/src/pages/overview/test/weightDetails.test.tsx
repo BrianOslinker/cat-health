@@ -177,6 +177,11 @@ async function renderPage() {
   );
 }
 
+/** The distance under the bar, whose grams are set apart from its side. */
+const distance = (text: string) => (_: string, element: Element | null) =>
+  element?.className.includes?.('weight-goal-distance') === true &&
+  element.textContent === text;
+
 /** The goal bar above the chart says the same words. */
 const CHART_GOAL = { selector: '.time-line-chart-level *' };
 
@@ -188,12 +193,6 @@ describe('the weight page', () => {
       document.querySelector('.weight-reading .weight-value')?.textContent,
       '7.18 kg',
     );
-  });
-
-  it('says when the weight is the middle of several weigh-ins', async () => {
-    weighIns = [weighIn(0, { weight_g: 7130 }), weighIn(0, { weight_g: 7230 })];
-    await renderPage();
-    assert.ok(await screen.findByText('Middle of 2 weigh-ins'));
   });
 
   it('lists each weigh-in with the box that took it', async () => {
@@ -214,7 +213,7 @@ describe('the weight page', () => {
   it('draws the goal line and how far she is from it', async () => {
     await renderPage();
     assert.ok(await screen.findByText('Goal 6.50 kg', CHART_GOAL));
-    assert.ok(screen.getByText('680 g above'));
+    assert.ok(screen.getByText(distance('680 g above')));
     assert.equal(document.querySelectorAll('.time-line-chart-dots').length, 2);
   });
 

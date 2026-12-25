@@ -1690,15 +1690,14 @@
     "link_help": "How the app tells a pee from a poop"
   },
   "weight_goal": {
-    "above_goal": "{{grams}} g above",
-    "below_goal": "{{grams}} g below",
+    "grams": "{{grams}} g",
+    "above_goal": "above",
+    "below_goal": "below",
     "at_goal": "At goal, {{goal}}",
     "kilograms": "{{weight}} kg",
     "set_goal": "Set a goal weight",
     "last_weighed": "Last weighed {{date}}",
     "today": "today",
-    "middle_of_one": "{{count}} weigh-in that day",
-    "middle_of_other": "Middle of {{count}} weigh-ins",
     "alert_title": "Lost weight quickly",
     "alert_loss": "Down {{grams}} g ({{percent}}%) since {{date}}.",
     "alert_call_vet": "Call your vet.",

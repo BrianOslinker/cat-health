@@ -110,18 +110,11 @@ const WeightDetails: React.FC = () => {
           <Card>
             <CardContent>
               {status.latest && (
-                <>
-                  <WeightReading
-                    weight={formatWeight(status.latest.weight_g)}
-                    trend={trends ? trendReading(trends, status) : null}
-                    time={timeReading(status.latest, weighInsThatDay)}
-                  />
-                  {weighInsThatDay > 1 && (
-                    <p className="weight-details-note">
-                      {t('weight_goal.middle_of', { count: weighInsThatDay })}
-                    </p>
-                  )}
-                </>
+                <WeightReading
+                  weight={formatWeight(status.latest.weight_g)}
+                  trend={trends ? trendReading(trends, status) : null}
+                  time={timeReading(status.latest, weighInsThatDay)}
+                />
               )}
               {/* A loss has its own notes below, so only the goal is said here. */}
               <WeightGoalStatus
