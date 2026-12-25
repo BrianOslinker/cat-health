@@ -6,17 +6,18 @@ your own way.
 **[Try the demo](https://brianoslinker.github.io/cat-health/)**: the real screens with two made-up cats, Biscuit and Pepper. Nothing is
 saved. Biscuit is losing weight quickly and leaves very little in the box; Pepper's changes are slow.
 
-It starts from `1731eab`. I wrote it with Claude's help. The limits below are my choices, tried on two cats, and no vet has checked
+It starts from `1731eab`, so your later commits aren't in it. I wrote it with Claude's help. The limits below are my choices, tried on two cats, and no vet has checked
 them or the wording.
 
-| Idea                                                          | Look at it in the demo            |
-| ------------------------------------------------------------- | --------------------------------- |
-| [Say what changed, not only what happened](#say-what-changed) | Overview, both cats               |
-| [Litter box and water page](#litter-box-and-water-page)       | Overview, Litter box, Details     |
-| [Goal weight and weight loss](#goal-weight-and-weight-loss)   | Overview, the weight card         |
-| [Admit when the data is poor](#admit-when-the-data-is-poor)   | Devices, Bedroom box              |
-| [Rules for each box and cat](#rules-for-each-box-and-cat)     | A box, Settings, Litter box rules |
-| [Battery boxes that sleep](#battery-boxes-that-sleep)         | Devices, Bedroom box              |
+| Idea                                                          | Look at it in the demo        |
+| ------------------------------------------------------------- | ----------------------------- |
+| [Say what changed, not only what happened](#say-what-changed) | Overview, both cats           |
+| [Litter box and water page](#litter-box-and-water-page)       | Overview, Litter box, Details |
+| [Goal weight and weight loss](#goal-weight-and-weight-loss)   | Overview, the weight card     |
+| [Admit when the data is poor](#admit-when-the-data-is-poor)   | Devices, Bedroom box          |
+| [Food in grams a day](#food-in-grams-a-day)                   | Health                        |
+| [Rules for each box and cat](#rules-for-each-box-and-cat)     | A box, Settings, Visit rules  |
+| [Battery boxes that sleep](#battery-boxes-that-sleep)         | Devices, Bedroom box          |
 
 ## Say what changed
 
@@ -67,9 +68,23 @@ A bad connection can make a scale jump with no cat on it. A wrong number shown w
   mark the scale as unsteady for 12 hours.
 - Days when the app was off for more than an hour are left out of the comparison. Otherwise a quiet app reads as a quiet cat.
 - The Overview repeats the warning next to the numbers it affects.
+- After fixing the wiring, **I've repaired the wiring** starts that count again. Ten new movements within an hour bring the warning
+  back, and it can be undone for 12 hours.
 
 Code: [`scaleMovement.ts`](../../packages/api/src/services/litterbox/scaleMovement.ts),
 [`appUptime.ts`](../../packages/api/src/services/analytics/appUptime.ts)
+
+## Food in grams a day
+
+![Health: 57 g a day of the main food, and a warning not to feed less without a vet](images/food.png)
+
+A calorie target doesn't say how much to put in the bowl. This divides it by what the main food holds.
+
+- With several complete foods, you choose the main one for each cat. Treats and complementary foods never count.
+- It never guesses: a food without calories gets no grams.
+- While a cat is losing weight quickly, it says to ask a vet before feeding less.
+
+Code: [`mainFood.ts`](../../packages/api/src/services/nutrition/mainFood.ts)
 
 ## Rules for each box and cat
 
@@ -93,14 +108,22 @@ My second box runs on a battery and sleeps between visits, so it talks MQTT inst
 
 - It shows as **asleep, next check-in by 8:29 PM**, and as offline only after two missed check-ins.
 - Visits recorded while the app was off can arrive later, with their own times, if the broker keeps them.
-- The battery chart marks charges and estimates the next one.
-- Its Settings can hold a firmware file until the box wakes up to fetch it, and ask the box to stay awake for a while. The file
+- The battery chart marks charges and estimates the next one. Below it is what uses the battery: wake-ups and time awake.
+- Settings look the same for both boxes. A change for a sleeping box waits at the broker until its next check-in, says so, and can be
+  cancelled. The box answers with the change's id, so the app never takes a matching value for an answer.
+- What needs the box awake is greyed out, with a switch to keep it awake.
+- Its Settings can also hold a firmware file until the box wakes up to fetch it, and ask the box to stay awake for a while. The file
   isn't signed, so keep this on a network you trust.
+
+![A battery box's settings: a change that waits for the next check-in](images/battery-settings.png)
+
+Code: [`boxOrders.ts`](../../packages/api/src/services/litterbox/boxOrders.ts),
+[`wakeTotals.ts`](../../packages/api/src/services/battery/wakeTotals.ts)
 
 The messages are described in [`device-signals.md`](../device-signals.md), [`integrations.md`](../integrations.md) and
 [`esphome-device-contract.md`](../esphome-device-contract.md). The firmware is on
 [my fork of the litterbox monitor](https://github.com/BrianOslinker/esphome-litterbox-monitor/blob/share/mains/docs/SHARED-CHANGES.md).
-**That box has not passed its full bench test.**
+**That box has not passed its full bench test, and hasn't been sent a real settings change yet.**
 
 ## Small fixes that stand alone
 
@@ -111,6 +134,11 @@ These apply to `1731eab` without the rest:
 - [`61665a7`](https://github.com/BrianOslinker/cat-health/commit/61665a7f): go to the login page when a sign-in in front of the app
   (Cloudflare Access, for example) has expired.
 - [`d40da21`](https://github.com/BrianOslinker/cat-health/commit/d40da219): demo visits end at their starting weight plus the waste.
+
+Two you already have, one way or another:
+
+- Positioning and shrinking a pet photo is [pull request 1](https://github.com/cristianchelu/cat-health/pull/1).
+- A visit's weight goes along when you change its cat. Your `bcac91d` fixes the same thing, more thoroughly.
 
 ## The demo itself
 
