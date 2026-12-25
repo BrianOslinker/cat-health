@@ -1,0 +1,11 @@
+.overview-card-header {
+  .overview-card-header-icon {
+    display: flex;
+    flex: none;
+  }
+
+  /* Whatever follows the title goes to the far end. */
+  > :nth-child(2) {
+    margin-right: auto;
+  }
+}

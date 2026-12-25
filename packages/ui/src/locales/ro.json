@@ -14,6 +14,9 @@
   },
   "overview": {
     "activity": "Jurnal",
+    "details": "Detalii",
+    "water": "Apă",
+    "food": "Mâncare",
     "water_intake": "Consum apă",
     "breakfast": "Mic dejun",
     "litterbox_visit": "Vizită litieră",
@@ -121,7 +124,6 @@
   "litter_box": {
     "card_title": "Litieră",
     "page_title": "Litieră și apă",
-    "details": "Detalii",
     "open_details": "Deschide detaliile despre litieră și apă",
     "loading": "Se încarcă vizitele la litieră",
     "error": "Vizitele la litieră nu au putut fi încărcate",
@@ -1652,7 +1654,6 @@
     "trend_gaining": "în creștere din {{date}}",
     "trend_stable": "stabilă din {{date}}",
     "trend_losing": "în scădere din {{date}}",
-    "card_label": "{{pet}}: greutate și țintă. {{status}}",
     "field_label_goal": "Greutate țintă",
     "field_description": "Opțional. Întreabă medicul veterinar care este o țintă sănătoasă.",
     "field_shared_note": "Folosită și de setarea de hrană pentru slăbire. Lasă gol pentru nicio țintă.",
@@ -1663,6 +1664,7 @@
     "slow_loss_brief": "Cu {{grams}} g ({{percent}}%) mai puțin decât în jur de {{date}}. Merită să-i spui veterinarului."
   },
   "weight_page": {
+    "open_details": "Deschide detaliile despre greutate",
     "status_error": "Ținta și eventualele avertismente de greutate nu au putut fi încărcate.",
     "title": "Greutate",
     "change_goal": "Schimbă ținta",

@@ -2,10 +2,6 @@
   --card-padding: var(--space-md);
   gap: 0;
 
-  &.weight-trend-card--interactive {
-    cursor: pointer;
-  }
-
   .weight-value {
     font-size: var(--text-2xl);
     font-weight: var(--font-bold);
@@ -64,31 +60,15 @@
     color: var(--color-text-light);
   }
 
-  .weight-trend-info--pending {
-    .trend-icon {
-      visibility: hidden;
-    }
-  }
-
   .weight-trend-info {
     display: flex;
-    flex-direction: row;
     align-items: center;
-    position: relative;
-
-    .weight-value {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2xs);
-    }
+    gap: var(--space-2xs);
+    padding-top: var(--space-xs);
 
     .weight-time {
-      position: absolute;
-      top: 100%;
-      right: 0;
-      white-space: nowrap;
-      font-size: var(--text-2xs);
-      line-height: 100%;
+      margin-left: auto;
+      font-size: var(--text-xs);
       color: var(--color-text-light);
     }
   }

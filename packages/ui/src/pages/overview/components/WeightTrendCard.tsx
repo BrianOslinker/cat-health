@@ -1,13 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 import { addDays, differenceInDays, formatRelative } from 'date-fns';
 import type { WeightStatusDTO } from 'shared';
 import {
   usePetWeightTrends,
   useWeightStatuses,
 } from '@/hooks/queries/petQueries';
-import { usePetContext } from '@/hooks/context/usePetContext';
 import {
   useRegionalPreferences,
   useFormatters,
@@ -52,13 +50,11 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
   const { timezone } = useRegionalPreferences();
   const { formatDate, formatDayMonth, formatNumber } = useFormatters();
   const { formatWeight, formatDay, goalReading } = useWeightWording();
-  const navigate = useNavigate();
   const {
     data: weightData,
     isLoading: isQueryLoading,
     error,
   } = usePetWeightTrends(petId, 15);
-  const { selectedPet } = usePetContext();
   const { data: statuses, isLoading: isStatusLoading } = useWeightStatuses();
   const status = statuses?.find((candidate) => candidate.pet_id === petId);
   const isLoading = isQueryLoading || isStatusLoading || isPending;
@@ -119,6 +115,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
           ? null
           : {
               direction: trend.direction,
+              label: t(TREND_KEYS[trend.direction], { date: startLabel }),
               tone: trendTone(
                 trend.direction,
                 status?.goal_g != null && status.latest
@@ -183,21 +180,6 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
           note: slowLossNote(status),
         }
       : null;
-  const spokenTrend =
-    state.status === 'data' &&
-    state.trend &&
-    t(TREND_KEYS[state.trend.direction], { date: state.startLabel });
-  const spokenStatus = [
-    shownWeight,
-    spokenTrend,
-    goal?.alert
-      ? `${goal.alert.title}. ${goal.alert.loss} ${goal.alert.action}`
-      : goal?.label,
-    goal?.bar?.goalLabel,
-    goal?.note && `${goal.note.title}. ${goal.note.text}`,
-  ]
-    .filter(Boolean)
-    .join(', ');
 
   return (
     <WeightTrendCardView
@@ -205,11 +187,11 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       emptyLabel={t('overview.no_weight_data')}
       placeholder={WEIGHT_PLACEHOLDER}
       goal={goal && <WeightGoalStatus {...goal} />}
-      ariaLabel={t('weight_goal.card_label', {
-        pet: selectedPet?.name ?? '',
-        status: spokenStatus,
-      })}
-      onOpen={status ? () => navigate('/overview/weight') : undefined}
+      labels={{
+        title: t('weight_page.title'),
+        details: t('overview.details'),
+        openDetails: t('weight_page.open_details'),
+      }}
     />
   );
 };

@@ -1,21 +1,6 @@
 .litter-box-card {
   --card-padding: var(--space-md);
 
-  .card-header {
-    justify-content: flex-start;
-  }
-
-  .litter-box-card-details {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2xs);
-    min-height: var(--control-height-lg);
-    margin-block: calc(-1 * var(--space-xs));
-    padding-left: var(--space-sm);
-    color: inherit;
-    text-decoration: none;
-  }
-
   /* What it says and what it shows go side by side where there is room. */
   .litter-box-card-body {
     display: grid;
@@ -44,6 +29,9 @@
   }
 
   .litter-box-card-vet {
+    /* Above the area of the card's own link. */
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
     gap: var(--space-xs);

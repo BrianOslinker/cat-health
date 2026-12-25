@@ -55,7 +55,7 @@ const LitterBoxCard: React.FC<LitterBoxCardProps> = ({
       state={cardState()}
       labels={{
         title: t('litter_box.card_title'),
-        details: t('litter_box.details'),
+        details: t('overview.details'),
         openDetails: t('litter_box.open_details'),
         loading: t('litter_box.loading'),
         error: t('litter_box.error'),

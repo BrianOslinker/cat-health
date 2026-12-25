@@ -14,6 +14,9 @@
   },
   "overview": {
     "activity": "Journal",
+    "details": "Details",
+    "water": "Water",
+    "food": "Food",
     "water_intake": "Water intake",
     "breakfast": "Breakfast",
     "litterbox_visit": "Litterbox visit",
@@ -120,7 +123,6 @@
   "litter_box": {
     "card_title": "Litter box",
     "page_title": "Litter box and water",
-    "details": "Details",
     "open_details": "Open litter box and water details",
     "loading": "Loading litter box visits",
     "error": "Could not load litter box visits",
@@ -1710,7 +1712,6 @@
     "trend_gaining": "gaining since {{date}}",
     "trend_stable": "steady since {{date}}",
     "trend_losing": "losing since {{date}}",
-    "card_label": "{{pet}}'s weight and goal. {{status}}",
     "field_label_goal": "Goal weight",
     "field_description": "Optional. Ask your vet for a healthy goal.",
     "field_shared_note": "Also used by the \"Lose weight\" food setting. Leave empty for no goal.",
@@ -1721,6 +1722,7 @@
     "slow_loss_brief": "{{grams}} g ({{percent}}%) lower than around {{date}}. Worth mentioning to your vet."
   },
   "weight_page": {
+    "open_details": "Open weight details",
     "status_error": "Could not load the goal and any weight warnings.",
     "title": "Weight",
     "change_goal": "Change goal",

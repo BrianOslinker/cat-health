@@ -289,11 +289,7 @@ describe('the weight card', () => {
       })),
     };
     await renderCard();
-    assert.ok(
-      await screen.findByRole('button', {
-        name: /gaining since (1 Jun|Jun 1)/,
-      }),
-    );
+    assert.ok(await screen.findByText(/^gaining since (1 Jun|Jun 1)$/));
   });
 
   it('dates both ends of the chart', async () => {
@@ -328,12 +324,19 @@ describe('the weight card', () => {
     assert.ok(screen.getByText(/^(15 Jun|Jun 15)$/));
   });
 
-  it('speaks a slow loss with the card', async () => {
-    statuses = [statusOf({ slow_loss: SLOW_LOSS })];
+  it('names itself and links to the weight page', async () => {
     await renderCard();
-    assert.ok(
-      await screen.findByRole('button', { name: /Weight has drifted down/ }),
-    );
+    assert.ok(await screen.findByRole('heading', { name: 'Weight' }));
+    const link = screen.getByRole('link', { name: 'Open weight details' });
+    assert.equal(link.getAttribute('href'), '/overview/weight');
+    assert.equal(link.textContent, 'Details');
+  });
+
+  it('keeps the link with nothing weighed yet', async () => {
+    trends = { ...TRENDS, points: [] };
+    await renderCard();
+    assert.ok(await screen.findByText('No weight data available'));
+    assert.ok(screen.getByRole('link', { name: 'Open weight details' }));
   });
 });
 

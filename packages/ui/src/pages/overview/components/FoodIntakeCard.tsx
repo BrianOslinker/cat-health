@@ -49,6 +49,7 @@ const FoodIntakeCard: React.FC<FoodIntakeCardProps> = ({
   return (
     <FoodIntakeCardView
       state={state}
+      title={t('overview.food')}
       unit="kcal"
       emptyLabel={t('overview.no_activity')}
     />

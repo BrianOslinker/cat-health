@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { Card, CardHeader, CardContent } from '@/components/ui/Card';
+import { Card, CardContent } from '@/components/ui/Card';
 import { Drumstick } from 'lucide-react';
 import MetricBarChart from '@/components/ui/MetricBarChart';
 import { cn } from '@/lib/utils';
+import OverviewCardHeader from './OverviewCardHeader';
 
 import './FoodIntakeCard.css';
 
@@ -25,6 +26,7 @@ export type FoodIntakeCardState =
 
 export interface FoodIntakeCardViewProps {
   state: FoodIntakeCardState;
+  title: string;
   /** Unit label shown next to the value (e.g. "kcal"). */
   unit: string;
   /** Text rendered in the chart slot when there is no data. */
@@ -35,18 +37,18 @@ const PLACEHOLDER = '---';
 
 const FoodIntakeCardView: React.FC<FoodIntakeCardViewProps> = ({
   state,
+  title,
   unit,
   emptyLabel,
 }) => {
   if (state.status === 'empty') {
     return (
       <Card className="food-intake-card">
-        <CardHeader>
-          <Drumstick style={{ marginRight: 'auto' }} />
+        <OverviewCardHeader icon={<Drumstick />} title={title}>
           <span className="intake-value">
             {PLACEHOLDER} {unit}
           </span>
-        </CardHeader>
+        </OverviewCardHeader>
         <CardContent empty className="overview-metric-chart-slot">
           <p>{emptyLabel}</p>
         </CardContent>
@@ -87,10 +89,9 @@ const FoodIntakeCardView: React.FC<FoodIntakeCardViewProps> = ({
 
   return (
     <Card className="food-intake-card" isLoading={isLoading}>
-      <CardHeader>
-        <Drumstick style={{ marginRight: 'auto' }} />
+      <OverviewCardHeader icon={<Drumstick />} title={title}>
         {headerValue}
-      </CardHeader>
+      </OverviewCardHeader>
       <CardContent className="overview-metric-chart-slot">{chart}</CardContent>
     </Card>
   );

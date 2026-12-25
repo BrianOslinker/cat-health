@@ -152,6 +152,21 @@ function vetNotice() {
 }
 
 describe('LitterBoxCard', () => {
+  it('names itself and links to its page and the vet notice', async () => {
+    await renderCard();
+    assert.ok(await screen.findByRole('heading', { name: 'Litter box' }));
+    assert.equal(
+      screen
+        .getByRole('link', { name: 'Open litter box and water details' })
+        .getAttribute('href'),
+      '/overview/litterbox',
+    );
+    assert.equal(
+      screen.getByRole('link', { name: /vet/ }).getAttribute('href'),
+      '/overview/litterbox#vet',
+    );
+  });
+
   it('gives the last eight weeks beside the time before', async () => {
     await renderCard();
     assert.ok(await screen.findByText('No clear change in pees'));
