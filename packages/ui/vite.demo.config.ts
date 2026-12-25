@@ -6,11 +6,13 @@ import { defineConfig, type Plugin } from 'vite';
 
 /**
  * Builds the demo site: the app answered from a recording, for a host that only
- * serves files. Record first, with `npm run record-demo -w api`.
+ * serves files. Record every scene first: `npm run build:demo` at the root does both.
  * `DEMO_BASE` is the path the site is served under, with slashes at both ends.
  */
 const base = process.env.DEMO_BASE ?? '/cat-health/';
 const recording = path.resolve(__dirname, '.demo-recording');
+/** The same in every scene. */
+const media = path.join(recording, 'health/media');
 const outDir = path.resolve(__dirname, 'dist-demo');
 
 const demoSite = (): Plugin => ({
@@ -34,7 +36,7 @@ const demoSite = (): Plugin => ({
       if (url.startsWith(`${base}recording/`)) {
         req.url = `/@fs${recording}${url.slice(`${base}recording`.length)}`;
       } else if (url.startsWith(`${base}api/media/`)) {
-        req.url = `/@fs${recording}/media${url.slice(`${base}api/media`.length)}`;
+        req.url = `/@fs${media}${url.slice(`${base}api/media`.length)}`;
       }
       next();
     });
@@ -42,9 +44,9 @@ const demoSite = (): Plugin => ({
   async closeBundle() {
     await cp(recording, path.join(outDir, 'recording'), {
       recursive: true,
-      filter: (source) => !source.startsWith(path.join(recording, 'media')),
+      filter: (source) => path.basename(source) !== 'media',
     });
-    await cp(path.join(recording, 'media'), path.join(outDir, 'api/media'), {
+    await cp(media, path.join(outDir, 'api/media'), {
       recursive: true,
     });
     /* A page opened by its own address is a file the host does not have. */

@@ -10,13 +10,16 @@ import {
   type DemoFiles,
   type Recording,
 } from './recording.ts';
+import { openScene } from './scene.ts';
 
 import './demo-banner.css';
 
 /* The entry point of the demo build: the app, answered from a recording. */
 
+const scene = openScene();
+
 async function load<T>(name: string): Promise<T> {
-  const response = await fetch(`recording/${name}`);
+  const response = await fetch(`recording/${scene}/${name}`);
   if (!response.ok) throw new Error(`No ${name}: ${response.status}`);
   return response.json();
 }
@@ -96,6 +99,6 @@ const demoAdapter: AxiosAdapter = async (config) => {
 apiClient.defaults.adapter = demoAdapter;
 startClockAt(new Date(recording.now));
 liveIn(recording.timezone);
-showBanner();
+showBanner(scene);
 /* Last, as the app reads the time and the server as soon as it loads. */
 await import('../main.tsx');

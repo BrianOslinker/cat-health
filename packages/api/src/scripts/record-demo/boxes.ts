@@ -6,6 +6,7 @@ import type {
   MockState,
 } from '../../../test/helpers/mockEspHomeDevice.ts';
 import { batteryAt, WAKE_TOTALS, wakeTotalsAt } from './household.ts';
+import type { Scene } from './scenes.ts';
 
 type Reading = [
   type: MockEntityType,
@@ -32,10 +33,12 @@ const setting = (
 });
 
 /** What the mains box says of itself, under the names its firmware uses. */
-function mainsReadings(now: Date): Reading[] {
+function mainsReadings(now: Date, { catsAreIll }: Scene): Reading[] {
+  /* As its visits since the morning's scoop add up to. */
+  const waste = catsAreIll ? 95 : 35;
   const epoch = (days: number) => now.getTime() / 1000 + days * 86_400;
   return [
-    ['sensor', 'Waste Weight', 126, sensor('g')],
+    ['sensor', 'Waste Weight', waste, sensor('g')],
     ['sensor', 'Unfiltered Weight', 4, sensor('g')],
     ['sensor', 'Litter Remaining', 3.1, sensor('kg', 2)],
     ['sensor', 'Litter Level', 78, sensor('%')],
@@ -48,7 +51,7 @@ function mainsReadings(now: Date): Reading[] {
       5000,
       setting('g', [1000, 40_000, 1]),
     ],
-    ['sensor', 'Visits since clean', 4],
+    ['sensor', 'Visits since clean', catsAreIll ? 4 : 1],
     ['sensor', 'Deep Clean Timer', 9, sensor('d', 1)],
     ['number', 'Litter Change Interval', 28, setting('d', [7, 30, 1])],
     [
@@ -60,17 +63,17 @@ function mainsReadings(now: Date): Reading[] {
     ['sensor', 'Measured Box Weight', 3.29, sensor('kg', 2)],
     ['sensor', 'Zero Drift', 6, sensor('g')],
     ['sensor', 'Scale Noise', 0.8, sensor('g', 1)],
-    ['sensor', 'Biscuit Weight', 6.0, sensor('kg', 2)],
-    ['sensor', 'Biscuit Daily Visits', 5],
-    ['sensor', 'Biscuit Daily Pee', 5],
-    ['sensor', 'Biscuit Daily Poops', 0],
-    ['sensor', 'Pepper Weight', 4.3, sensor('kg', 2)],
+    ['sensor', 'Biscuit Weight', catsAreIll ? 6.0 : 6.3, sensor('kg', 2)],
+    ['sensor', 'Biscuit Daily Visits', catsAreIll ? 5 : 2],
+    ['sensor', 'Biscuit Daily Pee', catsAreIll ? 5 : 1],
+    ['sensor', 'Biscuit Daily Poops', catsAreIll ? 0 : 1],
+    ['sensor', 'Pepper Weight', catsAreIll ? 4.3 : 4.55, sensor('kg', 2)],
     ['sensor', 'Pepper Daily Visits', 2],
-    ['sensor', 'Pepper Daily Pee', 2],
-    ['sensor', 'Pepper Daily Poops', 0],
+    ['sensor', 'Pepper Daily Pee', 1],
+    ['sensor', 'Pepper Daily Poops', 1],
     ['sensor', 'Event Duration', 104, sensor('s')],
     ['sensor', 'Elimination Std Dev', 2.6, sensor('g', 1)],
-    ['sensor', 'Tared Weight', 126, sensor('g')],
+    ['sensor', 'Tared Weight', waste, sensor('g')],
     [
       'sensor',
       'WiFi Signal',
@@ -123,13 +126,14 @@ function asDevice(readings: Reading[]) {
   return { entities, states };
 }
 
-export const mainsBox = (now: Date) => asDevice(mainsReadings(now));
+export const mainsBox = (now: Date, scene: Scene) =>
+  asDevice(mainsReadings(now, scene));
 export const fountain = () => asDevice(fountainReadings());
 
 export const BATTERY_NODE = 'litterbox2';
 
 /** The battery box's last check-in, some minutes before `now`. */
-export function batteryCheckIn(now: Date): BoxCheckIn {
+export function batteryCheckIn(now: Date, { catsAreIll }: Scene): BoxCheckIn {
   const { percent, volts } = batteryAt(0);
   const nowS = Math.floor(now.getTime() / 1000);
   return {
@@ -152,16 +156,16 @@ export function batteryCheckIn(now: Date): BoxCheckIn {
     missing_cells_mask: 0,
     mode: 'heartbeat',
     rssi: -64,
-    waste_g: 88,
+    waste_g: catsAreIll ? 10 : 73,
     litter_kg: 3.4,
     litter_full_kg: 4,
-    visits_since_clean: 3,
+    visits_since_clean: catsAreIll ? 1 : 2,
     deep_clean_due: nowS + 16 * 86_400,
     deep_clean_days: 28,
     cat1: 'Biscuit',
-    cat1_kg: 6.02,
+    cat1_kg: catsAreIll ? 6.02 : 6.3,
     cat2: 'Pepper',
-    cat2_kg: 4.31,
+    cat2_kg: catsAreIll ? 4.31 : 4.55,
     scale_kg: 5.19,
     box_g: 1700,
     lid_g: 460,

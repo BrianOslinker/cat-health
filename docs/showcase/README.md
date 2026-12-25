@@ -4,20 +4,25 @@ I run Pet Assistant for two cats with two litter boxes. This branch is my versio
 your own way.
 
 **[Try the demo](https://brianoslinker.github.io/cat-health/)**: the real screens with two made-up cats, Biscuit and Pepper. Nothing is
-saved. Biscuit is losing weight quickly and leaves very little in the box; Pepper's changes are slow.
+saved. **Show**, in the dark strip at the top, picks what is going on:
+
+- [Health changes](https://brianoslinker.github.io/cat-health/?scene=health), where it starts: Biscuit is losing weight quickly and leaves very little in the box; Pepper's
+  changes are slow.
+- [Unsteady scale](https://brianoslinker.github.io/cat-health/?scene=scale): the cats are well, and the Bedroom box has a bad connection.
+- [Nothing wrong](https://brianoslinker.github.io/cat-health/?scene=well): how quiet it is on an ordinary day.
 
 It starts from `1731eab`, so your later commits aren't in it. I wrote it with Claude's help. The limits below are my choices, tried on two cats, and no vet has checked
 them or the wording.
 
-| Idea                                                          | Look at it in the demo        |
-| ------------------------------------------------------------- | ----------------------------- |
-| [Say what changed, not only what happened](#say-what-changed) | Overview, both cats           |
-| [Litter box and water page](#litter-box-and-water-page)       | Overview, Litter box, Details |
-| [Goal weight and weight loss](#goal-weight-and-weight-loss)   | Overview, the weight card     |
-| [Admit when the data is poor](#admit-when-the-data-is-poor)   | Devices, Bedroom box          |
-| [Food in grams a day](#food-in-grams-a-day)                   | Health                        |
-| [Rules for each box and cat](#rules-for-each-box-and-cat)     | A box, Settings, Visit rules  |
-| [Battery boxes that sleep](#battery-boxes-that-sleep)         | Devices, Bedroom box          |
+| Idea                                                          | Look at it in the demo                                                                             |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [Say what changed, not only what happened](#say-what-changed) | Overview, both cats                                                                                |
+| [Litter box and water page](#litter-box-and-water-page)       | Overview, Litter box, Details                                                                      |
+| [Goal weight and weight loss](#goal-weight-and-weight-loss)   | Overview, the weight card                                                                          |
+| [Admit when the data is poor](#admit-when-the-data-is-poor)   | [Devices, with the unsteady scale](https://brianoslinker.github.io/cat-health/devices?scene=scale) |
+| [Food in grams a day](#food-in-grams-a-day)                   | Health                                                                                             |
+| [Rules for each box and cat](#rules-for-each-box-and-cat)     | A box, Settings, Visit rules                                                                       |
+| [Battery boxes that sleep](#battery-boxes-that-sleep)         | Devices, Bedroom box                                                                               |
 
 ## Say what changed
 
@@ -69,7 +74,7 @@ A bad connection can make a scale jump with no cat on it. A wrong number shown w
 - Days when the app was off for more than an hour are left out of the comparison. Otherwise a quiet app reads as a quiet cat.
 - The Overview repeats the warning next to the numbers it affects.
 - After fixing the wiring, **I've repaired the wiring** starts that count again. Ten new movements within an hour bring the warning
-  back, and it can be undone for 12 hours.
+  back, and it can be undone for 12 hours. (The demo saves nothing, so there the warning stays.)
 
 Code: [`scaleMovement.ts`](../../packages/api/src/services/litterbox/scaleMovement.ts),
 [`appUptime.ts`](../../packages/api/src/services/analytics/appUptime.ts)
@@ -144,6 +149,9 @@ Two you already have, one way or another:
 
 It is the normal interface reading saved answers. `npm run build:demo` fills a temporary database, runs the real server with pretend
 devices, saves every answer, and builds a site of plain files. The normal build contains none of it.
+
+Each choice under **Show** is a recording of its own, so its pages agree with each other. The recorder stops if one warns of more, or
+of less, than it should.
 
 Code: [`record-demo`](../../packages/api/src/scripts/record-demo), [`ui/src/demo`](../../packages/ui/src/demo),
 [`vite.demo.config.ts`](../../packages/ui/vite.demo.config.ts)

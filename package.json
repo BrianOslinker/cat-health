@@ -22,7 +22,7 @@
     "backup-db": "npm run backup-db -w api",
     "restore-db": "npm run restore-db -w api",
     "seed:demo": "npm run seed:demo -w api --",
-    "build:demo": "npm run record-demo -w api && npm run build:demo -w ui",
+    "build:demo": "for scene in health scale well; do npm run record-demo -w api -- $scene || exit 1; done && npm run build:demo -w ui",
     "postinstall": "patch-package"
   },
   "author": "Cristian Chelu",

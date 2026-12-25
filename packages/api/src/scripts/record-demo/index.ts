@@ -9,20 +9,27 @@ import { subDays } from 'date-fns';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import {
   BATTERY_HISTORY_DAYS,
+  type FoodTrendsResponseDTO,
   type GetEventsResponseDTO,
+  type LitterSummaryResponseDTO,
   type ProviderAccountDTO,
+  type WeightStatusDTO,
 } from 'shared';
 
 import { MockEspHomeDevice } from '../../../test/helpers/mockEspHomeDevice.ts';
 import { startMockBroker } from '../../services/devices/providers/mqtt/test/mockBroker.ts';
 import { DEMO_NOW, DEMO_TIMEZONE } from './clock.ts';
+import { assertWarnings, sceneNamed } from './scenes.ts';
 
 /**
  * Runs the real server on a made-up household and saves its answers, for the
- * demo site to replay without one. Usage: record-demo <folder>.
+ * demo site to replay without one. Each scene is a recording of its own.
+ * Usage: record-demo <scene> [folder].
  */
 
-const out = path.resolve(process.argv[2] ?? '../ui/.demo-recording');
+const [, , sceneName, folder = '../ui/.demo-recording'] = process.argv;
+const scene = sceneNamed(sceneName);
+const out = path.resolve(folder, sceneName);
 const work = await fs.mkdtemp(path.join(tmpdir(), 'cat-health-demo-'));
 process.env.MEDIA_PATH = path.join(work, 'media');
 process.env.MEDIA_TEMP_PATH = path.join(work, 'temp');
@@ -60,12 +67,12 @@ await recordAppAlive(db, new Date());
 
 const broker = await startMockBroker({ answer: () => 0 });
 const boxes = await Promise.all(
-  [mainsBox(DEMO_NOW), fountain()].map((device) =>
+  [mainsBox(DEMO_NOW, scene), fountain()].map((device) =>
     MockEspHomeDevice.listen(device),
   ),
 );
 
-const household = await buildDemoHousehold(db, async () => {
+const household = await buildDemoHousehold(db, scene, async () => {
   const account = await db
     .insertInto('provider_account')
     .values({
@@ -129,7 +136,7 @@ const app = await buildApp({
 
 await Promise.all(boxes.map((box) => box.ready()));
 while (broker.subscriptions.length === 0) await pause(20);
-const checkIn = JSON.stringify(batteryCheckIn(DEMO_NOW));
+const checkIn = JSON.stringify(batteryCheckIn(DEMO_NOW, scene));
 broker.publish(`cathealth/${BATTERY_NODE}/stats`, checkIn, true);
 broker.publish(`cathealth/${BATTERY_NODE}/status`, 'asleep', true);
 await pause(1000);
@@ -155,7 +162,7 @@ for (const pet of [household.biscuit, household.pepper]) {
   await write('PUT', `/pets/${pet}/dietary-needs`, { main_food_id: mainFood });
 }
 
-await setGoal(household.biscuit, 5600, 60);
+await setGoal(household.biscuit, scene.catsAreIll ? 5600 : 6200, 60);
 await setGoal(household.pepper, 4500, 120);
 
 /** Nothing of the machine that recorded this belongs in the demo. */
@@ -242,6 +249,23 @@ for (const days of BATTERY_HISTORY_DAYS) {
 await record(`/devices/${household.batteryBox}/stay-awake`);
 await record(`/devices/${household.batteryBox}/box-orders`);
 await record(`/devices/${household.batteryBox}/firmware`);
+
+const weights = await read<WeightStatusDTO[]>(zoned('/pets/weight-status'));
+const warningsOf = async (petId: number) => {
+  const weight = weights.find(({ pet_id }) => pet_id === petId);
+  assert.ok(weight, `No weight for cat ${petId}`);
+  const litter = await read<LitterSummaryResponseDTO>(
+    zoned(`/pets/${petId}/litter-summary`),
+  );
+  const food = await read<FoodTrendsResponseDTO>(
+    zoned(`/events/food-trends/${petId}?days=7`),
+  );
+  return { weight, litter, food };
+};
+assertWarnings(scene, {
+  biscuit: await warningsOf(household.biscuit),
+  pepper: await warningsOf(household.pepper),
+});
 
 const events: GetEventsResponseDTO['data'] = [];
 for (;;) {

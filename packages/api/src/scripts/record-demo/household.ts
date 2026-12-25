@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { subDays, subHours, subMinutes } from 'date-fns';
+import { addDays, subDays, subHours, subMinutes } from 'date-fns';
 import type { Kysely } from 'kysely';
+import { decodeLitterboxRawData, encodeLitterboxRawData } from 'shared';
 import sharp from 'sharp';
 
 import type { Database } from '../../database/index.ts';
@@ -11,8 +12,16 @@ import { getMediaPath } from '../../mediaPaths.ts';
 import { generateDemoVisit } from '../seed-demo/generateVisit.ts';
 import { runSeedDemo } from '../seed-demo/insert.ts';
 import { HEALTHY_WEIGHT_GRAMS, pseudoRand } from '../seed-demo/metrics.ts';
+import type { Scene } from './scenes.ts';
 
 const DAYS = 150;
+/**
+ * The seed makes Biscuit ill over its last 7 days. Put off by this many, he stays
+ * well, and both cats have been to a box today.
+ */
+const WELL_DAYS = 12;
+/** The seed feeds more than the band allows; a day when all is well fits in it. */
+const WELL_MEAL_SHARE = 0.82;
 /** Pepper's slow loss: this share of her weight, over this many days up to now. */
 const PEPPER_LOSS = { share: 0.075, days: 100 } as const;
 /** Her extra pees began this many days ago. */
@@ -29,15 +38,18 @@ export interface DemoHousehold {
 
 /**
  * The seeded household, given a longer past and the things the litter box view
- * looks for: Biscuit with an acute problem on top of a diet, Pepper changing slowly
- * over months, a second box on a battery, and that box's scale misbehaving.
+ * looks for: a second box on a battery and, where the scene wants them, Biscuit with
+ * an acute problem on top of a diet, Pepper changing slowly over months, and the
+ * battery box's scale misbehaving.
  */
 export async function buildDemoHousehold(
   db: Kysely<Database>,
+  { catsAreIll, scaleIsUnsteady }: Scene,
   addBatteryBox: () => Promise<number>,
 ): Promise<DemoHousehold> {
   const now = new Date();
-  const seeded = await runSeedDemo(db, { days: DAYS, prefix: '' });
+  const days = catsAreIll ? DAYS : DAYS + WELL_DAYS;
+  const seeded = await runSeedDemo(db, { days, prefix: '' });
   const idOf = (rows: Array<{ key: string; id: number }>, key: string) => {
     const row = rows.find((candidate) => candidate.key === key);
     if (!row) throw new Error(`The demo seed made no ${key}`);
@@ -50,16 +62,81 @@ export async function buildDemoHousehold(
     batteryBox: await addBatteryBox(),
   };
 
+  if (!catsAreIll) {
+    await postponeIllness(db, household);
+    await trimMeals(db);
+  }
   await tidySeed(db, now);
   await nameCats(db, household);
   await nameDevices(db, household, now);
-  await addPeppersExtraPees(db, household, now);
-  await slimPepper(db, household, now);
+  if (catsAreIll) await addPeppersExtraPees(db, household, now);
+  await slimPepper(db, household, now, catsAreIll ? PEPPER_LOSS.share : 0);
   await shareVisits(db, household);
-  await addUnmatchedVisit(db, household, now);
-  await shakeScale(db, household, now);
+  if (catsAreIll) await addUnmatchedVisit(db, household, now);
+  if (scaleIsUnsteady) await shakeScale(db, household, now);
   await fillBatteryHistory(db, household, now);
   return household;
+}
+
+/**
+ * Everything of Biscuit's happens days later, so his illness is still to come
+ * and `tidySeed` drops it. It also takes him off Pepper's days, which the seed
+ * plans alike.
+ */
+async function postponeIllness(
+  db: Kysely<Database>,
+  { biscuit }: DemoHousehold,
+): Promise<void> {
+  const rows = await db
+    .selectFrom('event')
+    .select(['id', 'timestamp', 'raw_data'])
+    .where('pet_id', '=', biscuit)
+    .execute();
+  for (const { id, timestamp: planned, raw_data } of rows) {
+    const timestamp = addDays(planned, WELL_DAYS);
+    const trace = decodeLitterboxRawData(raw_data);
+    await db
+      .updateTable('event')
+      .set({
+        timestamp,
+        raw_data:
+          trace &&
+          Buffer.from(
+            encodeLitterboxRawData({
+              ...trace,
+              version: 2,
+              sampleOffsetsMs: trace.sampleOffsetsMs ?? [],
+              startTimeMs: timestamp.getTime(),
+            }),
+          ),
+      })
+      .where('id', '=', id)
+      .execute();
+  }
+}
+
+async function trimMeals(db: Kysely<Database>): Promise<void> {
+  const meals = await db
+    .selectFrom('event')
+    .select(['id', 'data'])
+    .where('type', '=', 'food_intake')
+    .execute();
+  for (const { id, data } of meals) {
+    if (data.type !== 'food_intake' || !data.amount) continue;
+    const amount = Math.round(data.amount * WELL_MEAL_SHARE);
+    const share = amount / data.amount;
+    const nutrients = Object.fromEntries(
+      Object.entries(data.nutrients ?? {}).map(([name, value]) => [
+        name,
+        value * share,
+      ]),
+    );
+    await db
+      .updateTable('event')
+      .set({ data: { ...data, amount, nutrients } })
+      .where('id', '=', id)
+      .execute();
+  }
 }
 
 /**
@@ -125,9 +202,9 @@ async function nameDevices(
   }
 }
 
-function pepperWeightG(at: Date, now: Date): number {
+function pepperWeightG(at: Date, now: Date, share: number): number {
   const daysAgo = (now.getTime() - at.getTime()) / DAY_MS;
-  const lost = Math.max(0, 1 - daysAgo / PEPPER_LOSS.days) * PEPPER_LOSS.share;
+  const lost = Math.max(0, 1 - daysAgo / PEPPER_LOSS.days) * share;
   const wobble = (pseudoRand(at.getTime() / 60_000) - 0.5) * 50;
   return Math.round(HEALTHY_WEIGHT_GRAMS * (1 - lost) + wobble);
 }
@@ -144,6 +221,7 @@ async function slimPepper(
   db: Kysely<Database>,
   { pepper }: DemoHousehold,
   now: Date,
+  share: number,
 ): Promise<void> {
   const rows = await db
     .selectFrom('event')
@@ -155,7 +233,7 @@ async function slimPepper(
   for (const { id, data, timestamp: planned } of rows) {
     if (data.type !== 'litterbox_use') continue;
     const timestamp = pepperTime(planned);
-    const visit = pepperVisit(timestamp, now, {
+    const visit = pepperVisit(timestamp, pepperWeightG(timestamp, now, share), {
       eliminationType: data.elimination_type ?? 'no_elimination',
       grams: data.elimination_weight ?? 0,
       seconds: Math.max(4, (data.duration ?? 30) - 18),
@@ -173,7 +251,7 @@ async function slimPepper(
     const timestamp = pepperTime(planned);
     const weight =
       (parent === null ? undefined : visitWeights.get(parent)) ??
-      pepperWeightG(timestamp, now);
+      pepperWeightG(timestamp, now, share);
     await db
       .updateTable('event')
       .set({ timestamp, data: { ...data, weight } })
@@ -184,14 +262,13 @@ async function slimPepper(
 
 function pepperVisit(
   at: Date,
-  now: Date,
+  catWeightGrams: number,
   left: {
     eliminationType: Parameters<typeof generateDemoVisit>[1]['eliminationType'];
     grams: number;
     seconds: number;
   },
 ) {
-  const catWeightGrams = pepperWeightG(at, now);
   return generateDemoVisit(at, {
     eliminationType: left.eliminationType,
     catWeightGrams,
@@ -214,7 +291,7 @@ async function addPeppersExtraPees(
       Math.round(pseudoRand(daysAgo * 3) * 300),
     );
     const grams = 28 + Math.round(pseudoRand(daysAgo * 5) * 24);
-    const visit = pepperVisit(at, now, {
+    const visit = pepperVisit(at, pepperWeightG(at, now, PEPPER_LOSS.share), {
       eliminationType: 'urination',
       grams,
       seconds: 15 + Math.round(pseudoRand(daysAgo) * 8),

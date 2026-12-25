@@ -19,18 +19,56 @@
     text-decoration: underline;
   }
 
+  select {
+    box-sizing: border-box;
+    height: 1.5rem;
+    padding: 0 0.25rem;
+    border: 1px solid #94a3b8;
+    border-radius: 0.25rem;
+    background: #1e293b;
+    color: inherit;
+    font: inherit;
+    line-height: normal;
+
+    &:focus-visible {
+      outline: 2px solid #ffffff;
+    }
+  }
+
   &.is-told {
     background: #92400e;
     font-weight: 600;
   }
 
-  @media (max-width: 30rem) {
+  @media (max-width: 40rem) {
+    flex-wrap: wrap;
+    height: 4.25rem;
     justify-content: space-between;
+    row-gap: 0;
     font-size: 0.75rem;
+
+    label {
+      display: flex;
+      flex-basis: 100%;
+      align-items: center;
+      gap: 0.5rem;
+      order: 1;
+    }
+
+    /* Smaller text makes a phone zoom in on it. */
+    select {
+      flex: 1;
+      height: 1.875rem;
+      font-size: 1rem;
+    }
   }
 
   /* The app is as tall as the window, which the banner takes a strip of. */
   & ~ #root #app {
     height: calc(100svh - 2rem);
+
+    @media (max-width: 40rem) {
+      height: calc(100svh - 4.25rem);
+    }
   }
 }
