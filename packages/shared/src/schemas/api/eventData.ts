@@ -115,6 +115,8 @@ export const LitterboxUseEventDataSchema = Type.Object({
   device_verdict: Type.Optional(LitterboxDeviceVerdictSchema),
   /** Nothing as heavy as a cat was held on the scale. Only the server writes it. */
   below_cat_weight: Type.Optional(Type.Literal(true)),
+  /** A person deleted the weight measured during the visit. Only the server writes it. */
+  cat_weight_removed: Type.Optional(Type.Literal(true)),
   /** The rules that judged the visit; absent on visits never judged by any. */
   analysis: Type.Optional(LitterboxAnalysisRecordSchema),
   time_uncertain: TimeUncertainSchema,

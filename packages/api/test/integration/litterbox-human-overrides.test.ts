@@ -189,6 +189,119 @@ describe('litterbox paths against human decisions', () => {
     });
   });
 
+  describe('the weight measured during a visit', () => {
+    /** The heavy cat's visit, filed under `petId` with its weight. */
+    const weighedVisit = async (petId: number) => {
+      const weights = visitTrace({
+        catG: HEAVY_G,
+        stillS: 25,
+        wobbleG: 2,
+        wasteG: 30,
+      });
+      const visit = await insertLitterboxEvent(ctx.db, {
+        pet_id: petId,
+        attributed_by: 'weight',
+        device_id: deviceId,
+        timestamp: VISIT_AT,
+        raw_data: Buffer.from(
+          encodeLitterboxRawData({
+            version: LITTERBOX_RAW_DATA_VERSION_1,
+            startTimeMs: VISIT_AT.getTime(),
+            weights,
+          }),
+        ),
+        duration: Math.round(weights.length / 10),
+      });
+      const reading = await insertWeightMeasurementEvent(ctx.db, {
+        pet_id: petId,
+        attributed_by: 'weight',
+        device_id: deviceId,
+        parent_event_id: visit.id,
+        timestamp: VISIT_AT,
+        weight: HEAVY_G,
+      });
+      return { visit, reading };
+    };
+    const readings = (visitId: number) =>
+      ctx.db
+        .selectFrom('event')
+        .selectAll()
+        .where('parent_event_id', '=', visitId)
+        .where('type', '=', 'weight_measurement')
+        .execute();
+
+    it('goes to the pet a person gives the visit, and stays there', async () => {
+      const { visit } = await weighedVisit(heavyId);
+
+      await send('PATCH', `/api/events/${visit.id}`, { pet_id: lightId });
+      const [moved] = await readings(visit.id);
+      assert.equal(moved?.pet_id, lightId);
+      assert.equal(moved?.attributed_by, 'manual');
+
+      await reidentify();
+      const [row] = await visits();
+      assert.equal(row?.pet_id, lightId);
+      const after = await readings(visit.id);
+      assert.deepEqual(
+        after.map(({ pet_id }) => pet_id),
+        [lightId],
+      );
+    });
+
+    it('leaves the pet when a person says it was no pet', async () => {
+      const { visit } = await weighedVisit(heavyId);
+
+      await send('PATCH', `/api/events/${visit.id}`, {
+        pet_id: null,
+        caused_by: 'unknown',
+      });
+
+      const [reading] = await readings(visit.id);
+      assert.equal(reading?.pet_id, null);
+      assert.equal(reading?.caused_by, 'unknown');
+    });
+
+    it('stays as it is when an edit leaves the pet alone', async () => {
+      const { visit } = await weighedVisit(heavyId);
+
+      await send('PATCH', `/api/events/${visit.id}`, { human_reviewed: true });
+
+      const [reading] = await readings(visit.id);
+      assert.equal(reading?.pet_id, heavyId);
+      assert.equal(reading?.attributed_by, 'weight');
+    });
+
+    it('keeps a corrected number when re-scoring moves the visit', async () => {
+      const { visit, reading } = await weighedVisit(lightId);
+      await send('PATCH', `/api/events/${reading.id}`, {
+        data: { type: 'weight_measurement', weight: 5000 },
+        human_reviewed: true,
+      });
+
+      await reidentify();
+
+      const [row] = await visits();
+      assert.equal(row?.pet_id, heavyId);
+      const [kept] = await readings(visit.id);
+      assert.equal(kept?.pet_id, heavyId);
+      assert.deepEqual(kept?.data, {
+        type: 'weight_measurement',
+        weight: 5000,
+      });
+    });
+
+    it('does not come back once a person deleted it', async () => {
+      const { visit, reading } = await weighedVisit(heavyId);
+      await send('DELETE', `/api/events/${reading.id}`);
+      // An edit from a client that knows nothing of the removal.
+      await send('PATCH', `/api/events/${visit.id}`, { data: visit.data });
+
+      await reidentify();
+
+      assert.deepEqual(await readings(visit.id), []);
+    });
+  });
+
   describe('analyze', () => {
     afterEach(async () => {
       await ctx.db.deleteFrom('litterbox_pet_rules').execute();
