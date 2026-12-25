@@ -34,9 +34,9 @@ const demoSite = (): Plugin => ({
     server.middlewares.use((req, _res, next) => {
       const url = req.url ?? '';
       if (url.startsWith(`${base}recording/`)) {
-        req.url = `/@fs${recording}${url.slice(`${base}recording`.length)}`;
+        req.url = `${base}@fs${recording}${url.slice(`${base}recording`.length)}`;
       } else if (url.startsWith(`${base}api/media/`)) {
-        req.url = `/@fs${media}${url.slice(`${base}api/media`.length)}`;
+        req.url = `${base}@fs${media}${url.slice(`${base}api/media`.length)}`;
       }
       next();
     });
