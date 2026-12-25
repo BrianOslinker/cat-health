@@ -118,7 +118,11 @@ const WeightDetails: React.FC = () => {
                 alert={null}
                 {...goalReading(status, status.latest !== null)}
               />
-              <Button variant="neutral" onClick={() => setGoalOpen(true)}>
+              <Button
+                className="weight-details-goal-button"
+                variant="neutral"
+                onClick={() => setGoalOpen(true)}
+              >
                 {status.goal_g === null
                   ? t('weight_goal.set_goal')
                   : t('weight_page.change_goal')}

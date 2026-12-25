@@ -31,6 +31,10 @@
     }
   }
 
+  .weight-details-goal-button {
+    margin-top: var(--space-md);
+  }
+
   .weigh-in-list {
     margin-top: var(--space-sm);
   }
