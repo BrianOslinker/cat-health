@@ -276,6 +276,7 @@
   --color-signal-spill: rgba(239, 68, 68, 0.2);
   --color-signal-noise: rgba(148, 163, 184, 0.12);
   --color-signal-line: var(--color-primary);
+  --color-signal-start-level: #db2777;
   /* The trace reads as a recess in the page, not another card on it. */
   --color-signal-surface: var(--color-surface-muted);
 }
@@ -362,6 +363,7 @@
     --color-signal-spill: rgba(248, 113, 113, 0.22);
     --color-signal-noise: rgba(100, 116, 139, 0.14);
     --color-signal-line: var(--color-primary-light);
+    --color-signal-start-level: #f472b6;
     /* Already a recess; a muted fill on a dark page reads as a lift. */
     --color-signal-surface: var(--color-surface);
   }

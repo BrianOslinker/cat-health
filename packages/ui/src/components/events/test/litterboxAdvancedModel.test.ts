@@ -41,6 +41,22 @@ function eightHertzVisit(): number[] {
 
 const EIGHT_HZ_OFFSETS = Array.from({ length: 81 }, (_, i) => i * 125);
 
+describe('startsWithCatIn', () => {
+  const startsWithCatIn = (weights: number[]) =>
+    buildLitterboxAdvancedModel(visit(), decoded(weights)).startsWithCatIn;
+
+  it('is a trace whose first reading is at least half the heaviest', () => {
+    assert.equal(startsWithCatIn([2200, 4400, 30]), true);
+    assert.equal(startsWithCatIn([2199, 4400, 30]), false);
+  });
+
+  it('is never a trace without a load', () => {
+    assert.equal(startsWithCatIn([]), false);
+    assert.equal(startsWithCatIn([0, 0]), false);
+    assert.equal(startsWithCatIn([-12, -12]), false);
+  });
+});
+
 describe('buildLitterboxAdvancedModel', () => {
   const data = visit({
     segments: [

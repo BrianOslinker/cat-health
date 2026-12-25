@@ -810,6 +810,7 @@
     "legend_occupied": "Occupied",
     "legend_spill": "Spill / play (>90 mL/min)",
     "legend_spill_excluded": "Spill · excluded",
+    "legend_start_level": "Level before the visit",
     "looks_right": "Looks right",
     "maintenance_deep_clean": "Deep clean",
     "maintenance_litter_addition": "Litter added",

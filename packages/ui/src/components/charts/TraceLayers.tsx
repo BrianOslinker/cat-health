@@ -139,6 +139,29 @@ export const TraceRuleLabel: React.FC<{
   );
 };
 
+/**
+ * A level the signal came from before its first sample, as a short tick on the
+ * leading edge. Like a {@link TraceRule}, it does not widen the domain.
+ */
+export const TraceStartLevel: React.FC<{ value: number; tone: string }> = ({
+  value,
+  tone,
+}) => {
+  const { yOf, width } = useTraceScale();
+  const y = yOf(value);
+  return (
+    <line
+      x1={0}
+      x2={width * 0.04}
+      y1={y}
+      y2={y}
+      stroke={tone}
+      strokeWidth="4"
+      vectorEffect="non-scaling-stroke"
+    />
+  );
+};
+
 /** One sample worth naming, written beside the point it sits on. */
 export const TraceMarker: React.FC<{
   /** Sample index into the trace's values. */
