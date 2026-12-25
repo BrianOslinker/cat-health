@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Callout } from '@/components/ui/Callout';
 
@@ -25,6 +26,8 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
   bar,
   note = null,
 }) => {
+  const { t } = useTranslation();
+
   if (alert) {
     return (
       <div className="weight-goal-status">
@@ -58,6 +61,9 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
             <span className="weight-goal-tick" />
             <span className="weight-goal-dot" />
           </div>
+          <span className="weight-goal-mark" aria-hidden>
+            {t('weight_goal.goal_mark')}
+          </span>
         </div>
       )}
       {note && (

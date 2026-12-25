@@ -209,6 +209,16 @@ describe('the weight card', () => {
     assert.equal(screen.queryByText(/^today at /), null);
   });
 
+  it('names the mark on the bar, and only when there is a bar', async () => {
+    await renderCard();
+    assert.ok(await screen.findByText('Goal'));
+    cleanup();
+    statuses = [statusOf({ goal_g: null })];
+    await renderCard();
+    await screen.findByText('Set a goal weight');
+    assert.equal(screen.queryByText('Goal'), null);
+  });
+
   it('names the goal when she is at it', async () => {
     statuses = [statusOf({ goal_g: 7200, at_goal: true })];
     await renderCard();

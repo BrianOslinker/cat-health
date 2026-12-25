@@ -61,6 +61,16 @@
     background: var(--color-primary);
   }
 
+  /* Under the tick, which always stands in the middle. */
+  .weight-goal-mark {
+    display: block;
+    margin-top: var(--space-2xs);
+    font-size: var(--text-xs);
+    line-height: var(--line-height-tight);
+    text-align: center;
+    color: var(--color-text-light);
+  }
+
   .weight-goal-note {
     margin-top: var(--space-sm);
   }

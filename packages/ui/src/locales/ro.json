@@ -1635,6 +1635,7 @@
     "below_goal": "{{grams}} g sub ținta de {{goal}}",
     "well_below_goal": "{{grams}} g sub ținta de {{goal}}. Întreabă medicul veterinar.",
     "at_goal": "La ținta de {{goal}}",
+    "goal_mark": "Țintă",
     "kilograms": "{{weight}} kg",
     "set_goal": "Setează o greutate țintă",
     "last_weighed": "Cântărire: {{date}}",

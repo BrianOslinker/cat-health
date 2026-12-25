@@ -1694,6 +1694,7 @@
     "below_goal": "{{grams}} g below {{goal}} goal",
     "well_below_goal": "{{grams}} g below {{goal}} goal. Check with your vet.",
     "at_goal": "At {{goal}} goal",
+    "goal_mark": "Goal",
     "kilograms": "{{weight}} kg",
     "set_goal": "Set a goal weight",
     "last_weighed": "Last weighed {{date}}",
