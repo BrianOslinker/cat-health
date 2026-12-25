@@ -39,6 +39,7 @@
   }
 
   &.is-told {
+    z-index: 10000;
     background: #92400e;
     font-weight: 600;
   }
