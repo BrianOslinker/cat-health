@@ -5,11 +5,13 @@ import {
   DEFAULT_FIRST_WEEKDAY,
   DEFAULT_LANGUAGE,
   DEFAULT_NUMBER_FORMAT,
+  DEFAULT_SHOW_LOG_FOOD_BUTTON,
   DEFAULT_TIME_FORMAT,
   DEFAULT_TRACKING_GAP_THRESHOLD_MINUTES,
   FIRST_WEEKDAY_KEY,
   LANGUAGE_KEY,
   NUMBER_FORMAT_KEY,
+  SHOW_LOG_FOOD_BUTTON_KEY,
   TIME_FORMAT_KEY,
   TIMEZONE_KEY,
   TRACKING_GAP_THRESHOLD_MINUTES_KEY,
@@ -251,6 +253,23 @@ export async function setNumberFormat(
   await setAppSetting(db, NUMBER_FORMAT_KEY, numberFormat);
 }
 
+/** Not stored as 'true'/'false': the serialize plugin reads those as booleans. */
+export async function getShowLogFoodButton(
+  db: Kysely<Database>,
+): Promise<boolean> {
+  const raw = await getAppSetting(db, SHOW_LOG_FOOD_BUTTON_KEY);
+  if (raw === 'shown') return true;
+  if (raw === 'hidden') return false;
+  return DEFAULT_SHOW_LOG_FOOD_BUTTON;
+}
+
+export async function setShowLogFoodButton(
+  db: Kysely<Database>,
+  show: boolean,
+): Promise<void> {
+  await setAppSetting(db, SHOW_LOG_FOOD_BUTTON_KEY, show ? 'shown' : 'hidden');
+}
+
 export function isValidTimezone(timezone: string): boolean {
   try {
     Intl.DateTimeFormat(undefined, { timeZone: timezone });
@@ -271,6 +290,7 @@ export async function getAllSettings(
     date_format,
     first_weekday,
     number_format,
+    show_log_food_button,
   ] = await Promise.all([
     getTrackingGapThresholdMinutes(db),
     getLanguage(db),
@@ -279,6 +299,7 @@ export async function getAllSettings(
     getDateFormat(db),
     getFirstWeekday(db),
     getNumberFormat(db),
+    getShowLogFoodButton(db),
   ]);
 
   return {
@@ -289,6 +310,7 @@ export async function getAllSettings(
     date_format,
     first_weekday,
     number_format,
+    show_log_food_button,
   };
 }
 
@@ -346,6 +368,10 @@ export async function applySettingsPatch(
 
     if (patch.number_format !== undefined) {
       await setNumberFormat(trx, patch.number_format);
+    }
+
+    if (patch.show_log_food_button !== undefined) {
+      await setShowLogFoodButton(trx, patch.show_log_food_button);
     }
   });
 

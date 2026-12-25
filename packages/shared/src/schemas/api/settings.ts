@@ -22,6 +22,9 @@ export const DEFAULT_FIRST_WEEKDAY = 'language' as const;
 export const NUMBER_FORMAT_KEY = 'number_format' as const;
 export const DEFAULT_NUMBER_FORMAT = 'language' as const;
 
+export const SHOW_LOG_FOOD_BUTTON_KEY = 'show_log_food_button' as const;
+export const DEFAULT_SHOW_LOG_FOOD_BUTTON = true;
+
 export const SupportedLanguageSchema = Type.Union([
   Type.Literal('en'),
   Type.Literal('ro'),
@@ -68,6 +71,7 @@ export const GetSettingsResponseSchema = Type.Object({
   date_format: DateFormatSchema,
   first_weekday: FirstWeekdaySchema,
   number_format: NumberFormatSchema,
+  show_log_food_button: Type.Boolean(),
 });
 export type GetSettingsResponseDTO = Static<typeof GetSettingsResponseSchema>;
 
@@ -79,6 +83,7 @@ export const PatchSettingsRequestSchema = Type.Object({
   date_format: Type.Optional(DateFormatSchema),
   first_weekday: Type.Optional(FirstWeekdaySchema),
   number_format: Type.Optional(NumberFormatSchema),
+  show_log_food_button: Type.Optional(Type.Boolean()),
 });
 export type PatchSettingsRequestDTO = Static<typeof PatchSettingsRequestSchema>;
 
@@ -91,5 +96,6 @@ export function createDefaultSettingsResponse(): GetSettingsResponseDTO {
     date_format: DEFAULT_DATE_FORMAT,
     first_weekday: DEFAULT_FIRST_WEEKDAY,
     number_format: DEFAULT_NUMBER_FORMAT,
+    show_log_food_button: DEFAULT_SHOW_LOG_FOOD_BUTTON,
   };
 }

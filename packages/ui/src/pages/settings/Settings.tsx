@@ -27,6 +27,7 @@ import {
 } from '@/hooks/queries/settingsQueries';
 import { Input } from '@/components/ui/form/Input';
 import { Button } from '@/components/ui/Button';
+import { Switch } from '@/components/ui/Switch';
 import { FormError } from '@/components/ui/form';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
 import { useDraftForm, useUnsavedBlocker } from '@/hooks/form';
@@ -42,6 +43,8 @@ const Settings: React.FC = () => {
   const { data: foods = [] } = useFoods();
   const { data: settings } = useSettings();
   const updateSettings = useUpdateSettings();
+  /* Its own mutation, so a failed save is reported under the right row. */
+  const updateLogFood = useUpdateSettings();
 
   /*
    * Undefined until the query lands, so the row shows no count at all rather
@@ -226,6 +229,35 @@ const Settings: React.FC = () => {
                 description={t('settings.language_region_desc')}
               />
             </CardListItem>
+            <CardListItem
+              icon={<Drumstick size="1em" />}
+              trailing={
+                <Switch
+                  checked={
+                    (updateLogFood.isPending
+                      ? updateLogFood.variables.show_log_food_button
+                      : settings?.show_log_food_button) ?? true
+                  }
+                  disabled={!settings || updateLogFood.isPending}
+                  onCheckedChange={(checked) =>
+                    updateLogFood.mutate({ show_log_food_button: checked })
+                  }
+                  aria-label={t('settings.log_food_button_label')}
+                />
+              }
+            >
+              <CardListContent
+                title={t('settings.log_food_button_label')}
+                description={t('settings.log_food_button_desc')}
+              />
+            </CardListItem>
+            <FormError
+              message={
+                updateLogFood.isError
+                  ? t('settings.log_food_button_save_error')
+                  : null
+              }
+            />
             <CardListItem
               icon={<Timer size="1em" />}
               trailing={

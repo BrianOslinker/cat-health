@@ -13,7 +13,8 @@ export function useUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: PatchSettingsRequestDTO) => patchSettings(body),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['settings'], saved);
       queryClient.invalidateQueries({ queryKey: ['settings'] });
       for (const trendKey of [
         'weightTrends',
