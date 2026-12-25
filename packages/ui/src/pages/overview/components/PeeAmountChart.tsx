@@ -14,12 +14,10 @@ interface PeeAmountChartProps extends React.ComponentProps<'div'> {
   points: readonly PeeAmountPoint[];
   /** Top of the scale, a multiple of two ticks. */
   maxMl: number;
-  /** Where another box joined, 0 to 1; null when none did. */
-  breakPosition: number | null;
   startLabel: string;
   endLabel: string;
   spoken: string;
-  legend: { pee: string; uncertain: string; boxesChanged: string };
+  legend: { pee: string; uncertain: string };
 }
 
 function percent(share: number): string {
@@ -32,7 +30,6 @@ const PeeAmountChart = React.forwardRef<HTMLDivElement, PeeAmountChartProps>(
     {
       points,
       maxMl,
-      breakPosition,
       startLabel,
       endLabel,
       spoken,
@@ -53,12 +50,6 @@ const PeeAmountChart = React.forwardRef<HTMLDivElement, PeeAmountChartProps>(
             {maxMl * share}
           </span>
         ))}
-        {breakPosition !== null && (
-          <span
-            className="pee-amount-chart-break"
-            style={{ left: percent(breakPosition) }}
-          />
-        )}
         {points.map((point) => (
           <i
             key={point.key}
@@ -83,11 +74,6 @@ const PeeAmountChart = React.forwardRef<HTMLDivElement, PeeAmountChartProps>(
         {points.some((point) => point.uncertain) && (
           <span>
             <i className="pee-amount-chart-dot uncertain" /> {legend.uncertain}
-          </span>
-        )}
-        {breakPosition !== null && (
-          <span>
-            <i className="pee-amount-chart-key" /> {legend.boxesChanged}
           </span>
         )}
       </div>

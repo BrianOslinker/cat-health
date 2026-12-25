@@ -25,12 +25,6 @@
     text-indent: calc(-1 * var(--space-2xl));
   }
 
-  .pee-amount-chart-break {
-    position: absolute;
-    inset-block: 0;
-    border-left: 2px dashed var(--color-text-light);
-  }
-
   .pee-amount-chart-dot {
     display: inline-block;
     width: var(--pee-dot-size);
@@ -68,11 +62,5 @@
       align-items: center;
       gap: var(--space-2xs);
     }
-  }
-
-  .pee-amount-chart-key {
-    display: inline-block;
-    height: var(--pee-dot-size);
-    border-left: 2px dashed var(--color-text-light);
   }
 }

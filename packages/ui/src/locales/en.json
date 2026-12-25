@@ -236,7 +236,7 @@
     "more_advice_brief": "Worth mentioning to your vet.",
     "none_recorded_today": "none recorded today",
     "day_spoken_small": "very small pees {{small}}",
-    "days_break": "The boxes changed on {{date}}, so don't compare across the line.",
+    "days_break": "Dashed line: the boxes changed {{date}}, so visits may be missing on one side of it.",
     "legend_nothing_left": "little or nothing left",
     "legend_unknown": "not identified",
     "legend_ringed": "ringed: very small poop"

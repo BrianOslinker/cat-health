@@ -245,7 +245,7 @@
     "more_advice_brief": "Merită să-i spui veterinarului.",
     "none_recorded_today": "nimic înregistrat azi",
     "day_spoken_small": "pipi foarte puțin {{small}}",
-    "days_break": "Litierele s-au schimbat pe {{date}}, deci nu compara peste linie.",
+    "days_break": "Linia întreruptă: litierele s-au schimbat pe {{date}}, deci pot lipsi vizite de o parte a ei.",
     "legend_nothing_left": "puțin sau nimic",
     "legend_unknown": "neidentificat",
     "legend_ringed": "cu inel: fecale foarte puține"

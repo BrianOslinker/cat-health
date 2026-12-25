@@ -108,10 +108,4 @@
     width: 1rem;
     height: var(--litter-mark-size);
   }
-
-  .litter-day-grid-break {
-    display: inline-block;
-    height: var(--litter-mark-size);
-    border-left: 2px dashed var(--color-text-light);
-  }
 }

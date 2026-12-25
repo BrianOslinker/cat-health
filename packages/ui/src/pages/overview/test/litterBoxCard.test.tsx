@@ -504,14 +504,25 @@ describe('LitterSummarySections', () => {
     assert.ok(screen.getByRole('img', { name: /very small pees 1/ }));
   });
 
-  it('says not to compare across a change of boxes', async () => {
+  it('says what the line at a change of boxes means', async () => {
     summary = summaryOf({
       boxes_changed_on: format(subDays(NOW, 5), 'yyyy-MM-dd'),
     });
     await renderPage();
     assert.ok(
-      await screen.findByText(/^The boxes changed on .*, so don't compare/),
+      await screen.findByText(
+        /^Dashed line: the boxes changed .*, so visits may be missing/,
+      ),
     );
+    assert.equal(document.querySelectorAll('.boxes-changed').length, 1);
+  });
+
+  it('draws no line for a change of boxes today', async () => {
+    summary = summaryOf({ boxes_changed_on: format(NOW, 'yyyy-MM-dd') });
+    await renderPage();
+    await screen.findByRole('img', { name: /^Today so far/ });
+    assert.equal(document.querySelector('.boxes-changed'), null);
+    assert.equal(screen.queryByText(/^Dashed line/), null);
   });
 
   it('gives one piece of advice when it has been long', async () => {

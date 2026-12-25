@@ -45,7 +45,11 @@ export function useLitterDayColumns(
         smallPees: smallPeesOn(day.date),
         tracked: day.tracked,
         isToday: index === shown.length - 1,
-        boxesChanged: length === 'full' && day.date === boxes_changed_on,
+        /* A change today has nothing after it to compare. */
+        boxesChanged:
+          length === 'full' &&
+          index < shown.length - 1 &&
+          day.date === boxes_changed_on,
         footer: formatInTimeZone(
           parseCalendarDate(day.date, timezone),
           timezone,
@@ -85,12 +89,7 @@ export function useLitterDayColumns(
           : []),
       ].join(' '),
       legend: {
-        ...(length === 'full'
-          ? {
-              none: t('litter_box.legend_none'),
-              boxesChanged: t('litter_box.legend_boxes_changed'),
-            }
-          : {}),
+        ...(length === 'full' ? { none: t('litter_box.legend_none') } : {}),
         small: t('litter_box.legend_uncertain'),
         untracked: t('litter_box.legend_untracked'),
       },

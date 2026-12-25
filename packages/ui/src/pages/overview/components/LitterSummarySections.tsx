@@ -200,21 +200,18 @@ function UnassignedRow({ summary, wording }: SectionProps) {
 function DaysCard({ summary, wording }: SectionProps) {
   const { t } = useTranslation();
   const toGrid = useLitterDayColumns(PAGE_DAYS);
-  const { days, boxes_changed_on } = summary;
-  /* A change today has nothing after it to compare. */
-  const hasBreak = days
-    .slice(0, -1)
-    .some((day) => day.date === boxes_changed_on);
+  const grid = toGrid(summary);
+  const changed = grid.columns.find((column) => column.boxesChanged);
 
   return (
     <section>
       <SectionHeader size="compact">{t('litter_box.days_title')}</SectionHeader>
       <Card>
-        <LitterDayGrid {...toGrid(summary)} />
-        {hasBreak && boxes_changed_on !== null && (
+        <LitterDayGrid {...grid} />
+        {changed && (
           <p className="litter-summary-note">
             {t('litter_box.days_break', {
-              date: wording.formatDay(boxes_changed_on),
+              date: wording.formatDay(changed.key),
             })}
           </p>
         )}
@@ -230,7 +227,7 @@ function AmountCard({
 }: SectionProps & { petName: string }) {
   const { t } = useTranslation();
   const { formatNumber, timezone } = useFormatters();
-  const { days, boxes_changed_on } = summary;
+  const { days } = summary;
   const first = days[0].date;
   const start = fromZonedTime(`${first}T00:00:00`, timezone).getTime();
   const span = days.length * DAY_MS;
@@ -267,16 +264,6 @@ function AmountCard({
             <PeeAmountChart
               points={measured}
               maxMl={Math.ceil(largest / SCALE_STEP_ML) * SCALE_STEP_ML}
-              breakPosition={
-                boxes_changed_on !== null && boxes_changed_on >= first
-                  ? positionOf(
-                      fromZonedTime(
-                        `${boxes_changed_on}T00:00:00`,
-                        timezone,
-                      ).getTime(),
-                    )
-                  : null
-              }
               startLabel={wording.formatDay(first)}
               endLabel={t('litter_box.today')}
               spoken={[
@@ -301,7 +288,6 @@ function AmountCard({
               legend={{
                 pee: t('litter_box.legend_pee'),
                 uncertain: t('litter_box.legend_uncertain'),
-                boxesChanged: t('litter_box.legend_boxes_changed'),
               }}
             />
           </div>
