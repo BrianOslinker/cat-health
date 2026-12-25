@@ -96,9 +96,7 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       /* The middle of several was not weighed at any one time. */
       return weighInsToday > 1
         ? t('weight_goal.today')
-        : t('weight_goal.today_at', {
-            time: formatTime(new Date(shown.timestamp)),
-          });
+        : formatTime(new Date(shown.timestamp));
     };
 
     const startLabel = formatDayMonth(new Date(days[0].timestamp));

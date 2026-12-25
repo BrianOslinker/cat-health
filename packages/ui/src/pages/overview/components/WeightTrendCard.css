@@ -17,15 +17,11 @@
     align-items: center;
     gap: var(--space-2xs);
     margin: 0;
-    padding: var(--space-md) var(--card-padding) 0;
     font-size: var(--text-sm);
     color: var(--color-text);
   }
 
   .trend-icon {
-    width: var(--text-lg);
-    height: var(--text-lg);
-
     &.gaining {
       transform: rotate(-45deg);
     }
@@ -57,11 +53,14 @@
 
   .weight-trend-info {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-xs);
     padding-top: var(--space-xs);
 
+    /* At the far end, so the trend is not read as that day's change. */
     .weight-time {
+      margin-left: auto;
       font-size: var(--text-sm);
       color: var(--color-text-light);
     }

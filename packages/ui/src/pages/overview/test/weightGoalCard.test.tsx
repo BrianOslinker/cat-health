@@ -175,13 +175,13 @@ describe('the weight card', () => {
 
   it('gives the time of the only weigh-in of the day', async () => {
     await renderCard();
-    assert.ok(await screen.findByText(/^today at /));
+    assert.ok(await screen.findByText(/^12:00/));
   });
 
   it('gives that time in the household time zone and format', async () => {
     settings = { ...SETTINGS, timezone: 'Asia/Tokyo', time_format: 'h24' };
     await renderCard();
-    assert.ok(await screen.findByText('today at 21:00'));
+    assert.ok(await screen.findByText('21:00'));
   });
 
   it('dates an older weigh-in as the chart does', async () => {
@@ -202,7 +202,7 @@ describe('the weight card', () => {
     trends = { ...TRENDS, points: [{ ...point, weight: 7130 }, point] };
     await renderCard();
     assert.ok(await screen.findByText('today'));
-    assert.equal(screen.queryByText(/^today at /), null);
+    assert.equal(screen.queryByText(/^12:00/), null);
   });
 
   it('names the mark on the bar, for a screen reader too', async () => {

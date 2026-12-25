@@ -24,7 +24,7 @@ export type WeightTrendCardState =
       /** Right edge of the plotted time range, in epoch ms. */
       rangeEnd: number;
       untrackedIntervals: UntrackedIntervalDTO[];
-      /** Which way the charted days went, said over them; null leaves it out. */
+      /** Which way the charted days went, said beside the weight; null leaves it out. */
       trend: { direction: WeightTrend; label: string; spoken: string } | null;
       /** The chart in words. */
       spokenChart: string;
@@ -209,10 +209,6 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
         >
           {headerWeightLabel ?? placeholder}
         </div>
-        <div className="weight-time">{timeLabel}</div>
-      </div>
-      {goal}
-      <CardContent noPadding className="weight-chart-slot">
         {trend && (
           <p className="weight-trend">
             <ArrowRight
@@ -223,6 +219,10 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
             <span className="sr-only">{trend.spoken}</span>
           </p>
         )}
+        <div className="weight-time">{timeLabel}</div>
+      </div>
+      {goal}
+      <CardContent noPadding className="weight-chart-slot">
         <svg
           role="img"
           aria-label={spokenChart}
