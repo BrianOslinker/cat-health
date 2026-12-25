@@ -10,6 +10,8 @@ export function createMigrator(db: Kysely<Database>) {
 
   return new Migrator({
     db,
+    // Upstream's migrations arrive dated before ones already run here.
+    allowUnorderedMigrations: true,
     provider: new FileMigrationProvider({
       fs,
       path,

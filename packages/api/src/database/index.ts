@@ -7,12 +7,14 @@ import { SerializePlugin } from 'kysely-plugin-serialize';
 
 import type { PetTable } from './types/PetTable.ts';
 import type { EventTable } from './types/EventTable.ts';
+import type { EventVerdictTable } from './types/EventVerdictTable.ts';
 import type { DeviceTable } from './types/DeviceTable.ts';
 import type { MediaTable } from './types/MediaTable.ts';
 import type { MediaLinkTable } from './types/MediaLinkTable.ts';
 import type { ProviderAccountTable } from './types/ProviderAccountTable.ts';
 import type { DeviceCameraTable } from './types/DeviceCameraTable.ts';
 import type { DeviceRecognitionTable } from './types/DeviceRecognitionTable.ts';
+import type { DevicePetLinkTable } from './types/DevicePetLinkTable.ts';
 import type { FoodTable } from './types/FoodTable.ts';
 import type { AppSettingTable } from './types/AppSettingTable.ts';
 import type {
@@ -29,12 +31,14 @@ import type {
 export interface Database {
   pet: PetTable;
   event: EventTable;
+  event_verdict: EventVerdictTable;
   device: DeviceTable;
   media: MediaTable;
   media_link: MediaLinkTable;
   provider_account: ProviderAccountTable;
   device_camera: DeviceCameraTable;
   device_recognition: DeviceRecognitionTable;
+  device_pet_link: DevicePetLinkTable;
   food: FoodTable;
   app_setting: AppSettingTable;
   litterbox_box_rules: LitterboxBoxRulesTable;

@@ -30,6 +30,7 @@ import {
   type EntityWrite,
 } from './entityControls.ts';
 import { buildProcedureBindings } from './procedureBindings.ts';
+import { buildRosterBinding } from './rosterBinding.ts';
 import {
   buildUserActionBindings,
   createUserActionChannel,
@@ -564,6 +565,12 @@ export abstract class BaseESPHomeController implements DeviceController {
       const services = this.client.services.list();
       const { procedures, claimed } =
         buildProcedureBindings<EntityValues>(services);
+      // The roster's `set_cat_weight` is offered as an action too: the box's page
+      // sets one cat's weight with it.
+      const { roster } = buildRosterBinding(
+        services,
+        this.entityDefinitions.values(),
+      );
       const userActions = buildUserActionBindings<EntityValues>(
         services,
         claimed,
@@ -572,7 +579,8 @@ export abstract class BaseESPHomeController implements DeviceController {
         settings.length +
         actions.length +
         userActions.length +
-        procedures.length;
+        procedures.length +
+        (roster ? 1 : 0);
       this.controlSurface =
         count === 0
           ? null
@@ -581,6 +589,7 @@ export abstract class BaseESPHomeController implements DeviceController {
               settings,
               actions: [...actions, ...userActions],
               procedures,
+              roster,
               channel: this.channel(),
             });
     }

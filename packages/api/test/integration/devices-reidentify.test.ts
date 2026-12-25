@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import {
   DEFAULT_LITTERBOX_BOX_RULES,
   DEFAULT_LITTERBOX_PET_RULES,
@@ -20,6 +20,7 @@ import {
 } from '../../src/services/litterbox/litterboxRules.ts';
 import { previewLitterboxRules } from '../../src/services/litterbox/previewLitterboxRules.ts';
 import { reidentifyLitterboxVisits } from '../../src/services/litterbox/reidentifyLitterboxVisits.ts';
+import { insertVerdicts } from '../../src/services/verdicts/eventVerdicts.ts';
 import { createDeviceFriendlyAccountManager } from '../helpers/accountManagerDoubles.ts';
 import {
   insertDevice,
@@ -675,6 +676,13 @@ describe('devices API litterbox reidentify', () => {
 
   it('lets a weight match overrule the camera, as at ingest', async () => {
     const visit = await insertIdentifiedVisit('recognizer', 5200);
+    await insertVerdicts(ctx.db, visit.id, [
+      {
+        source: 'recognizer',
+        analyzer: 'mock-model',
+        result: { candidates: [lightPetId] },
+      },
+    ]);
 
     const result = await rescore();
 
@@ -683,6 +691,74 @@ describe('devices API litterbox reidentify', () => {
     assert.equal(after.pet_id, heavyPetId);
     assert.equal(after.attributed_by, 'weight');
     assert.equal(weightReading(after).pet_id, heavyPetId);
+  });
+
+  describe('with a third cat close to the heavy one', () => {
+    let twinPetId: number;
+
+    beforeEach(async () => {
+      twinPetId = (await insertPet(ctx.db, { name: 'Twin' })).id;
+      await insertWeightMeasurementEvent(ctx.db, {
+        pet_id: twinPetId,
+        timestamp: new Date('2026-05-01T09:00:00.000Z'),
+        weight: 5260,
+      });
+    });
+
+    afterEach(async () => {
+      await ctx.db.deleteFrom('pet').where('id', '=', twinPetId).execute();
+    });
+
+    it('names nobody and keeps the weight under nobody', async () => {
+      const visit = await insertTraceVisit(longAt, { catG: 5200, stillS: 25 });
+
+      await rescore();
+
+      const after = await readVisit(visit.id);
+      assert.equal(after.pet_id, null);
+      assert.deepEqual(weightReading(after), { pet_id: null, weight: 5200 });
+    });
+
+    it('lets the camera choose, and judges by the rule of the cat it chose', async () => {
+      const visit = await insertTraceVisit(
+        longAt,
+        { catG: 5200, stillS: 25 },
+        { pet_id: twinPetId, attributed_by: 'recognizer' },
+      );
+      await insertVerdicts(ctx.db, visit.id, [
+        {
+          source: 'recognizer',
+          analyzer: 'mock-model',
+          result: { candidates: [twinPetId] },
+        },
+      ]);
+      await saveLitterboxRules(ctx.db, deviceId, {
+        box: DEFAULT_LITTERBOX_BOX_RULES,
+        pets: [{ pet_id: twinPetId, ...DURATION_CAT_RULES }],
+      });
+
+      await rescore();
+
+      const after = await readVisit(visit.id);
+      assert.equal(after.pet_id, twinPetId);
+      assert.equal(after.attributed_by, 'recognizer');
+      assert.ok(after.data.type === 'litterbox_use');
+      assert.equal(after.data.analysis?.pet?.rule, 'duration');
+      assert.equal(weightReading(after).pet_id, twinPetId);
+    });
+  });
+
+  it('stores nothing more when nothing changed', async () => {
+    await insertTraceVisit(longAt, { catG: 5200, stillS: 25 });
+    await rescore();
+    const count = () =>
+      ctx.db.selectFrom('event_verdict').select('id').execute();
+    const first = await count();
+
+    await rescore();
+
+    assert.ok(first.length > 0);
+    assert.equal((await count()).length, first.length);
   });
 
   it('leaves every visit as it was when a re-score fails halfway', async () => {

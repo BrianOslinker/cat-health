@@ -32,6 +32,7 @@ export * from './schemas/api/stayAwake.ts';
 export * from './schemas/api/boxOrders.ts';
 export * from './schemas/api/thingino.ts';
 export * from './schemas/api/integrations.ts';
+export * from './schemas/api/petRoster.ts';
 export * from './schemas/api/publishing.ts';
 export * from './schemas/api/homeAssistant.ts';
 export * from './schemas/api/settings.ts';
