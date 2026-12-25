@@ -3,7 +3,10 @@ import type { WeightTrendPointDTO } from 'shared';
 
 /** How far a weight is from the goal, as the card says it. */
 export interface GoalDistance {
-  kind: 'at_goal' | 'at_goal_above' | 'at_goal_below' | 'above' | 'below';
+  /** The server's word, which allows for scale noise. */
+  atGoal: boolean;
+  /** Null when both weights show the same. */
+  side: 'above' | 'below' | null;
   grams: number;
 }
 
@@ -22,12 +25,10 @@ export function goalDistance(
   atGoal: boolean,
 ): GoalDistance {
   const difference = toShownGrams(weightG) - toShownGrams(goalG);
-  const grams = Math.abs(difference);
-  if (atGoal && difference === 0) return { kind: 'at_goal', grams };
-  if (atGoal) {
-    return { kind: difference > 0 ? 'at_goal_above' : 'at_goal_below', grams };
-  }
-  return { kind: difference >= 0 ? 'above' : 'below', grams };
+  let side: GoalDistance['side'] = null;
+  if (difference > 0) side = 'above';
+  if (difference < 0) side = 'below';
+  return { atGoal, side, grams: Math.abs(difference) };
 }
 
 /** Where a weight sits on the bar, from 0 to 100 with the goal at 50; `past` when it lies beyond the end it stops at. */
@@ -107,6 +108,32 @@ export function weightTrend(days: readonly WeighedDay[]): {
   if (changePercent >= TREND_CHANGE_PERCENT) direction = 'gaining';
   if (changePercent <= -TREND_CHANGE_PERCENT) direction = 'losing';
   return { direction, changePercent, spanDays };
+}
+
+/** Whether a trend is welcome: it is judged by where the weight stands against the goal. */
+export type TrendTone = 'good' | 'bad' | 'neutral';
+
+/** Without a goal no direction is known to be welcome, so `distance` null is neutral. */
+export function trendTone(
+  trend: WeightTrend,
+  distance: GoalDistance | null,
+  fastLoss: boolean,
+): TrendTone {
+  /* Too fast a loss is never welcome, whatever the goal. */
+  if (trend === 'losing' && fastLoss) return 'bad';
+  if (trend === 'stable' || !distance?.side || distance.atGoal) {
+    return 'neutral';
+  }
+  const wanted = distance.side === 'above' ? 'losing' : 'gaining';
+  return trend === wanted ? 'good' : 'bad';
+}
+
+/** The API's limit for planned loss, `FAST_LOSS_PERCENT_A_WEEK`. */
+const FAST_LOSS_PERCENT_A_WEEK = 2;
+
+/** `lossPercent` over `spanDays`; less than a week counts as a week, so one low reading is not a rate. */
+export function isFastLoss(lossPercent: number, spanDays: number): boolean {
+  return (lossPercent * 7) / Math.max(spanDays, 7) >= FAST_LOSS_PERCENT_A_WEEK;
 }
 
 /** Steps a weight scale may be ruled in, in grams. */

@@ -8,8 +8,8 @@ import './WeightGoalStatus.css';
 export interface WeightGoalStatusProps {
   /** A fast-loss warning, shown in place of the goal. */
   alert: { title: string; loss: string; action: string } | null;
-  /** The distance to the goal, or what stands in for it. */
-  label: string;
+  /** The distance to the goal, or what stands in for it; null when there is none. */
+  label: string | null;
   /** Whether `label` is a quiet prompt rather than a reading. */
   muted?: boolean;
   /** The bar from the goal to her weight; null when there is no reading to place. */
@@ -40,9 +40,7 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
 
   return (
     <div className="weight-goal-status">
-      <p className={muted ? 'weight-goal-label muted' : 'weight-goal-label'}>
-        {label}
-      </p>
+      {!bar && <p className={cn('weight-goal-label', { muted })}>{label}</p>}
       {bar && (
         <div
           className="weight-goal-bar"
@@ -64,7 +62,18 @@ const WeightGoalStatus: React.FC<WeightGoalStatusProps> = ({
               })}
             />
           </div>
-          <span className="weight-goal-mark">{bar.goalLabel}</span>
+          <div className="weight-goal-words">
+            {label && (
+              <span
+                className={cn('weight-goal-distance', {
+                  below: bar.position < 50,
+                })}
+              >
+                {label}
+              </span>
+            )}
+            <span className="weight-goal-mark">{bar.goalLabel}</span>
+          </div>
         </div>
       )}
       {note && (

@@ -9,6 +9,7 @@ import {
   type GetPetResponseDTO,
   type WeighInDTO,
   type WeightStatusDTO,
+  type WeightTrendsResponseDTO,
 } from 'shared';
 
 import WeightDetails from '../WeightDetails.tsx';
@@ -78,6 +79,23 @@ const SLOW_LOSS = {
 let statuses: WeightStatusDTO[] = [];
 let weighIns: WeighInDTO[] = [];
 let requests: { url?: string; body: unknown }[] = [];
+/** Two weeks of days, rising from 6.9 kg. */
+const TRENDS: WeightTrendsResponseDTO = {
+  points: Array.from({ length: 15 }, (_, index) => {
+    const timestamp = new Date(NOW - (14 - index) * 86_400_000).toISOString();
+    return {
+      date: timestamp.slice(0, 10),
+      weight: 6900 + 20 * index,
+      timestamp,
+      tracked: true,
+    };
+  }),
+  untrackedIntervals: [],
+  untrackedDayIntervals: [],
+  rangeStart: new Date(NOW - 14 * 86_400_000).toISOString(),
+  rangeEnd: new Date(NOW).toISOString(),
+  todayTracked: true,
+};
 let daysAsked: unknown[] = [];
 let statusFails = false;
 /** Holds back the answers for any span but the first, until called. */
@@ -98,6 +116,9 @@ apiClient.defaults.adapter = async (config) => {
   if (held && config.params?.days !== 30 && !isStatus) await held;
   if (config.url?.endsWith('/devices')) {
     return { data: [], status: 200, statusText: 'OK', headers: {}, config };
+  }
+  if (config.url?.includes('/weight-trends/')) {
+    return { data: TRENDS, status: 200, statusText: 'OK', headers: {}, config };
   }
   return {
     data: isStatus ? statuses : config.method === 'get' ? weighIns : {},
@@ -160,12 +181,19 @@ async function renderPage() {
 const CHART_GOAL = { selector: '.time-line-chart-level *' };
 
 describe('the weight page', () => {
+  it('says the weight and its trend as the Overview card does', async () => {
+    await renderPage();
+    assert.ok(await screen.findByText('Gaining'));
+    assert.equal(
+      document.querySelector('.weight-reading .weight-value')?.textContent,
+      '7.18 kg',
+    );
+  });
+
   it('says when the weight is the middle of several weigh-ins', async () => {
     weighIns = [weighIn(0, { weight_g: 7130 }), weighIn(0, { weight_g: 7230 })];
     await renderPage();
-    assert.ok(
-      await screen.findByText(/^Last weighed .*, middle of 2 weigh-ins$/),
-    );
+    assert.ok(await screen.findByText('Middle of 2 weigh-ins'));
   });
 
   it('lists each weigh-in with the box that took it', async () => {
@@ -186,7 +214,7 @@ describe('the weight page', () => {
   it('draws the goal line and how far she is from it', async () => {
     await renderPage();
     assert.ok(await screen.findByText('Goal 6.50 kg', CHART_GOAL));
-    assert.ok(screen.getByText('680 g above goal'));
+    assert.ok(screen.getByText('680 g above'));
     assert.equal(document.querySelectorAll('.time-line-chart-dots').length, 2);
   });
 

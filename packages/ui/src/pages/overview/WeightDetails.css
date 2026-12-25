@@ -14,23 +14,6 @@
     margin-bottom: 0;
   }
 
-  .weight-details-latest {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-sm);
-    margin: 0;
-
-    strong {
-      font-size: var(--text-2xl);
-    }
-
-    span {
-      font-size: var(--text-sm);
-      color: var(--color-text-light);
-    }
-  }
-
   .weight-details-goal-button {
     margin-top: var(--space-md);
   }

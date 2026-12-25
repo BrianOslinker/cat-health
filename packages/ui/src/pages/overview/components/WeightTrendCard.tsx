@@ -10,14 +10,8 @@ import {
   useRegionalPreferences,
   useFormatters,
 } from '@/hooks/context/useRegionalPreferences';
-import type { TranslationKey } from '@/lib/translationKey';
 import { formatCalendarDate, parseCalendarDate } from '@/lib/utils';
-import {
-  dailyMedians,
-  toShownGrams,
-  weightTrend,
-  type WeightTrend,
-} from '../weightGoalModel';
+import { dailyMedians, toShownGrams } from '../weightGoalModel';
 import { useWeightWording } from './useWeightWording';
 import WeightGoalStatus, {
   type WeightGoalStatusProps,
@@ -31,19 +25,6 @@ interface WeightTrendCardProps {
   isPending?: boolean;
 }
 
-const TREND_KEYS = {
-  gaining: 'weight_goal.gaining',
-  stable: 'weight_goal.stable',
-  losing: 'weight_goal.losing',
-} as const satisfies Record<WeightTrend, TranslationKey>;
-
-/** Spoken, where the dates under the chart are not at hand. */
-const SPOKEN_TREND_KEYS = {
-  gaining: 'weight_goal.trend_gaining',
-  stable: 'weight_goal.trend_stable',
-  losing: 'weight_goal.trend_losing',
-} as const satisfies Record<WeightTrend, TranslationKey>;
-
 const WEIGHT_PLACEHOLDER = '-.-- kg';
 
 const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
@@ -52,8 +33,9 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const { timezone } = useRegionalPreferences();
-  const { formatDayMonth, formatNumber, formatTime } = useFormatters();
-  const { formatWeight, formatDay, goalReading } = useWeightWording();
+  const { formatDayMonth, formatNumber } = useFormatters();
+  const { formatWeight, formatDay, timeReading, trendReading, goalReading } =
+    useWeightWording();
   const {
     data: weightData,
     isLoading: isQueryLoading,
@@ -80,8 +62,6 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
     };
 
     const days = dailyMedians(points);
-    const trend = weightTrend(days);
-
     const headerWeight = !weightData.todayTracked ? null : shown.weight_g;
     const headerWeightLabel =
       headerWeight == null ? null : formatWeight(headerWeight);
@@ -89,16 +69,6 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
     const weighInsToday = points.filter(
       (point) => point.date === todayKey,
     ).length;
-    const shownTime = () => {
-      if (shown.date !== todayKey) {
-        return formatDay(shown.date);
-      }
-      /* The middle of several was not weighed at any one time. */
-      return weighInsToday > 1
-        ? t('weight_goal.today')
-        : formatTime(new Date(shown.timestamp));
-    };
-
     const startLabel = formatDayMonth(new Date(days[0].timestamp));
     const endLabel = formatDayMonth(new Date(rangeEnd));
 
@@ -110,30 +80,11 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       // buckets that drive `todayTracked`, so a stale day renders as one hatch
       // block instead of fragmented hour-by-hour blips.
       untrackedIntervals: weightData.untrackedDayIntervals,
-      /* Two weeks can look flat, or up, beside a loss worth a word. */
-      trend:
-        trend === null ||
-        headerWeight === null ||
-        status?.slow_loss ||
-        status?.alert
-          ? null
-          : {
-              direction: trend.direction,
-              label: t(TREND_KEYS[trend.direction]),
-              spoken: t(SPOKEN_TREND_KEYS[trend.direction], {
-                date: startLabel,
-              }),
-            },
+      trend: trendReading(weightData, status),
       startLabel: startLabel === endLabel ? null : startLabel,
       endLabel,
-      spokenChart: t('weight_page.spoken', {
-        from: startLabel,
-        to: endLabel,
-        first: formatWeight(days[0].grams),
-        last: formatWeight(days[days.length - 1].grams),
-      }),
       headerWeightLabel,
-      timeLabel: shownTime(),
+      timeLabel: timeReading(shown, weighInsToday),
     };
   }
 
