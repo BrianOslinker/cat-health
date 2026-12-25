@@ -16,12 +16,17 @@ import { renderWithProviders } from '@/test/render.tsx';
 let saved = createDefaultSettingsResponse();
 let saveFails = false;
 let settingsLoad: Promise<void> | null = null;
+let saveHeld: Promise<void> | null = null;
+let releaseSave = () => {};
+let saves = 0;
 
 /* Only the settings answer. Everything else stays loading, which is all the
    Overview needs to draw its header. */
 apiClient.defaults.adapter = async (config) => {
   if (config.url !== '/settings') return await new Promise(() => {});
   if (config.method === 'patch') {
+    saves += 1;
+    if (saveHeld) await saveHeld;
     if (saveFails) throw new Error('save failed');
     saved = { ...saved, ...JSON.parse(String(config.data)) };
   } else if (settingsLoad) {
@@ -37,6 +42,9 @@ afterEach(() => {
   saved = createDefaultSettingsResponse();
   saveFails = false;
   settingsLoad = null;
+  releaseSave();
+  saveHeld = null;
+  saves = 0;
   for (const client of clients.splice(0)) client.clear();
 });
 
@@ -118,6 +126,26 @@ describe('Log food button setting', () => {
     await router.navigate('/');
     await screen.findByRole('heading', { name: 'Overview' });
     assert.equal(logFoodButtons().length, 0);
+  });
+
+  it('keeps the keyboard on the switch while it saves', async () => {
+    saveHeld = new Promise((resolve) => (releaseSave = resolve));
+    const user = userEvent.setup();
+    await open('/settings');
+    await waitFor(async () => assert.equal((await toggle()).disabled, false));
+
+    (await toggle()).focus();
+    await user.keyboard(' ');
+    await waitFor(() => assert.equal(saves, 1));
+    // A disabled control loses focus in a browser, though not in jsdom.
+    assert.equal((await toggle()).disabled, false);
+    assert.equal((await toggle()).checked, false);
+
+    await user.keyboard(' ');
+    assert.equal((await toggle()).checked, false);
+    releaseSave();
+    await waitFor(() => assert.equal(saved.show_log_food_button, false));
+    assert.equal(saves, 1);
   });
 
   it('goes back on and says so when the save fails', async () => {

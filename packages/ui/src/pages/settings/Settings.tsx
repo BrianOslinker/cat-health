@@ -238,10 +238,12 @@ const Settings: React.FC = () => {
                       ? updateLogFood.variables.show_log_food_button
                       : settings?.show_log_food_button) ?? true
                   }
-                  disabled={!settings || updateLogFood.isPending}
-                  onCheckedChange={(checked) =>
-                    updateLogFood.mutate({ show_log_food_button: checked })
-                  }
+                  disabled={!settings}
+                  onCheckedChange={(checked) => {
+                    /* Not disabled while saving: that would drop focus. */
+                    if (updateLogFood.isPending) return;
+                    updateLogFood.mutate({ show_log_food_button: checked });
+                  }}
                   aria-label={t('settings.log_food_button_label')}
                 />
               }
