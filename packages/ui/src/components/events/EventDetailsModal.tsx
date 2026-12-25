@@ -15,6 +15,7 @@ import {
 import {
   ATTACHMENT_RELATION,
   isScaleMovement,
+  isUnweighedHold,
   type EventDataDTO,
   type GetEventListItemDTO,
 } from 'shared';
@@ -632,6 +633,11 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                         ? t(
                             `event_details.band_basis_${displayEvent.attributed_by}`,
                           )
+                        : undefined
+                    }
+                    hint={
+                      isUnweighedHold(displayEvent)
+                        ? t('event_details.band_unweighed_hold')
                         : undefined
                     }
                     isBusy={isUpdating}

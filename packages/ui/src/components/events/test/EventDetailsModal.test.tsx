@@ -189,6 +189,19 @@ const UNWEIGHED_VISIT: GetEventListItemDTO = {
   },
 };
 
+/** The cat held still, but the scale found nothing left behind. */
+const UNWEIGHED_HOLD: GetEventListItemDTO = {
+  ...GUESSED_VISIT,
+  id: 20,
+  data: {
+    type: 'litterbox_use',
+    elimination_type: 'no_elimination',
+    elimination_weight: 0,
+    duration: 45,
+    segments: [{ state: 'eliminating', start: 200, end: 270 }],
+  },
+};
+
 /** The scale moved with nothing as heavy as a cat on it. */
 const SCALE_MOVEMENT: GetEventListItemDTO = {
   ...GUESSED_VISIT,
@@ -289,6 +302,7 @@ const ALL_EVENTS = [
   FILTERED_WATER,
   SCOOP,
   SCALE_MOVEMENT,
+  UNWEIGHED_HOLD,
 ];
 
 const FOODS: GetFoodDTO[] = [
@@ -522,6 +536,23 @@ describe('EventDetailsModal', () => {
     assert.equal(writes()[0].method?.toLowerCase(), 'patch');
     assert.equal(writes()[0].url, '/events/12');
     assert.deepEqual(writes()[0].body, { human_reviewed: true });
+  });
+
+  it('says why a visit needs a check when nothing was weighed', async () => {
+    await renderModal(UNWEIGHED_HOLD);
+    assert.match(
+      screen.getByRole('dialog').textContent ?? '',
+      /held still, but the scale found nothing left/,
+    );
+    assert.ok(screen.getByRole('button', { name: 'Looks right' }));
+  });
+
+  it('asks only about the cat when something was weighed', async () => {
+    await renderModal(GUESSED_VISIT);
+    assert.doesNotMatch(
+      screen.getByRole('dialog').textContent ?? '',
+      /held still/,
+    );
   });
 
   it('asks nothing where the hardware knew', async () => {

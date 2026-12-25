@@ -41,6 +41,19 @@ const VISIT: LitterboxUseEventDataDTO = {
   duration: 60,
 };
 
+const HELD_STILL: GetEventListItemDTO = {
+  ...MOVEMENT,
+  pet_id: 1,
+  caused_by: 'pet',
+  attributed_by: 'weight',
+  data: {
+    ...VISIT,
+    elimination_type: 'no_elimination',
+    elimination_weight: 0,
+    segments: [{ state: 'eliminating', start: 200, end: 270 }],
+  },
+};
+
 let client: QueryClient;
 
 async function renderRow(event: GetEventListItemDTO) {
@@ -92,6 +105,17 @@ describe('a litter box record on the timeline', () => {
       await colourOf({ elimination_type: 'urination', straining: true }),
       'danger',
     );
+  });
+
+  it('asks for a check when a cat held still and nothing was weighed', async () => {
+    await renderRow(HELD_STILL);
+    assert.ok(screen.getByText('Please check'));
+    assert.ok(screen.getByText('Little or nothing left'));
+  });
+
+  it('stops asking once the visit is checked', async () => {
+    await renderRow({ ...HELD_STILL, human_reviewed: true });
+    assert.equal(screen.queryByText('Please check'), null);
   });
 
   it('is a visit once a person names its cat', async () => {

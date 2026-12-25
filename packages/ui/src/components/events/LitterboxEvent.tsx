@@ -10,6 +10,7 @@ import PoopIcon from '../icons/PoopIcon';
 import SplitIcon from '../icons/SplitIcon';
 import {
   isScaleMovement,
+  isUnweighedHold,
   LITTERBOX_SAMPLE_HZ,
   type LitterboxUseEliminationType,
 } from 'shared';
@@ -130,6 +131,9 @@ const LitterboxEvent: React.FC<EventComponentProps> = (props) => {
     >
       {litterboxData.duration > 0 && (
         <EventDuration duration={litterboxData.duration} />
+      )}
+      {isUnweighedHold(props.event) && (
+        <StatusPill>{t('overview.please_check')}</StatusPill>
       )}
       {badgeSegments.length > 0 && (
         <EventEliminationSegments segments={badgeSegments} />

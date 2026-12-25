@@ -46,3 +46,4 @@ export * from './constants/devices.ts';
 export * from './constants/recognition.ts';
 export * from './eventReview.ts';
 export * from './scaleMovement.ts';
+export * from './unweighedHold.ts';

@@ -1,7 +1,11 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import type { GetEventListItemDTO, LitterboxUseEliminationType } from 'shared';
+import {
+  isUnweighedHold,
+  type GetEventListItemDTO,
+  type LitterboxUseEliminationType,
+} from 'shared';
 import EventDetailsModal from '@/components/events/EventDetailsModal';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -113,6 +117,9 @@ export const LastVisitCard: React.FC<{ deviceId: number }> = ({ deviceId }) => {
                   <StatusPill variant="warn">
                     {t('overview.straining')}
                   </StatusPill>
+                )}
+                {isUnweighedHold(last) && (
+                  <StatusPill>{t('overview.please_check')}</StatusPill>
                 )}
               </p>
             </div>
