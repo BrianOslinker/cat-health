@@ -56,6 +56,10 @@ import {
 import { isRecord } from 'shared';
 import type { Device } from '../database/types/DeviceTable.ts';
 import type { ProviderAccount } from '../database/types/ProviderAccountTable.ts';
+import {
+  noteWeightSetByHand,
+  SET_CAT_WEIGHT_ACTION,
+} from '../services/litterbox/handSetWeights.ts';
 import type {
   DeviceType,
   GetDeviceResponseDTO,
@@ -1296,6 +1300,12 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const device = await resolveBoxOrders(id);
       if (!device.ok) return sendControllerFailure(reply, id, device.reason);
       await device.controller.changeBoxSettings(request.body);
+      if (request.body.cat1_kg !== undefined) {
+        await noteWeightSetByHand(fastify.db, id, 1);
+      }
+      if (request.body.cat2_kg !== undefined) {
+        await noteWeightSetByHand(fastify.db, id, 2);
+      }
       return device.controller.boxOrders();
     },
   );
@@ -1795,6 +1805,10 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!result.ok) return sendControlFailure(reply, id, result);
       if (result.value.status === 'failed') {
         return sendWriteFailure(reply, result.value);
+      }
+      const { cat } = request.body;
+      if (key === SET_CAT_WEIGHT_ACTION && typeof cat === 'number') {
+        await noteWeightSetByHand(fastify.db, id, cat);
       }
       return { status: 'applied' as const };
     },

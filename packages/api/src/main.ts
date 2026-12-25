@@ -19,6 +19,7 @@ import { pruneTempFiles } from './services/media/tempFiles.ts';
 import { RecognitionService } from './services/recognition/RecognitionService.ts';
 import { CameraPreviewService } from './services/devices/cameraPreview/CameraPreviewService.ts';
 import { DeviceControl } from './services/devices/control/DeviceControl.ts';
+import { CatWeightSync } from './services/litterbox/catWeightSync.ts';
 import { RosterReconciler } from './services/roster/RosterReconciler.ts';
 import { registerProviders } from './services/devices/providers/registerProviders.ts';
 
@@ -54,6 +55,15 @@ const rosterReconciler = new RosterReconciler({
   control: deviceControl,
   context: integrationManager,
 });
+
+const catWeightSync = new CatWeightSync({
+  db,
+  eventBus,
+  control: deviceControl,
+  context: integrationManager,
+  logger: console,
+});
+catWeightSync.start();
 
 await integrationManager.initialize();
 

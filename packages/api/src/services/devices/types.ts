@@ -257,6 +257,30 @@ export function isBoxOrdersCapable(
   );
 }
 
+/** A cat a box can tell from the others, and the weight it has for it. */
+export interface HeldCatWeight {
+  /** From 1. */
+  slot: number;
+  name: string;
+  /** Null while the box has no weight for the cat. */
+  grams: number | null;
+}
+
+/** A controller of a box that knows its cats by weight. */
+export interface CatWeightHolder {
+  /** 'busy' while a new weight could change what the box is judging. */
+  heldCatWeights(): HeldCatWeight[] | 'busy';
+}
+
+export function isCatWeightHolder(
+  controller: DeviceController,
+): controller is DeviceController & CatWeightHolder {
+  return (
+    'heldCatWeights' in controller &&
+    typeof controller.heldCatWeights === 'function'
+  );
+}
+
 export function isStayAwakeCapable(
   controller: DeviceController,
 ): controller is DeviceController & StayAwakeCapable {

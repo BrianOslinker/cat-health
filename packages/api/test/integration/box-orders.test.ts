@@ -19,7 +19,16 @@ import {
   startMockBroker,
   type MockBroker,
 } from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
-import { insertDevice, insertProviderAccount } from '../helpers/fixtures.ts';
+import { DeviceControl } from '../../src/services/devices/control/DeviceControl.ts';
+import { EventBus } from '../../src/services/devices/EventBus.ts';
+import { CatWeightSync } from '../../src/services/litterbox/catWeightSync.ts';
+import {
+  insertDevice,
+  insertLitterboxEvent,
+  insertPet,
+  insertProviderAccount,
+  insertWeightMeasurementEvent,
+} from '../helpers/fixtures.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
 import {
   createTestApp,
@@ -170,6 +179,89 @@ describe('what is asked of a sleeping litter box', () => {
 
     await waitFor(async () => (await read()) === null);
     assert.equal((await change({ deep_clean_days: 14 })).statusCode, 400);
+  });
+
+  describe('the cats’ weights kept in step', () => {
+    const syncNow = () =>
+      new CatWeightSync({
+        db: ctx.db,
+        eventBus: new EventBus(),
+        control: new DeviceControl({ context: integrationManager }),
+        context: integrationManager,
+        logger: { log: () => {}, warn: () => {} },
+      }).sync(deviceId);
+
+    beforeEach(async () => {
+      const { id: petId } = await insertPet(ctx.db, { name: 'Miso' });
+      for (const minutes of [30, 20, 10]) {
+        const timestamp = new Date(Date.now() - minutes * 60_000);
+        const visit = await insertLitterboxEvent(ctx.db, {
+          pet_id: petId,
+          timestamp,
+        });
+        await insertWeightMeasurementEvent(ctx.db, {
+          pet_id: petId,
+          parent_event_id: visit.id,
+          weight: 4400,
+          timestamp,
+        });
+      }
+    });
+
+    it('waits for the box beside what was asked already, and only once', async () => {
+      await change({ deep_clean_days: 14 });
+      await syncNow();
+      const { id, ...values } = heldOrder(SETTINGS);
+      await syncNow();
+
+      assert.deepEqual(values, { deep_clean_days: 14, cat1_kg: 4.4 });
+      assert.equal(heldOrder(SETTINGS).id, id);
+    });
+
+    it('does not undo a weight set by hand since the last visit', async () => {
+      await change({ cat1_kg: 4 });
+      const { id } = heldOrder(SETTINGS);
+      wake({ cat1_kg: 4, set_id: id, set_result: 'applied' });
+      await waitFor(async () => (await orders()).settings?.state === 'applied');
+
+      // The broker is told a moment after the answer is stored.
+      await waitFor(() => held(SETTINGS) === '');
+
+      await syncNow();
+
+      assert.equal(held(SETTINGS), '');
+    });
+
+    it('does not undo it after another setting has changed either', async () => {
+      await change({ cat1_kg: 4 });
+      const { id } = heldOrder(SETTINGS);
+      wake({ cat1_kg: 4, set_id: id, set_result: 'applied' });
+      await waitFor(async () => (await orders()).settings?.state === 'applied');
+      await change({ deep_clean_days: 14 });
+
+      await syncNow();
+
+      assert.equal(heldOrder(SETTINGS).cat1_kg, undefined);
+    });
+
+    it('does not bring back a weight that was cancelled', async () => {
+      await syncNow();
+      assert.equal(heldOrder(SETTINGS).cat1_kg, 4.4);
+      await change({ cat1_kg: null });
+
+      await syncNow();
+
+      assert.equal(held(SETTINGS), '');
+    });
+
+    it('waits while the box is awake', async () => {
+      broker.publish(`${NODE}/status`, 'online');
+      await waitFor(async () => (await orders()).nextCheckIn === null);
+
+      assert.equal(await syncNow(), 'later');
+
+      assert.deepEqual(heldOrder(SETTINGS), {});
+    });
   });
 
   describe('what stands on the scale now', () => {

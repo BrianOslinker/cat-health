@@ -7,7 +7,12 @@ import {
 import { scaleFaultSignal } from '../../../litterbox/scaleFaultSignal.ts';
 import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
 import type { MqttMessageEvent } from '../../EventBus.ts';
-import type { ProviderDeps, Device } from '../../types.ts';
+import type {
+  CatWeightHolder,
+  Device,
+  HeldCatWeight,
+  ProviderDeps,
+} from '../../types.ts';
 import {
   BaseESPHomeController,
   type ReconnectConfig,
@@ -25,6 +30,8 @@ const SENSORS = {
   SCALE_PROBLEM: 'scale_problem',
 } as const;
 
+const DAILY_VISITS = ' Daily Visits';
+
 /** The device publishes its visit record on this topic under its node. */
 const VISIT_RECORD_TOPIC = 'visit/last';
 
@@ -36,7 +43,10 @@ const TUNING: ReconnectConfig = {
   connectTimeoutMs: 20000,
 };
 
-export class LitterboxController extends BaseESPHomeController {
+export class LitterboxController
+  extends BaseESPHomeController
+  implements CatWeightHolder
+{
   private readonly visits: LitterboxVisitTracker;
   private readonly onMqttMessage = (event: MqttMessageEvent) =>
     this.handleMqttMessage(event);
@@ -146,6 +156,25 @@ export class LitterboxController extends BaseESPHomeController {
         error,
       );
     }
+  }
+
+  /**
+   * The firmware has a visit count for each cat, listed in the order
+   * `set_cat_weight` numbers them. Whether a cat is inside, the roster says.
+   */
+  heldCatWeights(): HeldCatWeight[] {
+    const entities = [...this.entityDefinitions.values()];
+    return entities
+      .filter(({ name }) => name.endsWith(DAILY_VISITS))
+      .map((visits, index) => {
+        const name = visits.name.slice(0, -DAILY_VISITS.length);
+        const weight = entities.find(
+          (entity) => entity.name === `${name} Weight`,
+        );
+        const kg = weight && this.sensorValues.get(weight.key);
+        const isSet = typeof kg === 'number' && Number.isFinite(kg) && kg > 0;
+        return { slot: index + 1, name, grams: isSet ? kg * 1000 : null };
+      });
   }
 
   getSignals(): DeviceSignal[] {
