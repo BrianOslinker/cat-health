@@ -41,6 +41,15 @@ const COLOR_MAP: Partial<Record<LitterboxUseEliminationType, string>> = {
   unknown: 'var(--color-litterbox-unknown)',
 };
 
+/* One weight for a pee and a poop together takes neither's colour. */
+const VALUE_VARIANT: Record<LitterboxUseEliminationType, TimelineVariant> = {
+  urination: 'pee',
+  defecation: 'poop',
+  both: 'default',
+  no_elimination: 'muted',
+  unknown: 'default',
+};
+
 const ELIMINATION_BOTH_HALVES = [
   { icon: Droplets, color: 'var(--color-litterbox-urination)' },
   { icon: PoopIcon, color: 'var(--color-litterbox-defecation)' },
@@ -90,13 +99,11 @@ const LitterboxEvent: React.FC<EventComponentProps> = (props) => {
 
   /*
    * The weight is a reading about the visit, so straining — a sign, not a
-   * measurement — colours it rather than sitting in the tone the icon carries.
+   * measurement — colours it over the tone of what was left.
    */
   const valueVariant: TimelineVariant = litterboxData.straining
     ? 'danger'
-    : eliminationType === 'no_elimination'
-      ? 'muted'
-      : 'warning';
+    : VALUE_VARIANT[eliminationType];
 
   return (
     <TimelineEventShell

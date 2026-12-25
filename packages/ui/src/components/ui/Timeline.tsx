@@ -11,7 +11,9 @@ type TimelineVariant =
   | 'primary'
   | 'success'
   | 'warning'
-  | 'danger';
+  | 'danger'
+  | 'pee'
+  | 'poop';
 
 interface TimelineValueProps extends React.ComponentProps<'span'> {
   variant?: TimelineVariant;

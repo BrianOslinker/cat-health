@@ -11,9 +11,26 @@
    * 2.15:1 on the card. The shares are StatusPill's and WaterEvent's.
    */
   --timeline-value-ink: 40%;
+  /* Black, because the slate text colour turns this yellow a drab olive. */
+  --timeline-pee-ink: color-mix(
+    in srgb,
+    var(--color-litterbox-urination) 53%,
+    black
+  );
+  --timeline-poop-ink: var(--color-litterbox-defecation);
 
   @media (prefers-color-scheme: dark) {
     --timeline-value-ink: 65%;
+    --timeline-pee-ink: color-mix(
+      in srgb,
+      var(--color-litterbox-urination) 65%,
+      var(--color-text)
+    );
+    --timeline-poop-ink: color-mix(
+      in srgb,
+      var(--color-litterbox-defecation) 40%,
+      var(--color-text)
+    );
   }
 
   .timeline-body {
@@ -259,6 +276,14 @@
       var(--color-error) var(--timeline-value-ink),
       var(--color-text)
     );
+  }
+
+  .timeline-value-pee {
+    color: var(--timeline-pee-ink);
+  }
+
+  .timeline-value-poop {
+    color: var(--timeline-poop-ink);
   }
 
   .timeline-meta {

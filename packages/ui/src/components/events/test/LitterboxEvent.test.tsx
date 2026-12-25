@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createDefaultSettingsResponse,
   type GetEventListItemDTO,
+  type LitterboxUseEventDataDTO,
 } from 'shared';
 
 import EventTimelineItem from '../EventTimelineItem.tsx';
@@ -31,6 +32,13 @@ const MOVEMENT: GetEventListItemDTO = {
   human_reviewed: false,
   note: null,
   note_updated_at: null,
+};
+
+const VISIT: LitterboxUseEventDataDTO = {
+  type: 'litterbox_use',
+  elimination_type: 'urination',
+  elimination_weight: 31,
+  duration: 60,
 };
 
 let client: QueryClient;
@@ -63,6 +71,27 @@ describe('a litter box record on the timeline', () => {
   it('is a scale movement when it held no cat', async () => {
     await renderRow(MOVEMENT);
     assert.ok(screen.getByText('Scale movement'));
+  });
+
+  it('gives what was left its own colour, and straining over it', async () => {
+    const colourOf = async (data: Partial<LitterboxUseEventDataDTO>) => {
+      await renderRow({
+        ...MOVEMENT,
+        pet_id: 1,
+        caused_by: 'pet',
+        data: { ...VISIT, ...data },
+      });
+      const classes = screen.getByText('31 g').className;
+      cleanup();
+      return /timeline-value-(\w+)/.exec(classes)?.[1] ?? 'default';
+    };
+    assert.equal(await colourOf({ elimination_type: 'urination' }), 'pee');
+    assert.equal(await colourOf({ elimination_type: 'defecation' }), 'poop');
+    assert.equal(await colourOf({ elimination_type: 'both' }), 'default');
+    assert.equal(
+      await colourOf({ elimination_type: 'urination', straining: true }),
+      'danger',
+    );
   });
 
   it('is a visit once a person names its cat', async () => {
