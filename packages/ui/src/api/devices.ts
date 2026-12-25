@@ -1,4 +1,5 @@
 import type {
+  ScaleRepairDTO,
   PatchDeviceSettingsRequestDTO,
   RunDeviceActionRequestDTO,
   RunProcedureStepRequestDTO,
@@ -32,6 +33,9 @@ import type {
   GetBatteryHistoryResponseDTO,
   GetDeviceFirmwareResponseDTO,
   StayAwakeDTO,
+  BoxOrdersDTO,
+  PatchBoxSettingsBodyDTO,
+  PutBoxCleanBodyDTO,
 } from 'shared';
 import apiClient from './apiClient';
 
@@ -413,6 +417,35 @@ export async function cancelDeviceFirmwareSend(deviceId: number) {
   return data;
 }
 
+export async function getBoxOrders(deviceId: number) {
+  const { data } = await apiClient.get<BoxOrdersDTO | null>(
+    `/devices/${deviceId}/box-orders`,
+  );
+  return data;
+}
+
+export async function changeBoxSettings(
+  deviceId: number,
+  changes: PatchBoxSettingsBodyDTO,
+) {
+  const { data } = await apiClient.patch<BoxOrdersDTO | null>(
+    `/devices/${deviceId}/box-orders/settings`,
+    changes,
+  );
+  return data;
+}
+
+export async function orderBoxClean(
+  deviceId: number,
+  what: PutBoxCleanBodyDTO['what'],
+) {
+  const { data } = await apiClient.put<BoxOrdersDTO | null>(
+    `/devices/${deviceId}/box-orders/clean`,
+    { what },
+  );
+  return data;
+}
+
 export async function getStayAwake(deviceId: number) {
   const { data } = await apiClient.get<StayAwakeDTO>(
     `/devices/${deviceId}/stay-awake`,
@@ -425,5 +458,20 @@ export async function setStayAwake(deviceId: number, on: boolean) {
     `/devices/${deviceId}/stay-awake`,
     { on },
   );
+  return data;
+}
+
+export async function getScaleRepair(deviceId: number) {
+  const { data } = await apiClient.get<ScaleRepairDTO>(
+    `/devices/${deviceId}/scale-repair`,
+  );
+  return data;
+}
+
+export async function setScaleRepaired(deviceId: number, repaired: boolean) {
+  const url = `/devices/${deviceId}/scale-repair`;
+  const { data } = await (repaired
+    ? apiClient.post<ScaleRepairDTO>(url)
+    : apiClient.delete<ScaleRepairDTO>(url));
   return data;
 }

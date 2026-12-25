@@ -44,6 +44,8 @@ interface TimeLineReaderProps {
   label: string;
   /** What the point says, read out in place of its number. */
   valueText: string;
+  /** The colour of the point picked; the line's own when left out. */
+  color?: string;
 }
 
 /**
@@ -55,6 +57,7 @@ export function TimeLineReader({
   onRead,
   label,
   valueText,
+  color,
 }: TimeLineReaderProps) {
   const { points, from, to, leftOf, bottomOf } = useTimeLineScale();
   const last = points.length - 1;
@@ -107,7 +110,11 @@ export function TimeLineReader({
           />
           <span
             className="time-line-chart-dot"
-            style={{ left: leftOf(picked.at), bottom: bottomOf(picked.value) }}
+            style={{
+              left: leftOf(picked.at),
+              bottom: bottomOf(picked.value),
+              background: color,
+            }}
           />
         </>
       )}
@@ -133,6 +140,8 @@ export function TimeLineDots({
   color?: string;
 }) {
   const { pathOf, viewBox } = useTimeLineScale();
+  /* No two points are within a gap below zero, so none are joined. */
+  const dots = pathOf(points, -1);
   return (
     <svg
       className="time-line-chart-dots"
@@ -141,8 +150,8 @@ export function TimeLineDots({
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      {/* No two points are within a gap below zero, so none are joined. */}
-      <path d={pathOf(points, -1)} />
+      <path className="time-line-chart-dots-ring" d={dots} />
+      <path d={dots} />
     </svg>
   );
 }

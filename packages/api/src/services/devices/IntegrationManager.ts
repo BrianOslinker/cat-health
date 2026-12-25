@@ -22,7 +22,8 @@ import type {
   ProviderDeps,
   ProviderListing,
 } from './types.ts';
-import { isFirmwareUpdatable } from './types.ts';
+import { dropBoxOrders } from '../litterbox/boxOrders.ts';
+import { isBoxOrdersCapable, isFirmwareUpdatable } from './types.ts';
 import { isDeviceReachable } from './deviceEnablement.ts';
 import { DevicePresence } from './DevicePresence.ts';
 import { recordDeviceEvent } from '../events/recordDeviceEvent.ts';
@@ -483,12 +484,14 @@ export class IntegrationManager
   }
 
   /**
-   * Leaves no update waiting for the hardware a device stood for. Without a
-   * broker its notice stays there, but the code in it opens nothing any more.
+   * Leaves nothing waiting for the hardware a device stood for. Without a
+   * broker its messages stay there: the code in an update notice opens nothing
+   * any more, but a box that sleeps may still take an order.
    */
-  private async withdrawFirmware(deviceId: number): Promise<void> {
+  private async withdrawWaiting(deviceId: number): Promise<void> {
     this.firmwareReports.delete(deviceId);
     await cancelFirmwareSend(this.deps.db, deviceId);
+    await dropBoxOrders(this.deps.db, deviceId);
     const device = await this.deps.db
       .selectFrom('device')
       .select('provider_account_id')
@@ -501,6 +504,9 @@ export class IntegrationManager
     if (controller && isFirmwareUpdatable(controller)) {
       await controller.announceFirmware();
     }
+    if (controller && isBoxOrdersCapable(controller)) {
+      await controller.announceBoxOrders();
+    }
   }
 
   /**
@@ -508,7 +514,7 @@ export class IntegrationManager
    * device, on its own or with its account, calls this first.
    */
   async releaseDevice(deviceId: number): Promise<void> {
-    await this.withdrawFirmware(deviceId);
+    await this.withdrawWaiting(deviceId);
     this.presence.forget(deviceId);
     await this.invalidateDeviceController(deviceId);
     await removeDeviceFirmware(this.deps.db, deviceId, this.deps.logger);
@@ -546,7 +552,7 @@ export class IntegrationManager
   ): Promise<void> {
     const row = await this.loadReachableDevice(deviceId);
     // While the old controller still knows the old hardware's address.
-    if (pointsElsewhere || !row?.enabled) await this.withdrawFirmware(deviceId);
+    if (pointsElsewhere || !row?.enabled) await this.withdrawWaiting(deviceId);
     // Unconditional: the config may have changed while the device stayed on.
     await this.invalidateDeviceController(deviceId);
     // After the old controller, which stores its last contact as it goes.

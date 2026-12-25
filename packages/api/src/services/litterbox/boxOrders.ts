@@ -1,0 +1,261 @@
+import { randomBytes } from 'node:crypto';
+
+import type { Kysely } from 'kysely';
+import {
+  BoxSettingValuesSchema,
+  parseWithSchema,
+  type BoxCheckIn,
+  type BoxClean,
+  type BoxOrdersDTO,
+  type BoxOrderState,
+  type BoxSettingValues,
+  type PatchBoxSettingsBodyDTO,
+} from 'shared';
+
+import type { Database } from '../../database/index.ts';
+import type {
+  BoxCleanPayload,
+  BoxOrderKind,
+  BoxOrderTable,
+} from '../../database/types/BoxOrderTable.ts';
+
+export const BOX_ORDER_KINDS: readonly BoxOrderKind[] = ['settings', 'clean'];
+
+const DAY_MS = 24 * 60 * 60_000;
+/** How long an answer stays worth telling: one that went well, and any other. */
+const DONE_SHOWN_MS = DAY_MS;
+const NOT_DONE_SHOWN_MS = 7 * DAY_MS;
+/** A check-in this soon after an order may have left before it arrived. */
+const ORDER_GRACE_MS = 60_000;
+
+/** What each result word makes of an order; any other changes nothing. */
+const RESULT_STATES: ReadonlyMap<string, BoxOrderTable['state']> = new Map([
+  ['applied', 'applied'],
+  ['refused', 'refused'],
+  ['changed', 'changed'],
+]);
+
+export class BoxOrderRefused extends Error {
+  readonly statusCode = 400;
+}
+
+/** What firmware that takes orders says when it checks in. */
+export type OrderableCheckIn = BoxCheckIn & { set_id: string | null };
+
+/** Only firmware that takes orders names the last one. */
+export function takesOrders(
+  checkIn: BoxCheckIn | null,
+): checkIn is OrderableCheckIn {
+  return checkIn?.set_id !== undefined;
+}
+
+function orderRow(db: Kysely<Database>, deviceId: number, kind: BoxOrderKind) {
+  return db
+    .selectFrom('box_order')
+    .selectAll()
+    .where('device_id', '=', deviceId)
+    .where('kind', '=', kind)
+    .executeTakeFirst();
+}
+
+const settingsIn = (payload: unknown): BoxSettingValues =>
+  parseWithSchema(BoxSettingValuesSchema, payload) ?? {};
+
+async function saveOrder(
+  db: Kysely<Database>,
+  deviceId: number,
+  kind: BoxOrderKind,
+  payload: BoxSettingValues | BoxCleanPayload,
+): Promise<void> {
+  const order = {
+    order_id: randomBytes(4).toString('hex'),
+    payload,
+    state: 'waiting' as const,
+    asked_at: Date.now(),
+    answered_at: null,
+  };
+  await db
+    .insertInto('box_order')
+    .values({ device_id: deviceId, kind, ...order })
+    .onConflict((conflict) =>
+      conflict.columns(['device_id', 'kind']).doUpdateSet(order),
+    )
+    .execute();
+}
+
+async function dropOrder(
+  db: Kysely<Database>,
+  deviceId: number,
+  kind: BoxOrderKind,
+): Promise<void> {
+  await db
+    .deleteFrom('box_order')
+    .where('device_id', '=', deviceId)
+    .where('kind', '=', kind)
+    .execute();
+}
+
+/** Forgets every order of a device, answered or not. */
+export async function dropBoxOrders(
+  db: Kysely<Database>,
+  deviceId: number,
+): Promise<void> {
+  await db.deleteFrom('box_order').where('device_id', '=', deviceId).execute();
+}
+
+/**
+ * Adds to what waits, takes back what is null, and gives the whole a new id:
+ * the box may be reading the old one right now, and answers for that alone.
+ */
+export async function changeBoxSettings(
+  db: Kysely<Database>,
+  deviceId: number,
+  checkIn: BoxCheckIn,
+  changes: PatchBoxSettingsBodyDTO,
+): Promise<void> {
+  if (
+    (changes.cat1_kg != null && !checkIn.cat1) ||
+    (changes.cat2_kg != null && !checkIn.cat2)
+  ) {
+    throw new BoxOrderRefused('The box does not know that cat');
+  }
+  await db.transaction().execute(async (trx) => {
+    const order = await orderRow(trx, deviceId, 'settings');
+    const waiting = order?.state === 'waiting' ? settingsIn(order.payload) : {};
+    const merged = Object.entries({ ...waiting, ...changes });
+    const values = settingsIn(
+      Object.fromEntries(merged.filter(([, value]) => value !== null)),
+    );
+    if (Object.keys(values).length === 0) {
+      await dropOrder(trx, deviceId, 'settings');
+      return;
+    }
+    await saveOrder(trx, deviceId, 'settings', values);
+  });
+}
+
+/**
+ * A scoop names the totals it is about. The box may read it an hour later, and
+ * must not wipe out a visit from in between.
+ */
+export async function orderBoxClean(
+  db: Kysely<Database>,
+  deviceId: number,
+  checkIn: BoxCheckIn,
+  what: BoxClean | null,
+): Promise<void> {
+  if (what === null) return dropOrder(db, deviceId, 'clean');
+  if (what === 'deep_clean') {
+    const at = Math.floor(Date.now() / 1000);
+    return saveOrder(db, deviceId, 'clean', { do: what, at });
+  }
+  const { visits_since_clean: visits, waste_g } = checkIn;
+  if (visits == null || waste_g == null) {
+    throw new BoxOrderRefused("The box hasn't said what is in it yet");
+  }
+  return saveOrder(db, deviceId, 'clean', { do: what, visits, waste_g });
+}
+
+/** What the broker has to hold for the box: the waiting order, or nothing. */
+export async function boxOrderMessage(
+  db: Kysely<Database>,
+  deviceId: number,
+  kind: BoxOrderKind,
+): Promise<string> {
+  const order = await orderRow(db, deviceId, kind);
+  if (order?.state !== 'waiting' || !(order.payload instanceof Object)) {
+    return '';
+  }
+  return JSON.stringify({ id: order.order_id, ...order.payload });
+}
+
+/**
+ * Takes in what a check-in says of the orders, and returns the kinds it
+ * answered. An id is random, so naming it proves the box has read that order,
+ * however old the check-in is.
+ */
+export async function recordBoxAnswers(
+  db: Kysely<Database>,
+  deviceId: number,
+  checkIn: BoxCheckIn,
+): Promise<BoxOrderKind[]> {
+  const answers = {
+    settings: { id: checkIn.set_id, result: checkIn.set_result },
+    clean: { id: checkIn.clean_id, result: checkIn.clean_result },
+  };
+  const answered: BoxOrderKind[] = [];
+  for (const kind of BOX_ORDER_KINDS) {
+    const { id, result } = answers[kind];
+    const state = RESULT_STATES.get(result ?? '');
+    if (!id || !state) continue;
+    const { numUpdatedRows } = await db
+      .updateTable('box_order')
+      .set({ state, answered_at: Date.now() })
+      .where('device_id', '=', deviceId)
+      .where('kind', '=', kind)
+      .where('order_id', '=', id)
+      .where('state', '=', 'waiting')
+      .executeTakeFirst();
+    if (numUpdatedRows > 0n) answered.push(kind);
+  }
+  return answered;
+}
+
+/** `readAtMs`: the last check-in by which the box had read what waited. */
+export async function getBoxOrders(
+  db: Kysely<Database>,
+  deviceId: number,
+  checkIn: BoxCheckIn,
+  readAtMs: number | null,
+): Promise<Omit<BoxOrdersDTO, 'live' | 'nextCheckIn' | 'isLate'>> {
+  const [settings, clean] = await Promise.all([
+    orderRow(db, deviceId, 'settings'),
+    orderRow(db, deviceId, 'clean'),
+  ]);
+
+  const standing = (order: NonNullable<typeof settings>) => {
+    const isSkipped =
+      order.state === 'waiting' &&
+      readAtMs !== null &&
+      readAtMs > order.asked_at + ORDER_GRACE_MS;
+    const state: BoxOrderState = isSkipped ? 'not_taken' : order.state;
+    const atMs = order.answered_at ?? order.asked_at;
+    return { state, at: new Date(atMs).toISOString() };
+  };
+  const isTold = ({ state, answered_at }: NonNullable<typeof settings>) => {
+    if (answered_at === null) return true;
+    const shownMs = state === 'applied' ? DONE_SHOWN_MS : NOT_DONE_SHOWN_MS;
+    return Date.now() - answered_at < shownMs;
+  };
+
+  const cat = (key: 'cat1_kg' | 'cat2_kg', name: string | null | undefined) =>
+    name ? [{ key, name, kg: checkIn[key] ?? null }] : [];
+
+  return {
+    current: {
+      litter_full_kg: checkIn.litter_full_kg || null,
+      deep_clean_days: checkIn.deep_clean_days ?? null,
+      box_g: checkIn.box_g ?? null,
+      lid_g: checkIn.lid_g ?? null,
+      scale_kg: checkIn.scale_kg ?? null,
+    },
+    isAtZero:
+      Math.round(checkIn.waste_g ?? NaN) === 0 &&
+      checkIn.visits_since_clean === 0,
+    cats: [...cat('cat1_kg', checkIn.cat1), ...cat('cat2_kg', checkIn.cat2)],
+    settings:
+      settings && isTold(settings)
+        ? { ...standing(settings), values: settingsIn(settings.payload) }
+        : null,
+    clean:
+      clean && isTold(clean)
+        ? { ...standing(clean), what: cleanIn(clean.payload) }
+        : null,
+  };
+}
+
+function cleanIn(payload: unknown): BoxClean {
+  const isDeepClean =
+    payload instanceof Object && 'do' in payload && payload.do === 'deep_clean';
+  return isDeepClean ? 'deep_clean' : 'scoop';
+}

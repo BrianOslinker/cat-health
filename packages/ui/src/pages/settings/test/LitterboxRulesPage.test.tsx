@@ -290,7 +290,7 @@ describe('LitterboxRulesPage', () => {
     await user.click(button('Preview changes'));
 
     assert.ok(await screen.findByText('1 of 190 visits would change'));
-    assert.ok(screen.getByText('No elimination → Urination'));
+    assert.ok(screen.getByText('Little or nothing left → Pee'));
     assert.ok(screen.getByText(/· Light cat$/));
     assert.ok(screen.getByText('Cat weight would change on 4 visits'));
     assert.ok(screen.getByText('Visits you reviewed: 3 of 3 match'));
@@ -317,7 +317,10 @@ describe('LitterboxRulesPage', () => {
     await user.click(button('Preview changes'));
 
     assert.ok(await screen.findByText('53 of 190 visits would change'));
-    assert.equal(screen.getAllByText('No elimination → Urination').length, 50);
+    assert.equal(
+      screen.getAllByText('Little or nothing left → Pee').length,
+      50,
+    );
     assert.ok(screen.getByText('… and 3 more'));
   });
 
@@ -330,7 +333,7 @@ describe('LitterboxRulesPage', () => {
     await retype(user, field('This box', 'Merge gap'), '2');
 
     assert.equal(screen.queryByText('1 of 190 visits would change'), null);
-    assert.equal(screen.queryByText('No elimination → Urination'), null);
+    assert.equal(screen.queryByText('Little or nothing left → Pee'), null);
   });
 
   it('saves with one PUT and no re-score', async () => {
@@ -581,7 +584,7 @@ describe('LitterboxRulesPage', () => {
 });
 
 describe('litter box rules link on the Settings tab', () => {
-  const link = () => screen.queryByRole('link', { name: /Litter box rules/ });
+  const link = () => screen.queryByRole('link', { name: /Visit rules/ });
 
   it('links an ESPHome litter box to its rules', async () => {
     await renderAt('/devices/5?tab=settings');

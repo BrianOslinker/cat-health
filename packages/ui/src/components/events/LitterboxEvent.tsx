@@ -105,7 +105,7 @@ const LitterboxEvent: React.FC<EventComponentProps> = (props) => {
       iconColor={COLOR_MAP[eliminationType]}
       value={
         litterboxData.elimination_weight !== undefined
-          ? `${litterboxData.elimination_weight}g`
+          ? `${litterboxData.elimination_weight} g`
           : undefined
       }
       valueVariant={valueVariant}

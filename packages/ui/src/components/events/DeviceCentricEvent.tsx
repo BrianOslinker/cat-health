@@ -137,7 +137,7 @@ const LitterboxMaintenanceEventRow: React.FC<EventComponentProps> = (props) => {
       icon={<Brush aria-hidden />}
       iconColor="var(--color-warning)"
       title={t('events.litterbox_maintenance')}
-      value={litterAmount != null ? `${litterAmount}g` : t(detailKey)}
+      value={litterAmount != null ? `${litterAmount} g` : t(detailKey)}
       valueVariant="warning"
     />
   );

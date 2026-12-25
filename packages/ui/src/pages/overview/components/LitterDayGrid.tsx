@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { LitterMark } from '@/components/litterbox';
 import { cn } from '@/lib/utils';
 import './LitterDayGrid.css';
 
@@ -98,7 +99,7 @@ const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
             )}
             {hasSmall && (
               <span>
-                <i className="litter-day-grid-mark small" /> {legend.small}
+                <LitterMark kind="small" /> {legend.small}
               </span>
             )}
             {hasUntracked && (
@@ -139,11 +140,11 @@ function Marks({ kind, count, smallCount = 0, showNone }: MarksProps) {
         <i className="litter-day-grid-none" />
       )}
       {Array.from({ length: shown }, (_, index) => (
-        <i key={index} className={cn('litter-day-grid-mark', kind)} />
+        <LitterMark key={index} kind={kind} />
       ))}
       {isMany && <span>{count}</span>}
       {Array.from({ length: smallShown }, (_, index) => (
-        <i key={`small-${index}`} className="litter-day-grid-mark small" />
+        <LitterMark key={`small-${index}`} kind="small" />
       ))}
     </span>
   );

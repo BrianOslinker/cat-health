@@ -4,10 +4,6 @@
   align-items: start;
   gap: var(--space-md);
 
-  > .card {
-    --card-padding: var(--space-md);
-  }
-
   .litter-summary-column {
     display: flex;
     flex-direction: column;
@@ -16,7 +12,7 @@
   }
 
   /* Without the fountain beside it, the last card takes the row. */
-  > .card:last-child {
+  > :last-child {
     grid-column: 1 / -1;
   }
 

@@ -37,6 +37,10 @@ import type {
 } from '@fastify/type-provider-typebox';
 import { MediaManager } from '../services/media/MediaManager.ts';
 import { reconcileFoodIntakeDerived } from '../services/food/enrichFoodIntake.ts';
+import {
+  markVisitWeightRemoved,
+  moveVisitWeight,
+} from '../services/litterbox/visitWeight.ts';
 import { computeLitterboxAnalysisData } from '../services/devices/providers/esphome/analyzeLitterboxUse.ts';
 import { loadLitterboxTrends } from '../services/litterbox/litterboxAnalytics.ts';
 import { scaleMovementRow } from '../services/litterbox/scaleMovement.ts';
@@ -896,6 +900,10 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           .returningAll()
           .executeTakeFirstOrThrow();
 
+        if (attribution && row.data.type === 'litterbox_use') {
+          await moveVisitWeight(trx, eventId, attribution);
+        }
+
         // Children were produced by the event, so they keep its time.
         if (touchesTime) {
           await trx
@@ -967,7 +975,7 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const target = await db
         .selectFrom('event')
-        .select(['pet_id', 'data'])
+        .select(['pet_id', 'data', 'parent_event_id'])
         .where('id', '=', eventId)
         .executeTakeFirst();
       if (target) {
@@ -985,6 +993,12 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           .deleteFrom('event')
           .where('id', '=', eventId)
           .executeTakeFirstOrThrow();
+        if (
+          target?.data.type === 'weight_measurement' &&
+          target.parent_event_id !== null
+        ) {
+          await markVisitWeightRemoved(trx, target.parent_event_id);
+        }
         return files;
       });
 

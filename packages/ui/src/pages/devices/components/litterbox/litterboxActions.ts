@@ -1,9 +1,9 @@
-import type { ActionControl } from 'shared';
+import type { ActionControl, SettingControl } from 'shared';
 
-/** Finds an action by the name its firmware gives it, whatever node it is on. */
+/** Finds a control by the name its firmware gives it, whatever node it is on. */
 const named =
   (name: string) =>
-  ({ key }: ActionControl): boolean =>
+  ({ key }: { key: string }): boolean =>
     key.endsWith(`:${name}`);
 
 export const RESET_SCOOP = named('button.reset_clean');
@@ -36,3 +36,27 @@ const PLACED = [
 /** Whether no part of the box's pages draws this action yet. */
 export const isUnplaced = (action: ActionControl): boolean =>
   !PLACED.some((isPlaced) => isPlaced(action));
+
+export const DEEP_CLEAN_DAYS = named('number.litter_change_interval');
+export const FULL_LITTER = named('number.full_litter_weight');
+export const EMPTY_BOX = named('number.empty_box_weight');
+export const LID = named('number.lid_weight');
+export const KNOWN_WEIGHT = named('number.calibration_known_weight');
+
+const PLACED_SETTINGS = [
+  DEEP_CLEAN_DAYS,
+  FULL_LITTER,
+  EMPTY_BOX,
+  LID,
+  KNOWN_WEIGHT,
+];
+
+/** They tune the box's own verdicts, which the app does not use. */
+const LEFT_TO_THE_BOX = [
+  named('number.classification_threshold'),
+  named('number.still_limit'),
+];
+
+/** Whether a setting is one the app offers but has no place of its own for. */
+export const isUnplacedSetting = (setting: SettingControl): boolean =>
+  ![...PLACED_SETTINGS, ...LEFT_TO_THE_BOX].some((is) => is(setting));

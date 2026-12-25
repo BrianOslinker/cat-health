@@ -21,6 +21,7 @@ import {
   DeviceFirmwareReasonSchema,
   parseWithSchema,
   type BoxCheckIn,
+  type DeviceFirmwareRole,
   type DeviceFirmwareSendState,
   type GetDeviceFirmwareResponseDTO,
 } from 'shared';
@@ -31,8 +32,6 @@ import { getFirmwarePath } from '../../mediaPaths.ts';
 import type { FirmwareReport, NoticeReading } from '../devices/types.ts';
 import { readFirmwareImage, type FirmwareImage } from './readFirmwareImage.ts';
 
-/** Besides the one the device runs and any waiting to be collected. */
-const KEPT_FILES = 3;
 /** No ESP32 slot is larger, whatever a check-in claims. */
 const MAX_SLOT_BYTES = 16 * 1024 * 1024;
 const NAME_CHARS = 100;
@@ -263,31 +262,82 @@ function describeCause(error: unknown, code: string): string {
   return `${error instanceof Error ? error.name : 'unknown error'} ${code}`;
 }
 
-/** Drops the rows of files past the newest few, and says which they were. */
+interface FileFacts {
+  id: number;
+  build: string;
+  uploaded_at: number;
+}
+
+interface SendFacts {
+  file_id: number | null;
+  build: string;
+  state: DeviceFirmwareSendState;
+  sent_at: number;
+}
+
+/**
+ * Why each file is kept, by its id; one that is not here can go. The previous
+ * build is the last other one the device reported installed. Of the uploads not
+ * installed since they were made, only the newest and one the device still has
+ * to collect are kept: a build from further back can be uploaded again.
+ * Both lists are newest first.
+ */
+function fileRoles(
+  files: readonly FileFacts[],
+  sends: readonly SendFacts[],
+  running: string | null,
+): Map<number, DeviceFirmwareRole> {
+  const installed = sends.filter(({ state }) => state === 'installed');
+  const before = installed.find(
+    ({ build }) =>
+      build !== running && files.some((file) => file.build === build),
+  )?.build;
+  const waiting = sends.find(({ state }) => state === 'waiting');
+  const newest = files.find(
+    ({ build, uploaded_at }) =>
+      build !== running &&
+      build !== before &&
+      !installed.some(
+        (send) => send.build === build && send.sent_at >= uploaded_at,
+      ),
+  );
+
+  const roleOf = ({ id, build }: FileFacts): DeviceFirmwareRole | null => {
+    if (build === running) return 'running';
+    if (build === before) return 'previous';
+    return id === newest?.id || id === waiting?.file_id ? 'uploaded' : null;
+  };
+  const roles = new Map<number, DeviceFirmwareRole>();
+  for (const file of files) {
+    const role = roleOf(file);
+    if (role) roles.set(file.id, role);
+  }
+  return roles;
+}
+
+/** Drops the rows of files nothing keeps, and says which they were. */
 async function pruneRows(
   trx: Transaction<Database>,
   deviceId: number,
   runningBuild: string,
 ): Promise<number[]> {
-  const [files, waiting] = await Promise.all([
+  const [files, sends] = await Promise.all([
     trx
       .selectFrom('device_firmware_file')
-      .select(['id', 'build'])
+      .select(['id', 'build', 'uploaded_at'])
       .where('device_id', '=', deviceId)
       .orderBy('uploaded_at', 'desc')
       .execute(),
     trx
       .selectFrom('device_firmware_send')
-      .select('file_id')
+      .select(['file_id', 'build', 'state', 'sent_at'])
       .where('device_id', '=', deviceId)
-      .where('state', '=', 'waiting')
+      .orderBy('sent_at', 'desc')
+      .orderBy(sql`rowid`, 'desc')
       .execute(),
   ]);
-  const needed = new Set(waiting.map((send) => send.file_id));
-  const ids = files
-    .slice(KEPT_FILES)
-    .filter((file) => !needed.has(file.id) && file.build !== runningBuild)
-    .map((file) => file.id);
+  const roles = fileRoles(files, sends, runningBuild);
+  const ids = files.map(({ id }) => id).filter((id) => !roles.has(id));
   if (ids.length > 0) {
     await trx
       .deleteFrom('device_firmware_file')
@@ -322,6 +372,12 @@ function separatedBuildTime(stored: string): string | null {
   return stored.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/, '$1-$2-$3T$4:$5:');
 }
 
+const ROLE_ORDER: readonly DeviceFirmwareRole[] = [
+  'running',
+  'previous',
+  'uploaded',
+];
+
 export async function getDeviceFirmware(
   db: Kysely<Database>,
   deviceId: number,
@@ -337,26 +393,39 @@ export async function getDeviceFirmware(
       .execute(),
     db
       .selectFrom('device_firmware_send')
-      .select(['id', 'build', 'state', 'reason', 'sent_at', 'finished_at'])
+      .select([
+        'id',
+        'file_id',
+        'build',
+        'state',
+        'reason',
+        'sent_at',
+        'finished_at',
+      ])
       .where('device_id', '=', deviceId)
       .orderBy('sent_at', 'desc')
       // Two within one millisecond.
       .orderBy(sql`rowid`, 'desc')
       .execute(),
   ]);
+  const roles = fileRoles(files, sends, running);
   const iso = (ms: number) => new Date(ms).toISOString();
 
   return {
     running,
-    files: files.map((file) => ({
-      id: file.id,
-      build: file.build,
-      builtAt: separatedBuildTime(file.built_at),
-      size: file.size,
-      fileName: file.file_name,
-      uploadedAt: iso(file.uploaded_at),
-      running: file.build === running,
-    })),
+    files: ROLE_ORDER.flatMap((role) =>
+      files
+        .filter(({ id }) => roles.get(id) === role)
+        .map((file) => ({
+          id: file.id,
+          build: file.build,
+          builtAt: separatedBuildTime(file.built_at),
+          size: file.size,
+          fileName: file.file_name,
+          uploadedAt: iso(file.uploaded_at),
+          role,
+        })),
+    ),
     sends: sends.map((send) => ({
       id: send.id,
       build: send.build,

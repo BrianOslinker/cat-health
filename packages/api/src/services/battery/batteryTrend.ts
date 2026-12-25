@@ -12,6 +12,9 @@ const SETTLE_MS = DAY_MS;
 /** The least that has to be seen before a pace means anything. */
 const MIN_PACE_DAYS = 3;
 const MIN_PACE_PERCENT = 5;
+/** Enough for a figure that is called rough. */
+const MIN_ROUGH_DAYS = 1;
+const MIN_ROUGH_PERCENT = 0.5;
 /** Looked at on their own, so a drain that speeds up is not averaged away. */
 const RECENT_DAYS = [3, 7];
 /**
@@ -146,16 +149,20 @@ function sinceCharge(levels: readonly Level[]): Level[] {
   return levels.filter(({ at }) => at >= levels[top].at + SETTLE_MS);
 }
 
+interface Pace {
+  /** The last level it is taken from. */
+  last: Level;
+  percentPerDay: number;
+  rough: boolean;
+}
+
 /**
- * Days from `nowMs` until the battery needs charging, at its pace since it was
- * last charged or its pace of late, whichever is faster. Null until there are
- * enough days and a big enough drop to tell a pace from the gauge's wobble.
- * A battery just put on charge has no pace yet. `readings` run oldest first.
+ * The pace since the last charge or of late, whichever is faster. Until there
+ * are enough days and a big enough drop to tell a pace from the gauge's wobble,
+ * the one since the charge, as a rough figure. A battery just put on charge has
+ * no pace yet.
  */
-export function daysLeft(
-  readings: readonly BatteryReading[],
-  nowMs: number,
-): number | null {
+function paceOf(readings: readonly BatteryReading[]): Pace | null {
   const run = sinceCharge(smoothed(readings));
   const last = run.at(-1);
   if (!last) return null;
@@ -168,13 +175,43 @@ export function daysLeft(
       run.findLast(({ at }) => at <= last.at - days * DAY_MS),
     ),
   ];
+  const since = (start: Level) => ({
+    days: (last.at - start.at) / DAY_MS,
+    used: start.percent - last.percent,
+  });
   const paces = starts.flatMap((start) => {
     if (!start) return [];
-    const days = (last.at - start.at) / DAY_MS;
-    const used = start.percent - last.percent;
+    const { days, used } = since(start);
     return days >= MIN_PACE_DAYS && used >= MIN_PACE_PERCENT ? used / days : [];
   });
-  if (paces.length === 0) return null;
-  const left = (last.percent - RESERVE_PERCENT) / Math.max(...paces);
+  if (paces.length > 0) {
+    return { last, percentPerDay: Math.max(...paces), rough: false };
+  }
+  const { days, used } = since(run[0]);
+  return days >= MIN_ROUGH_DAYS && used >= MIN_ROUGH_PERCENT
+    ? { last, percentPerDay: used / days, rough: true }
+    : null;
+}
+
+/** How fast the battery drains. `readings` run oldest first. */
+export function drainOf(
+  readings: readonly BatteryReading[],
+): { percentPerDay: number; rough: boolean } | null {
+  const pace = paceOf(readings);
+  return pace && { percentPerDay: pace.percentPerDay, rough: pace.rough };
+}
+
+/**
+ * Days from `nowMs` until the battery needs charging, or null while its pace is
+ * unknown or rough. `readings` run oldest first.
+ */
+export function daysLeft(
+  readings: readonly BatteryReading[],
+  nowMs: number,
+): number | null {
+  const pace = paceOf(readings);
+  if (!pace || pace.rough) return null;
+  const { last, percentPerDay } = pace;
+  const left = (last.percent - RESERVE_PERCENT) / percentPerDay;
   return Math.max(left - (nowMs - last.at) / DAY_MS, 0);
 }

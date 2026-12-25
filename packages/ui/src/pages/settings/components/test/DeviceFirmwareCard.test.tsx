@@ -34,8 +34,8 @@ const file = (build: string, running = false) => ({
   builtAt: running ? '2026-05-01T09:15:00' : '2026-05-17T23:40:12',
   size: 1_153_434,
   fileName: `${build}.bin`,
-  uploadedAt: '2026-05-17T10:00:00.000Z',
-  running,
+  uploadedAt: running ? '2026-05-01T10:00:00.000Z' : '2026-05-17T10:00:00.000Z',
+  role: running ? ('running' as const) : ('previous' as const),
 });
 
 const sent = (
@@ -55,7 +55,7 @@ const page = (
   sends: DeviceFirmwareSendDTO[] = [],
 ): GetDeviceFirmwareResponseDTO => ({
   running: '0a1b2c3d',
-  files: [file('7be20312'), file('0a1b2c3d', true)],
+  files: [file('0a1b2c3d', true), file('7be20312')],
   sends,
 });
 
@@ -87,6 +87,7 @@ let held: Promise<void> | null = null;
 /** While set, a change is made but its answer never arrives. */
 let lost = false;
 const requests: string[] = [];
+const uploads: string[] = [];
 const queryClients: QueryClient[] = [];
 
 apiClient.defaults.adapter = async (config) => {
@@ -100,6 +101,10 @@ apiClient.defaults.adapter = async (config) => {
     headers: {},
     config,
   });
+  if (config.data instanceof FormData) {
+    const sentFile = config.data.get('file');
+    if (sentFile instanceof File) uploads.push(sentFile.name);
+  }
   if (method !== 'GET') await held;
   if (method !== 'GET' && refusal) {
     throw new AxiosError(
@@ -147,6 +152,7 @@ afterEach(() => {
   held = null;
   lost = false;
   requests.splice(0);
+  uploads.splice(0);
 });
 
 function createClient() {
@@ -170,27 +176,41 @@ async function renderCard() {
       </RegionalPreferencesProvider>
     </QueryClientProvider>,
   );
-  await screen.findByText(/Running now: build 0a1b2c3d/);
+  await screen.findByRole('heading', { name: 'Versions' });
 }
 
 const button = (name: string | RegExp) =>
   screen.getByRole<HTMLButtonElement>('button', { name });
 const fileInput = () =>
   screen.getByLabelText<HTMLInputElement>('Firmware file');
-const choose = (name = 'box.bin') =>
+const pick = () =>
   fireEvent.change(fileInput(), {
-    target: { files: [new File(['x'], name)] },
+    target: { files: [new File(['x'], 'box.bin')] },
   });
+const choose = () => {
+  pick();
+  fireEvent.click(button('Upload'));
+};
 const latest = () => within(screen.getByRole('status'));
 const firmwareReads = () =>
   requests.filter((request) => request === 'GET /devices/5/firmware').length;
 
 describe('the firmware card', () => {
-  it('names the running build and when it was built', async () => {
+  it('names the running version and the one before it', async () => {
+    firmware = page();
+    firmware.files[0].fileName = 'b9f62a8, ULP.bin';
+    firmware.files[1].fileName = 'battery-0b86856.ota.bin';
     await renderCard();
 
-    screen.getByText('Running now: build 0a1b2c3d, built 2026-05-01 09:15');
-    screen.getByText('Built 2026-05-17 23:40 · 1.10 MB');
+    const [running, previous] = screen
+      .getAllByRole('listitem')
+      .map((item) => within(item));
+    running.getByText('Running');
+    running.getByText('b9f62a8, ULP');
+    running.getByText('Build 0a1b2c3d · built 2026-05-01 09:15 · 1.10 MB');
+    assert.equal(running.queryByRole('button'), null);
+    previous.getByText('Previous');
+    previous.getByText('battery-0b86856');
   });
 
   it('names builds that do not say when they were built', async () => {
@@ -198,10 +218,39 @@ describe('the firmware card', () => {
     firmware.files = firmware.files.map((f) => ({ ...f, builtAt: null }));
     await renderCard();
 
-    screen.getByText('Running now: build 0a1b2c3d');
-    screen.getByText('7be20312');
-    assert.equal(screen.getAllByText('1.10 MB').length, 2);
-    assert.equal(screen.queryByText(/Built/), null);
+    screen.getByText('Build 7be20312 · 1.10 MB');
+    assert.equal(screen.queryByText(/· built/), null);
+  });
+
+  it('says what runs when its file is not here', async () => {
+    firmware = { ...page(), files: [file('7be20312')] };
+    await renderCard();
+
+    screen.getByText("Running now: build 0a1b2c3d, whose file isn't here.");
+  });
+
+  it('advises the cable until the box has once gone back', async () => {
+    await renderCard();
+    screen.getByText(/keep its USB cable at hand/);
+  });
+
+  it('drops that advice once the box has gone back', async () => {
+    firmware = page([sent(), sent({ id: 'b2', state: 'went_back' })]);
+    await renderCard();
+    assert.equal(screen.queryByText(/USB cable/), null);
+  });
+
+  it('uploads a file under the name it is given', async () => {
+    const user = userEvent.setup();
+    await renderCard();
+
+    pick();
+    const field = await screen.findByLabelText('Name');
+    await user.clear(field);
+    await user.type(field, 'New settings');
+    await user.click(button('Upload'));
+
+    await waitFor(() => assert.deepEqual(uploads, ['New settings.bin']));
   });
 
   it('keeps the refusal of an upload and lets the file be chosen again', async () => {
@@ -215,7 +264,7 @@ describe('the firmware card', () => {
     assert.equal(fileInput().value, '');
     refusal = null;
     choose();
-    await screen.findByText('Build 7be20312 uploaded.');
+    await screen.findByText('7be20312 uploaded.');
     assert.equal(screen.queryByRole('alert'), null);
   });
 
@@ -228,9 +277,9 @@ describe('the firmware card', () => {
 
     choose();
     await waitFor(() => assert.equal(button('Uploading…').disabled, true));
-    choose();
+    pick();
     release();
-    await screen.findByText('Build 7be20312 uploaded.');
+    await screen.findByText('7be20312 uploaded.');
 
     assert.equal(
       requests.filter((request) => request.startsWith('POST')).length,
@@ -242,7 +291,7 @@ describe('the firmware card', () => {
     const user = userEvent.setup();
     await renderCard();
 
-    await user.click(button('Send build 7be20312 to the box'));
+    await user.click(button('Send 7be20312 to the box'));
     const dialog = within(await screen.findByRole('dialog'));
     // 10:30 UTC is 19:30 in the household's zone.
     dialog.getByText(/collect it at its next check-in, around .*19:30/);
@@ -252,7 +301,7 @@ describe('the firmware card', () => {
     );
     await user.click(dialog.getByRole('button', { name: 'Send to box' }));
 
-    await latest().findByText('Build 7be20312: Waiting for the box');
+    await latest().findByText('7be20312: Waiting for the box');
     latest().getByText(/around .*19:30/);
     assert.ok(requests.includes('POST /devices/5/firmware/2/send'));
   });
@@ -262,10 +311,10 @@ describe('the firmware card', () => {
     await renderCard();
     lost = true;
 
-    await user.click(button('Send build 7be20312 to the box'));
+    await user.click(button('Send 7be20312 to the box'));
     await user.click(button('Send to box'));
 
-    await latest().findByText('Build 7be20312: Waiting for the box');
+    await latest().findByText('7be20312: Waiting for the box');
     assert.match(
       screen.getByRole('alert').textContent ?? '',
       /The update could not be sent/,
@@ -280,7 +329,7 @@ describe('the firmware card', () => {
       const user = userEvent.setup();
       await renderCard();
 
-      await user.click(button('Send build 7be20312 to the box'));
+      await user.click(button('Send 7be20312 to the box'));
       await user.click(button('Send to box'));
 
       await focusOn(screen.getByRole('status'));
@@ -291,7 +340,7 @@ describe('the firmware card', () => {
       await renderCard();
       refusal = 'The box already runs this firmware';
 
-      await user.click(button('Send build 7be20312 to the box'));
+      await user.click(button('Send 7be20312 to the box'));
       await user.click(button('Send to box'));
 
       const alert = await screen.findByRole('alert');
@@ -311,7 +360,7 @@ describe('the firmware card', () => {
       const alert = await screen.findByRole('alert');
       assert.match(alert.textContent ?? '', /Device 5 not found/);
       await focusOn(alert);
-      latest().getByText('Build 7be20312: Waiting for the box');
+      latest().getByText('7be20312: Waiting for the box');
     });
 
     it('goes to the latest update after a cancel', async () => {
@@ -331,14 +380,14 @@ describe('the firmware card', () => {
 
       choose();
 
-      await screen.findByText('Build 7be20312 uploaded.');
+      await screen.findByText('7be20312 uploaded.');
       await focusOn(button('Upload firmware file'));
     });
 
     it('returns to the send button when the dialog is closed', async () => {
       const user = userEvent.setup();
       await renderCard();
-      const opener = button('Send build 7be20312 to the box');
+      const opener = button('Send 7be20312 to the box');
 
       await user.click(opener);
       await user.click(button('Cancel'));
@@ -392,12 +441,12 @@ describe('the firmware card', () => {
     firmware = page([sent({ reason: 'battery' })]);
     await renderCard();
     latest().getByText(
-      'Build 7be20312: Waiting: the box said not yet (the battery was too low)',
+      '7be20312: Waiting: the box said not yet (the battery was too low)',
     );
 
     await user.click(button('Cancel update'));
 
-    await latest().findByText('Build 7be20312: Cancelled');
+    await latest().findByText('7be20312: Cancelled');
     assert.equal(screen.queryByRole('button', { name: 'Cancel update' }), null);
   });
 
@@ -423,20 +472,27 @@ describe('the firmware card', () => {
         reason,
         finishedAt: '2026-05-17T11:00:00.000Z',
       });
-    firmware = page([
-      done('b1', 'installed'),
-      done('b2', 'went_back', 'broker'),
-      done('b3', 'failed', 'checksum'),
-      done('b4', 'installed', 'scale'),
-    ]);
-    await renderCard();
-
-    latest().getByText('Build b1: Installed');
-    screen.getByText("Build b2: Went back: couldn't reach the broker");
-    screen.getByText('Build b3: Failed: the downloaded file was damaged');
-    screen.getByText(
-      "Build b4: Installed, although it didn't pass its own test (the scale didn't respond)",
-    );
+    const words = [
+      [done('b1', 'installed'), 'b1: Installed'],
+      [
+        done('b2', 'went_back', 'broker'),
+        "b2: Went back: couldn't reach the broker",
+      ],
+      [
+        done('b3', 'failed', 'checksum'),
+        'b3: Failed: the downloaded file was damaged',
+      ],
+      [
+        done('b4', 'installed', 'scale'),
+        "b4: Installed, although it didn't pass its own test (the scale didn't respond)",
+      ],
+    ] as const;
+    for (const [send, text] of words) {
+      firmware = page([send]);
+      await renderCard();
+      latest().getByText(text);
+      cleanup();
+    }
   });
 
   describe('on the device settings page', () => {
@@ -488,7 +544,7 @@ describe('the firmware card', () => {
       firmware = page([sent({ state: 'installed' })]);
       await tick();
 
-      await latest().findByText('Build 7be20312: Installed');
+      await latest().findByText('7be20312: Installed');
       const reads = firmwareReads();
       await tick();
       assert.equal(firmwareReads(), reads);

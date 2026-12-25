@@ -1,0 +1,11 @@
+.sleeping-box-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+
+  > p {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-light);
+  }
+}

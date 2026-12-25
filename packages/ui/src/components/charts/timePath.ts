@@ -1,3 +1,9 @@
+import {
+  createSmoothAreaPath,
+  createSmoothLinePath,
+  type Spot,
+} from './smoothPath.ts';
+
 export interface TimePoint {
   /** Epoch ms. */
   at: number;
@@ -14,29 +20,56 @@ export interface TimeFrame {
 }
 
 /**
- * A line through points placed by their time, as an SVG `d` attribute. It
- * breaks where two points are more than `gapMs` apart, so missing readings are
- * not drawn as if they were known. A point on its own is a line of no length,
- * which a round cap draws as a dot.
+ * Points placed by their time, in runs that end where two are more than
+ * `gapMs` apart, so missing readings are not drawn as if they were known.
  */
-export function createTimePath(
+function runsOf(
   points: readonly TimePoint[],
   { from, to, min, max, width, height }: TimeFrame,
   gapMs: number,
-): string {
+): Spot[][] {
   const span = to - from || 1;
   const range = max - min || 1;
-  const place = ({ at, value }: TimePoint) => {
-    const x = ((at - from) / span) * width;
+  const runs: Spot[][] = [];
+  points.forEach(({ at, value }, i) => {
     const held = Math.min(Math.max(value, min), max);
-    const y = height - ((held - min) / range) * height;
-    return `${x.toFixed(2)} ${y.toFixed(2)}`;
-  };
-  return points
-    .map((point, i) => {
-      const joined = i > 0 && point.at - points[i - 1].at <= gapMs;
-      const spot = place(point);
-      return joined ? `L ${spot}` : `M ${spot} L ${spot}`;
-    })
+    const spot = {
+      x: ((at - from) / span) * width,
+      y: height - ((held - min) / range) * height,
+    };
+    const run = runs.at(-1);
+    if (run && at - points[i - 1].at <= gapMs) run.push(spot);
+    else runs.push([spot]);
+  });
+  return runs;
+}
+
+/**
+ * A curve through points in time, as an SVG `d` attribute. A point on its own
+ * is a line of no length, which a round cap draws as a dot.
+ */
+export function createTimePath(
+  points: readonly TimePoint[],
+  frame: TimeFrame,
+  gapMs: number,
+): string {
+  return runsOf(points, frame, gapMs)
+    .map((run) =>
+      run.length === 1
+        ? `M ${run[0].x} ${run[0].y} L ${run[0].x} ${run[0].y}`
+        : createSmoothLinePath(run),
+    )
+    .join(' ');
+}
+
+/** What lies under that curve, as an SVG `d` attribute. */
+export function createTimeArea(
+  points: readonly TimePoint[],
+  frame: TimeFrame,
+  gapMs: number,
+): string {
+  return runsOf(points, frame, gapMs)
+    .map((run) => createSmoothAreaPath(run, frame.height))
+    .filter(Boolean)
     .join(' ');
 }

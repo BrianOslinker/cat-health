@@ -1,12 +1,17 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
 import {
+  BoxLiveReadingSchema,
   decodeLitterboxVisitFrame,
   DEVICE_SIGNAL_KEYS,
   type BoxCheckIn,
+  type BoxClean,
+  type BoxLiveReading,
+  type BoxOrdersDTO,
   type DeviceSignal,
   type DeviceStatus,
   type LitterboxVisitTrailer,
+  type PatchBoxSettingsBodyDTO,
   type StayAwakeDTO,
 } from 'shared';
 import {
@@ -19,6 +24,17 @@ import {
   capacity,
   type BoxLevels,
 } from '../../../litterbox/boxLevelSignals.ts';
+import {
+  BOX_ORDER_KINDS,
+  BoxOrderRefused,
+  boxOrderMessage,
+  changeBoxSettings,
+  getBoxOrders,
+  orderBoxClean,
+  recordBoxAnswers,
+  takesOrders,
+} from '../../../litterbox/boxOrders.ts';
+import type { BoxOrderKind } from '../../../../database/types/BoxOrderTable.ts';
 import { scaleFaultSignal } from '../../../litterbox/scaleFaultSignal.ts';
 import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
 import type { BoxCheckInEvent, MqttMessageEvent } from '../../EventBus.ts';
@@ -30,6 +46,7 @@ import {
 } from '../../signalBuilders.ts';
 import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
 import type {
+  BoxOrdersCapable,
   Device,
   DeviceController,
   FirmwareReport,
@@ -52,6 +69,7 @@ import {
   readAsleep,
   readAwake,
   readCheckIn,
+  readJson,
   STATUS_TOPIC,
   supersedes,
   type HeardBox,
@@ -62,8 +80,19 @@ import type { StayAwake } from './stayAwake.ts';
 
 const DAY_MS = 86_400_000;
 const VISIT_RECORD_TOPIC = 'visit/last';
+/** What stands on the scale, every 2 s while the app keeps the box awake. */
+const LIVE_TOPIC = 'live';
+/** Older than this, a live reading no longer says how things stand. */
+const LIVE_FOR_MS = 10_000;
 /** Holds the update waiting for the box. This controller alone publishes it. */
 const FIRMWARE_NOTICE_TOPIC = 'cmd/firmware';
+/** Hold what is asked of the box. This controller alone publishes them. */
+const ORDER_TOPICS: Record<BoxOrderKind, string> = {
+  settings: 'cmd/settings',
+  clean: 'cmd/clean',
+};
+/** A check-in this late is missed, not just slow to connect. */
+const LATE_MS = 5 * 60_000;
 /** How long the broker may take to confirm a notice. */
 const NOTICE_WAIT_MS = 2_000;
 /** The interval a box is judged by until its check-in names its own. */
@@ -91,7 +120,11 @@ export interface MqttLitterboxOptions {
  * of a box that stays connected.
  */
 export class MqttLitterboxController
-  implements DeviceController, FirmwareUpdatable, StayAwakeCapable
+  implements
+    DeviceController,
+    FirmwareUpdatable,
+    StayAwakeCapable,
+    BoxOrdersCapable
 {
   readonly deviceId: number;
   private readonly deps: ProviderDeps;
@@ -103,6 +136,7 @@ export class MqttLitterboxController
   private readonly onMqttMessage = (event: MqttMessageEvent) =>
     this.handleMessage(event);
   private heard: HeardCheckIn | undefined;
+  private live: { reading: BoxLiveReading; atMs: number } | undefined;
   private contact: BoxContact | null = null;
   private readonly scale: ScaleFaultWatch;
   /** What the box last said, by a live check-in or its status, contact or none. */
@@ -115,6 +149,8 @@ export class MqttLitterboxController
   private unreadable = false;
   /** Results and notices, one at a time, so the last notice is the right one. */
   private firmwareWork: Promise<void> = Promise.resolve();
+  /** Answers and orders, likewise. */
+  private orderWork: Promise<void> = Promise.resolve();
   private readonly stopped = new AbortController();
   private stopAnnouncing: () => void = () => {};
 
@@ -146,9 +182,10 @@ export class MqttLitterboxController
     if (heard?.awake !== undefined) this.setAwake(heard.awake);
     this.saidAsleep = heard?.asleep === true;
     if (!this.contact) this.awaitFirstCheckIn();
-    this.stopAnnouncing = this.options.broker.onConnected(
-      () => void this.announceFirmware(),
-    );
+    this.stopAnnouncing = this.options.broker.onConnected(() => {
+      void this.announceFirmware();
+      void this.announceBoxOrders();
+    });
   }
 
   async disconnect(): Promise<void> {
@@ -161,7 +198,7 @@ export class MqttLitterboxController
     this.deps.presence.reportOffline(this.deviceId, {
       lastActivityMs: this.contact?.atMs ?? this.storedContactMs,
     });
-    await this.firmwareWork;
+    await Promise.all([this.firmwareWork, this.orderWork]);
   }
 
   getStatus(): DeviceStatus {
@@ -214,37 +251,112 @@ export class MqttLitterboxController
     return on ? stayAwake.start() : stayAwake.cancel();
   }
 
+  async boxOrders(): Promise<BoxOrdersDTO | null> {
+    const checkIn = this.lastCheckIn();
+    if (!takesOrders(checkIn)) return null;
+    const { contact } = this;
+    const dueMs = contact && !contact.awake ? nextCheckInMs(contact) : null;
+    const isDue = dueMs !== null && dueMs > Date.now();
+    return {
+      ...(await getBoxOrders(
+        this.deps.db,
+        this.deviceId,
+        checkIn,
+        this.noticeReading()?.atMs ?? null,
+      )),
+      live: this.liveReading(),
+      nextCheckIn: isDue ? new Date(dueMs).toISOString() : null,
+      isLate: dueMs !== null && Date.now() > dueMs + LATE_MS,
+    };
+  }
+
+  private liveReading(): BoxLiveReading | null {
+    const { live } = this;
+    if (!live || !this.contact?.awake) return null;
+    return Date.now() - live.atMs < LIVE_FOR_MS ? live.reading : null;
+  }
+
+  async changeBoxSettings(changes: PatchBoxSettingsBodyDTO): Promise<void> {
+    const { db } = this.deps;
+    await changeBoxSettings(db, this.deviceId, this.orderable(), changes);
+    await this.announceOrders(['settings']);
+  }
+
+  async orderBoxClean(what: BoxClean | null): Promise<void> {
+    const { db } = this.deps;
+    await orderBoxClean(db, this.deviceId, this.orderable(), what);
+    await this.announceOrders(['clean']);
+  }
+
+  announceBoxOrders(): Promise<void> {
+    return this.announceOrders(BOX_ORDER_KINDS);
+  }
+
+  private orderable(): BoxCheckIn {
+    const checkIn = this.lastCheckIn();
+    if (takesOrders(checkIn)) return checkIn;
+    throw new BoxOrderRefused('The box does not take changes from the app yet');
+  }
+
+  /** Never rejects: an order that did not go out goes with the next connection. */
+  private announceOrders(kinds: readonly BoxOrderKind[]): Promise<void> {
+    return this.queueOrderWork(async () => {
+      for (const kind of kinds) {
+        const message = await boxOrderMessage(
+          this.deps.db,
+          this.deviceId,
+          kind,
+        );
+        await this.hold(ORDER_TOPICS[kind], message);
+      }
+    });
+  }
+
+  private queueOrderWork(work: () => Promise<void>): Promise<void> {
+    this.orderWork = this.orderWork
+      .then(work)
+      .catch((error) => this.warnOf('settings and cleans', error));
+    return this.orderWork;
+  }
+
+  private warnOf(what: string, error: unknown): void {
+    if (this.stopped.signal.aborted) return;
+    const reason = error instanceof Error ? error.message : String(error);
+    this.deps.logger.warn(`[Litterbox ${this.deviceId}] ${what}: ${reason}`);
+  }
+
   announceFirmware(): Promise<void> {
     return this.queueFirmwareWork(() => this.publishNotice());
   }
 
   /** Never rejects: a notice that did not go out goes with the next connection. */
   private queueFirmwareWork(work: () => Promise<void>): Promise<void> {
-    this.firmwareWork = this.firmwareWork.then(work).catch((error) => {
-      if (this.stopped.signal.aborted) return;
-      const reason = error instanceof Error ? error.message : String(error);
-      this.deps.logger.warn(
-        `[Litterbox ${this.deviceId}] firmware update: ${reason}`,
-      );
-    });
+    this.firmwareWork = this.firmwareWork
+      .then(work)
+      .catch((error) => this.warnOf('firmware update', error));
     return this.firmwareWork;
   }
 
   /** Reads what is waiting at the last moment, so it is never out of date. */
   private async publishNotice(): Promise<void> {
     const notice = await firmwareNotice(this.deps.db, this.deviceId);
+    await this.hold(FIRMWARE_NOTICE_TOPIC, notice);
+  }
+
+  /** Has the broker hold a message for the box, or nothing when it is empty. */
+  private async hold(topic: string, message: string): Promise<void> {
     const { signal } = this.stopped;
     // By now the device may stand for another box.
     if (signal.aborted) return;
     const { broker, topicRoot } = this.options;
     const gaveUp = delay(NOTICE_WAIT_MS, undefined, { signal, ref: false });
     await Promise.race([
-      broker.publish(`${topicRoot}/${FIRMWARE_NOTICE_TOPIC}`, notice, {
+      broker.publish(`${topicRoot}/${topic}`, message, {
         qos: 1,
         retain: true,
       }),
       gaveUp.then(() => {
-        throw new Error('the broker did not confirm the notice');
+        throw new Error('the broker did not confirm the message');
       }),
     ]);
   }
@@ -285,6 +397,8 @@ export class MqttLitterboxController
         return this.handleCheckIn(event);
       case `${topicRoot}/${STATUS_TOPIC}`:
         return this.handleStatus(event.payload);
+      case `${topicRoot}/${LIVE_TOPIC}`:
+        return this.handleLive(event);
       case `${topicRoot}/${VISIT_RECORD_TOPIC}`:
         return this.handleVisitRecord(event);
     }
@@ -295,6 +409,12 @@ export class MqttLitterboxController
     this.saidAsleep = readAsleep(payload);
     if (!awake) this.liveCheckIns = 0;
     this.setAwake(awake);
+  }
+
+  private handleLive({ payload, retain, held }: MqttMessageEvent): void {
+    if (retain || held) return;
+    const reading = readJson(BoxLiveReadingSchema, payload);
+    if (reading) this.live = { reading, atMs: Date.now() };
   }
 
   private handleCheckIn(event: MqttMessageEvent): void {
@@ -339,6 +459,11 @@ export class MqttLitterboxController
       if (await recordFirmwareResult(db, this.deviceId, checkIn, sent)) {
         await this.publishNotice();
       }
+    });
+    void this.queueOrderWork(async () => {
+      const { db } = this.deps;
+      const answered = await recordBoxAnswers(db, this.deviceId, checkIn);
+      if (answered.length > 0) void this.announceOrders(answered);
     });
   }
 
@@ -459,6 +584,7 @@ function checkInSignals({
   battery_pct: percent,
   battery_v: volts,
   rssi,
+  timeouts,
   fw,
 }: BoxCheckIn): DeviceSignal[] {
   const signals: DeviceSignal[] = [];
@@ -478,6 +604,18 @@ function checkInSignals({
   }
   if (rssi != null) {
     signals.push(signalStrengthSignal(rssi, WIFI_RSSI_LADDER));
+  }
+  if (timeouts != null) {
+    signals.push(
+      measureSignal(
+        {
+          key: DEVICE_SIGNAL_KEYS.SCALE_MISSED_CHECKS,
+          icon: 'scale',
+          category: 'drawer',
+        },
+        timeouts,
+      ),
+    );
   }
   signals.push({
     key: DEVICE_SIGNAL_KEYS.FIRMWARE,

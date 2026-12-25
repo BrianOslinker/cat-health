@@ -5,6 +5,7 @@ import {
   type DeviceSignal,
   type DeviceSignalKey,
 } from 'shared';
+import { signalLabelKey } from '../attentionLabel.ts';
 import {
   deviceSlotSignature,
   projectDeviceSlots,
@@ -43,6 +44,31 @@ const days = (key: DeviceSignalKey, value: number) =>
     value: { kind: 'days', value },
     severity: { kind: 'days', value },
   });
+
+describe('a litter reading above full', () => {
+  const litterAt = (percent: number) =>
+    signal(DEVICE_SIGNAL_KEYS.LITTER_REMAINING, {
+      value: { kind: 'number', value: 4.8, unit: 'kg', percent },
+      severity: { kind: 'percent', value: percent },
+    });
+
+  it('calls for a look on the device card too', () => {
+    const { attention, gauge } = rankDeviceSignals(
+      [litterAt(110)],
+      'litterbox',
+    );
+    assert.equal(attention, 'soon');
+    assert.ok(gauge);
+    assert.equal(signalLabelKey(gauge), 'devices.signals.due.litter_overfull');
+  });
+
+  it('allows for a generous fill', () => {
+    assert.equal(
+      rankDeviceSignals([litterAt(104)], 'litterbox').attention,
+      null,
+    );
+  });
+});
 
 describe('rankDeviceSignals', () => {
   it('gives the gauge to the worst signal and the meta lines to the next two', () => {

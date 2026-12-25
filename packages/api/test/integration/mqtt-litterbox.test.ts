@@ -721,6 +721,17 @@ describe('battery litter box over MQTT', () => {
       );
     });
 
+    it('counts the scale checks that gave no reading', async () => {
+      await say(`${NODE}/stats`, checkIn({ checks: 1000, timeouts: 3 }));
+
+      assert.deepEqual((await signal('scale_missed_checks'))?.value, {
+        kind: 'number',
+        value: 3,
+        unit: undefined,
+        decimals: undefined,
+      });
+    });
+
     it('shows what is in the box, as the mains box does', async () => {
       await say(
         `${NODE}/stats`,
@@ -890,6 +901,8 @@ describe('battery litter box over MQTT', () => {
         full_awake_s: 95,
         warm_g: 5118.2,
         cold_offset_g: null,
+        battery_pct: 78.43,
+        battery_rate: -0.2,
       };
       await say(`${NODE}/stats`, checkIn({ at, ...wakes }));
       await say(`${NODE}/stats`, checkIn({ at, ...wakes }), true);
@@ -904,7 +917,7 @@ describe('battery litter box over MQTT', () => {
           device_id: deviceId,
           at: at * 1000,
           volts: 3.912,
-          percent: 78.4,
+          percent: 78.43,
           heartbeat_s: 3600,
           checks: 720,
           visit_wakes: null,
@@ -913,9 +926,12 @@ describe('battery litter box over MQTT', () => {
           base_g: 5120.4,
           warm_g: 5118.2,
           cold_offset_g: null,
+          rate: -0.2,
         },
       );
       assert.equal(second.volts, 3.9);
+      // Firmware before 24 December 2026 sends no rate.
+      assert.equal(second.rate, null);
     });
 
     it('keeps nothing without a battery, or without a time to place it', async () => {
@@ -952,10 +968,35 @@ describe('battery litter box over MQTT', () => {
       const history = await getBatteryHistory(ctx.db, deviceId, 30, now);
 
       assert.equal(history.daysLeft, null);
+      assert.equal(history.drain, null);
+      assert.equal(history.wakes.lastDay, null);
       assert.equal(
         history.silentSince,
         new Date(now - 10 * 24 * HOUR).toISOString(),
       );
+    });
+
+    it('gives no last day once the box has gone silent within it', async () => {
+      const now = Date.now();
+      await ctx.db
+        .insertInto('battery_reading')
+        .values(
+          Array.from({ length: 40 }, (_, hour) => ({
+            device_id: deviceId,
+            at: now - (45 - hour) * HOUR,
+            volts: 4,
+            percent: 80,
+            heartbeat_s: 3600,
+            visit_wakes: hour,
+            false_wakes: 0,
+            awake_s: 60 * hour,
+          })),
+        )
+        .execute();
+      const { wakes } = await getBatteryHistory(ctx.db, deviceId, 30, now);
+
+      assert.equal(wakes.lastDay, null);
+      assert.equal(wakes.perDay?.visitWakes, 24);
     });
 
     it('is served for the span asked for, and only for a device there is', async () => {
@@ -972,9 +1013,9 @@ describe('battery litter box over MQTT', () => {
             percent: 100 - 2 * day,
             heartbeat_s: 24 * 3600,
             checks: null,
-            visit_wakes: null,
-            false_wakes: null,
-            awake_s: null,
+            visit_wakes: 3 * day,
+            false_wakes: day,
+            awake_s: 600 * day,
           })),
         )
         .execute();
@@ -995,6 +1036,14 @@ describe('battery litter box over MQTT', () => {
       assert.equal(week.points.at(-1)?.percent, 60);
       // 50 % above the reserve, at 2 % a day.
       assert.equal(Math.round(week.daysLeft ?? 0), 25);
+      assert.equal(week.drain?.percentPerDay.toFixed(1), '2.0');
+      assert.equal(week.drain?.rough, false);
+      assert.deepEqual(week.wakes.lastDay, {
+        visitWakes: 3,
+        falseWakes: 1,
+        awakeS: 600,
+      });
+      assert.equal(week.wakes.perDay?.visitWakes, 3);
       assert.equal(week.silentSince, null);
       assert.equal(missing.statusCode, 404);
     });

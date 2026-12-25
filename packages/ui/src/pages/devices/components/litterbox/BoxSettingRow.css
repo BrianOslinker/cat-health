@@ -1,0 +1,43 @@
+.box-setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-md) 0;
+  border-bottom: var(--border-thin);
+
+  &:first-child {
+    padding-top: 0;
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .box-setting-row-text {
+    flex: 1 1 8rem;
+    min-width: 0;
+
+    h3 {
+      margin: 0;
+      font-size: var(--text-base);
+      font-weight: var(--font-medium);
+      color: var(--color-text);
+    }
+
+    p {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--color-text-light);
+    }
+  }
+
+  .box-setting-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-sm);
+  }
+}

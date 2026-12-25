@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -6,9 +7,11 @@ import {
   type DeviceSignal,
   type GetDeviceResponseDTO,
   type GetDevicesResponseDTO,
+  type ScaleRepairDTO,
 } from 'shared';
 
 import { attachLitterboxDeposits } from '../../src/services/litterbox/depositsSignal.ts';
+import { recordScaleRepair } from '../../src/services/litterbox/scaleMovement.ts';
 import {
   insertDevice,
   insertLitterboxEvent,
@@ -234,7 +237,7 @@ describe('device signals', () => {
       });
       const { id } = await insertDevice(ctx.db, {
         provider_account_id: account.id,
-        external_id: `lb-moved-${count}-${hoursAgo}`,
+        external_id: `lb-moved-${randomUUID()}`,
         type: 'litterbox',
       });
       for (let i = 0; i < count; i++) {
@@ -271,6 +274,73 @@ describe('device signals', () => {
 
     it('is no longer flagged half a day later', async () => {
       assert.equal(await unsteady(await boxWithMovements(10, 13)), undefined);
+    });
+
+    describe('once its wiring is said to be repaired', () => {
+      const repair = async (
+        method: 'GET' | 'POST' | 'DELETE',
+        id: number,
+      ): Promise<string | null> => {
+        const res = await app.inject({
+          method,
+          url: `/api/devices/${id}/scale-repair`,
+        });
+        assert.equal(res.statusCode, 200);
+        return res.json<ScaleRepairDTO>().repaired_at;
+      };
+      const repairedHoursAgo = (id: number, hoursAgo: number) =>
+        recordScaleRepair(ctx.db, id, new Date(Date.now() - hoursAgo * HOUR));
+
+      it('is no longer flagged, and says when that was', async () => {
+        const id = await boxWithMovements(10, 3);
+        assert.equal(await repair('GET', id), null);
+        const at = await repair('POST', id);
+        assert.ok(at && Date.now() - Date.parse(at) < 60_000);
+        assert.equal(await repair('GET', id), at);
+        assert.equal(await unsteady(id), undefined);
+      });
+
+      it('is flagged again when that is undone', async () => {
+        const id = await boxWithMovements(10, 3);
+        await repair('POST', id);
+        assert.equal(await repair('DELETE', id), null);
+        assert.equal(await repair('GET', id), null);
+        assert.ok(await unsteady(id));
+      });
+
+      it('is flagged by a new burst', async () => {
+        const id = await boxWithMovements(10, 3);
+        await repairedHoursAgo(id, 4);
+        assert.ok(await unsteady(id));
+      });
+
+      it('does not add movements from before to those after', async () => {
+        const id = await boxWithMovements(12, 3);
+        // Between the third movement and the fourth: nine are left.
+        await repairedHoursAgo(id, 3 - 2.5 / 60);
+        assert.equal(await unsteady(id), undefined);
+      });
+
+      it('leaves other boxes flagged', async () => {
+        const fixed = await boxWithMovements(10, 3);
+        const other = await boxWithMovements(10, 2);
+        await repair('POST', fixed);
+        assert.ok(await unsteady(other));
+      });
+
+      it('stops mentioning it half a day later', async () => {
+        const id = await boxWithMovements(0, 3);
+        await repairedHoursAgo(id, 13);
+        assert.equal(await repair('GET', id), null);
+      });
+
+      it('answers 404 for a device that is not there', async () => {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/api/devices/999999/scale-repair',
+        });
+        assert.equal(res.statusCode, 404);
+      });
     });
   });
 

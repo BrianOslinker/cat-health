@@ -1,4 +1,13 @@
 .date-picker {
+  /* iOS gives its own date field a width and height no rule can change. */
+  appearance: none;
+  min-width: 0;
+
+  &::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: start;
+  }
+
   /* WebKit browsers (Chrome, Safari, Edge) */
   &::-webkit-calendar-picker-indicator {
     cursor: pointer;

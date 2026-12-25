@@ -43,7 +43,11 @@ import {
   GetDeviceFirmwareResponseSchema,
   PostDeviceFirmwareResponseSchema,
   PutStayAwakeBodySchema,
+  ScaleRepairSchema,
   StayAwakeSchema,
+  BoxOrdersSchema,
+  PatchBoxSettingsBodySchema,
+  PutBoxCleanBodySchema,
   SendDeviceFirmwareParamsSchema,
   DeviceWriteAppliedSchema,
   WriteFailureSchema,
@@ -72,7 +76,12 @@ import { reidentifyLitterboxVisits } from '../services/litterbox/reidentifyLitte
 import { exactBodyValidator } from '../schemaCompilers.ts';
 import { getBatteryHistory } from '../services/battery/batteryHistory.ts';
 import { attachLitterboxDeposits } from '../services/litterbox/depositsSignal.ts';
-import { attachUnsteadyScales } from '../services/litterbox/scaleMovement.ts';
+import {
+  attachUnsteadyScales,
+  loadScaleRepairs,
+  recordScaleRepair,
+  undoScaleRepair,
+} from '../services/litterbox/scaleMovement.ts';
 import { collectDeviceSignals } from '../services/devices/deviceSignals.ts';
 import type {
   DeviceController,
@@ -80,6 +89,7 @@ import type {
   FirmwareUpdatable,
   LiveControllerFailure,
   StayAwakeCapable,
+  BoxOrdersCapable,
 } from '../services/devices/types.ts';
 import type { ControlResult } from '../services/devices/control/DeviceControl.ts';
 import {
@@ -87,6 +97,7 @@ import {
   isFirmwareUpdatable,
   isLiveStreamCapable,
   isStayAwakeCapable,
+  isBoxOrdersCapable,
 } from '../services/devices/types.ts';
 import { isDeviceReachable } from '../services/devices/deviceEnablement.ts';
 import {
@@ -1292,6 +1303,76 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   );
 
+  async function resolveBoxOrders(
+    id: number,
+  ): Promise<
+    | { ok: true; controller: BoxOrdersCapable }
+    | { ok: false; reason: LiveControllerFailure }
+  > {
+    const resolved = await integrationManager.resolveLiveController(id);
+    if (!resolved.ok) return resolved;
+    const { controller } = resolved;
+    return isBoxOrdersCapable(controller)
+      ? { ok: true, controller }
+      : { ok: false, reason: 'unavailable' };
+  }
+
+  const boxOrdersResponse = {
+    '200': Type.Union([BoxOrdersSchema, Type.Null()]),
+    '400': Http400BadRequestSchema,
+    '404': Http404NotFoundSchema,
+  };
+
+  /** What waits for a sleeping box, or null when its firmware takes nothing. */
+  fastify.get(
+    '/:id/box-orders',
+    { schema: { params: GetDeviceParamsSchema, response: boxOrdersResponse } },
+    async (request, reply) => {
+      const { id } = request.params;
+      const device = await resolveBoxOrders(id);
+      if (!device.ok) return sendControllerFailure(reply, id, device.reason);
+      return device.controller.boxOrders();
+    },
+  );
+
+  fastify.patch(
+    '/:id/box-orders/settings',
+    {
+      validatorCompiler: exactBodyValidator,
+      schema: {
+        params: GetDeviceParamsSchema,
+        body: PatchBoxSettingsBodySchema,
+        response: boxOrdersResponse,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const device = await resolveBoxOrders(id);
+      if (!device.ok) return sendControllerFailure(reply, id, device.reason);
+      await device.controller.changeBoxSettings(request.body);
+      return device.controller.boxOrders();
+    },
+  );
+
+  fastify.put(
+    '/:id/box-orders/clean',
+    {
+      validatorCompiler: exactBodyValidator,
+      schema: {
+        params: GetDeviceParamsSchema,
+        body: PutBoxCleanBodySchema,
+        response: boxOrdersResponse,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const device = await resolveBoxOrders(id);
+      if (!device.ok) return sendControllerFailure(reply, id, device.reason);
+      await device.controller.orderBoxClean(request.body.what);
+      return device.controller.boxOrders();
+    },
+  );
+
   async function resolveStayAwake(
     id: number,
   ): Promise<
@@ -1448,6 +1529,37 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       return getDeviceFirmware(db, id, running ?? null, null);
     },
   );
+
+  const hasDevice = async (id: number) =>
+    (await db
+      .selectFrom('device')
+      .select('id')
+      .where('id', '=', id)
+      .executeTakeFirst()) !== undefined;
+
+  for (const [method, change] of [
+    ['GET', null],
+    ['POST', (id: number) => recordScaleRepair(db, id, new Date())],
+    ['DELETE', (id: number) => undoScaleRepair(db, id)],
+  ] as const) {
+    fastify.route({
+      method,
+      url: '/:id/scale-repair',
+      schema: {
+        params: GetDeviceParamsSchema,
+        response: { '200': ScaleRepairSchema, '404': Http404NotFoundSchema },
+      },
+      handler: async (request, reply) => {
+        const { id } = request.params;
+        if (!(await hasDevice(id))) {
+          return reply.code(404).send(deviceNotFound(id));
+        }
+        await change?.(id);
+        const repairs = await loadScaleRepairs(db, [id]);
+        return { repaired_at: repairs.get(id)?.toISOString() ?? null };
+      },
+    });
+  }
 
   fastify.get(
     '/:id/litterbox-rules',

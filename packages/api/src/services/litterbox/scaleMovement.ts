@@ -2,6 +2,7 @@ import { subHours } from 'date-fns';
 import { sql, type Kysely } from 'kysely';
 import {
   DEVICE_SIGNAL_KEYS,
+  UNSTEADY_SCALE_MOVEMENTS,
   type DecodedLitterboxVisitFrame,
   type DeviceSignal,
   type DeviceType,
@@ -10,13 +11,16 @@ import {
 import type { Database } from '../../database/index.ts';
 import type { LitterboxUseEventData } from '../../domain/events.ts';
 import { flagSignal } from '../devices/signalBuilders.ts';
+import { deleteAppSetting, setAppSetting } from '../settings/appSettings.ts';
 
 /** The share of the lightest cat's weight that could still be a cat. */
 const CAT_SHARE = 0.5;
 /** A cat stands for at least this long; a knock does not. */
 const HOLD_S = 1;
-/** An ordinary hour's cleaning makes up to 8; a loose connection makes dozens. */
-const BURST = { movements: 10, withinMs: 60 * 60_000 } as const;
+const BURST = {
+  movements: UNSTEADY_SCALE_MOVEMENTS,
+  withinMs: 60 * 60_000,
+} as const;
 const WARN_FOR_HOURS = 12;
 
 /**
@@ -78,6 +82,51 @@ export function unsteadySince(movements: readonly Date[]): Date | null {
   return start ?? null;
 }
 
+const repairKey = (boxId: number) => `scale_repaired_at:${boxId}`;
+
+/**
+ * Starts the count of movements again from `at`. Holds epoch milliseconds: the
+ * database layer reads ISO text back as a `Date`.
+ */
+export async function recordScaleRepair(
+  db: Kysely<Database>,
+  boxId: number,
+  at: Date,
+): Promise<void> {
+  await setAppSetting(db, repairKey(boxId), String(at.getTime()));
+}
+
+export async function undoScaleRepair(
+  db: Kysely<Database>,
+  boxId: number,
+): Promise<void> {
+  await deleteAppSetting(db, repairKey(boxId));
+}
+
+/** When each box was last said to be repaired; one that no longer affects the warning is left out. */
+export async function loadScaleRepairs(
+  db: Kysely<Database>,
+  boxIds: readonly number[],
+  now: Date = new Date(),
+): Promise<Map<number, Date>> {
+  const boxIdOf = new Map(boxIds.map((id) => [repairKey(id), id]));
+  if (boxIdOf.size === 0) return new Map();
+  const rows = await db
+    .selectFrom('app_setting')
+    .select(['key', 'value'])
+    .where('key', 'in', [...boxIdOf.keys()])
+    .execute();
+
+  const since = subHours(now, WARN_FOR_HOURS);
+  const repairs = new Map<number, Date>();
+  for (const { key, value } of rows) {
+    const boxId = boxIdOf.get(key);
+    const at = new Date(Number(value));
+    if (boxId !== undefined && at >= since) repairs.set(boxId, at);
+  }
+  return repairs;
+}
+
 /** Which of these litterboxes have a scale that has lately moved again and again with no cat on it. */
 export async function loadUnsteadyScales(
   db: Kysely<Database>,
@@ -86,7 +135,7 @@ export async function loadUnsteadyScales(
 ): Promise<Set<number>> {
   if (boxIds.length === 0) return new Set();
 
-  const movements = await db
+  const readMovements = db
     .selectFrom('event')
     .select(['device_id', 'timestamp'])
     .where('device_id', 'in', [...boxIds])
@@ -95,12 +144,18 @@ export async function loadUnsteadyScales(
     .where(scaleMovementRow())
     .orderBy('timestamp', 'asc')
     .execute();
+  const [movements, repairs] = await Promise.all([
+    readMovements,
+    loadScaleRepairs(db, boxIds, now),
+  ]);
 
   return new Set(
     boxIds.filter((id) => {
+      const repairedAt = repairs.get(id);
       const own = movements
         .filter(({ device_id }) => device_id === id)
-        .map(({ timestamp }) => timestamp);
+        .map(({ timestamp }) => timestamp)
+        .filter((at) => repairedAt === undefined || at > repairedAt);
       return unsteadySince(own) !== null;
     }),
   );

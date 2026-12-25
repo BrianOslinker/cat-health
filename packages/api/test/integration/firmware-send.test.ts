@@ -176,7 +176,11 @@ describe('sending firmware to a battery box', () => {
     form.append('file', new Blob([Uint8Array.from(image)]), 'box.bin');
     const res = await app.inject({ method: 'POST', url: url(), payload: form });
     assert.equal(res.statusCode, 200, res.body);
-    return res.json<GetDeviceFirmwareResponseDTO>().files[0].id;
+    const { files } = res.json<GetDeviceFirmwareResponseDTO>();
+    const [newest] = files.sort((a, b) =>
+      b.uploadedAt.localeCompare(a.uploadedAt),
+    );
+    return newest.id;
   };
   const postSend = (fileId: number) =>
     app.inject({ method: 'POST', url: `${url()}/${fileId}/send` });

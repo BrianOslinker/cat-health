@@ -16,3 +16,6 @@ export function isScaleMovement({
     data.below_cat_weight === true
   );
 }
+
+/** Movements within an hour that make a scale unsteady: an ordinary hour's cleaning makes up to 8, a loose connection dozens. */
+export const UNSTEADY_SCALE_MOVEMENTS = 10;

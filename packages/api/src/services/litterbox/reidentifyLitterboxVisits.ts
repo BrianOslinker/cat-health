@@ -24,6 +24,7 @@ import { getLitterboxCandidateWeights } from './candidateWeights.ts';
 import { getCatCandidates, getLitterboxRules } from './litterboxRules.ts';
 import { belowCatWeight } from './scaleMovement.ts';
 import { shouldJudge } from './visitEligibility.ts';
+import { moveVisitWeight } from './visitWeight.ts';
 
 export interface ReidentifyLitterboxVisitsResult {
   processed: number;
@@ -76,7 +77,8 @@ function litterboxDataAnalysisChanged(
 
 /**
  * Makes a visit's weight reading the given pet's, or removes it when there is
- * none to record. A reading a person reviewed is left as it is.
+ * none to record. A number a person reviewed is kept, and only goes along when
+ * the visit is matched to another pet; one a person deleted is not taken again.
  */
 async function syncWeightReading(
   db: Kysely<Database>,
@@ -90,7 +92,21 @@ async function syncWeightReading(
     .where('parent_event_id', '=', visit.id)
     .where('type', '=', 'weight_measurement')
     .executeTakeFirst();
-  if (child?.human_reviewed) return false;
+  if (child?.human_reviewed) {
+    if (petId === null) return false;
+    return moveVisitWeight(
+      db,
+      visit.id,
+      attributionColumns('pet', petId, 'weight'),
+    );
+  }
+  if (
+    !child &&
+    visit.data.type === 'litterbox_use' &&
+    visit.data.cat_weight_removed
+  ) {
+    return false;
+  }
 
   if (petId === null || catWeightG === null) {
     if (!child) return false;

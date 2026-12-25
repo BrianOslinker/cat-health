@@ -384,7 +384,7 @@ describe('LitterBoxCard', () => {
     });
     await renderCard();
     assert.ok(await screen.findByText('not fully recorded'));
-    assert.ok(screen.getByText('little or nothing left, not counted'));
+    assert.ok(screen.getByText('very small pee, not counted'));
   });
 
   it('tells 33 hours from a day', async () => {
@@ -498,9 +498,9 @@ describe('LitterSummarySections', () => {
       small_pees: [subDays(NOW, 3).toISOString()],
     });
     await renderPage();
-    assert.ok(await screen.findByText('little or nothing left, not counted'));
+    assert.ok(await screen.findByText('very small pee, not counted'));
     assert.equal(screen.queryByText('none recorded'), null);
-    assert.ok(screen.getByRole('img', { name: /little or nothing left 1/ }));
+    assert.ok(screen.getByRole('img', { name: /very small pees 1/ }));
   });
 
   it('says not to compare across a change of boxes', async () => {

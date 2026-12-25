@@ -227,7 +227,7 @@ describe('AnnotationTab', () => {
       within(r).queryByLabelText('Not annotated'),
     );
     assert.ok(untouched, 'the unreviewed visit is marked as untouched');
-    assert.match(untouched.textContent ?? '', /Defecation/);
+    assert.match(untouched.textContent ?? '', /Poop/);
   });
 
   it('narrows to what still needs a human, and asks the server for it', async () => {
@@ -237,7 +237,7 @@ describe('AnnotationTab', () => {
     await user.selectOptions(selectOffering('Unreviewed only'), 'unreviewed');
 
     await waitFor(() => assert.equal(rows().length, 1));
-    assert.match(rows()[0].textContent ?? '', /Defecation/);
+    assert.match(rows()[0].textContent ?? '', /Poop/);
     await waitFor(() =>
       assert.ok(requests.some((r) => r.params.human_reviewed === false)),
     );
@@ -248,7 +248,7 @@ describe('AnnotationTab', () => {
     await renderTab();
     const before = requests.length;
 
-    await user.selectOptions(selectOffering('Urination'), 'urination');
+    await user.selectOptions(selectOffering('Pee'), 'urination');
 
     await waitFor(() => assert.equal(rows().length, 1));
     assert.equal(requests.length, before);
@@ -260,7 +260,7 @@ describe('AnnotationTab', () => {
     await renderTab('/devices/7?tab=annotation&elim=defecation');
 
     assert.equal(rows().length, 1);
-    assert.match(rows()[0].textContent ?? '', /Defecation/);
+    assert.match(rows()[0].textContent ?? '', /Poop/);
   });
 
   it('drops a filter value it does not understand rather than showing nothing', async () => {

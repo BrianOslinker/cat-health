@@ -18,7 +18,7 @@ const history = (
   from: '2026-12-01T10:00:00.000Z',
   to: '2026-12-21T10:00:00.000Z',
   points: [
-    { at: '2026-12-01T10:00:00.000Z', volts: 4.1, percent: 95 },
+    { at: '2026-12-01T10:00:00.000Z', volts: 4.1, percent: 95.04 },
     { at: '2026-12-21T10:00:00.000Z', volts: 3.85, percent: 61 },
   ],
   gapMs: 10_800_000,
@@ -27,6 +27,11 @@ const history = (
   reservePercent: 10,
   latest: { at: '2026-12-21T10:00:00.000Z', volts: 3.85, percent: 61 },
   charges: [],
+  drain: { percentPerDay: 1.42, rough: false },
+  wakes: {
+    lastDay: { visitWakes: 9, falseWakes: 2, awakeS: 780 },
+    perDay: { visitWakes: 5.25, falseWakes: null, awakeS: 290 },
+  },
   ...overrides,
 });
 
@@ -69,19 +74,77 @@ describe('BatteryHistoryCard', () => {
     show(history());
 
     await screen.findByText('Needs charging in about 36 days at this pace');
-    assert.ok(screen.getByText('61%', { selector: 'strong' }));
+    assert.ok(screen.getByText('61.0%', { selector: 'strong' }));
     assert.match(
       screen.getByRole('img', { name: /^Level/ }).ariaLabel ?? '',
-      /95% to 61%$/,
+      /95.0% to 61.0%$/,
     );
   });
 
-  it('keeps the voltage under the details', async () => {
+  it('gives the drain, and says when it is rough', async () => {
+    show(history());
+    await screen.findByText('Uses about 1.4% a day');
+    cleanup();
+
+    show(
+      history({ daysLeft: null, drain: { percentPerDay: 1.42, rough: true } }),
+    );
+    await screen.findByText('Uses about 1.4% a day so far, a rough figure');
+    cleanup();
+
+    show(history({ daysLeft: null, drain: null }));
+    await screen.findByText('61.0%', { selector: 'strong' });
+    assert.equal(screen.queryByText(/a day/), null);
+  });
+
+  it('sets the last day of wake-ups beside an average one', async () => {
     show(history());
 
-    const details = (await screen.findByText('Details')).closest('details');
-    assert.equal(details?.open, false);
-    assert.ok(details?.querySelector('[aria-label$="4.10 V to 3.85 V"]'));
+    const table = await screen.findByRole('table', { hidden: true });
+    assert.deepEqual(
+      [...table.querySelectorAll('tbody tr')].map((row) =>
+        [...row.children].map((cell) => cell.textContent),
+      ),
+      [
+        ['Weight change', '9', '5.3'],
+        ['False alarm', '2', '–'],
+        ['Time awake', '13 min', '4.8 min'],
+      ],
+    );
+  });
+
+  it('still shows the level when an older server answers', async () => {
+    const { wakes: _wakes, drain: _drain, ...older } = history();
+    show(older as GetBatteryHistoryResponseDTO);
+
+    await screen.findByText('61.0%', { selector: 'strong' });
+  });
+
+  it('leaves the wake-ups out until a day of them is known', async () => {
+    show(history({ wakes: { lastDay: null, perDay: null } }));
+
+    await screen.findByText('61.0%', { selector: 'strong' });
+    assert.equal(screen.queryByText('What uses the battery'), null);
+  });
+
+  it('draws no voltage for a box that gives its level', async () => {
+    show(history());
+
+    await screen.findByText('61.0%', { selector: 'strong' });
+    assert.equal(document.querySelector('[aria-label*=" V to "]'), null);
+  });
+
+  it('draws the voltage of a box that gives no level', async () => {
+    const { points, latest } = history();
+    show(
+      history({
+        points: points.map((point) => ({ ...point, percent: null })),
+        latest: latest && { ...latest, percent: null },
+      }),
+    );
+
+    await screen.findByText('3.85 V', { selector: 'strong' });
+    assert.ok(document.querySelector('[aria-label$="4.10 V to 3.85 V"]'));
   });
 
   it('reads out the point the arrow keys land on', async () => {
@@ -89,29 +152,60 @@ describe('BatteryHistoryCard', () => {
 
     const reader = await screen.findByRole('slider');
     fireEvent.keyDown(reader, { key: 'Home' });
-    assert.ok(screen.getByText(/Dec 1.* · 95% · 4\.10 V$/));
+    assert.ok(screen.getByText(/Dec 1.* · 95\.0% · 4\.10 V$/));
   });
 
   it('says when it was last charged', async () => {
     show(history({ charges: ['2026-12-05T10:00:00.000Z'] }));
 
-    await screen.findByText(/^Last charged .*Dec 5/);
-    assert.ok(screen.getByText('Charged'));
+    await screen.findByText(/^Last charged Dec 5, /);
   });
 
   it('draws no estimate before there is a pace', async () => {
     show(history({ daysLeft: null }));
 
-    await screen.findByText('61%', { selector: 'strong' });
+    await screen.findByText('61.0%', { selector: 'strong' });
     assert.equal(screen.queryByText(/^Estimate/), null);
   });
 
-  it('promises no number of days before there is a pace', async () => {
+  it('says when it is too soon for a number of days', async () => {
     show(history({ daysLeft: null }));
 
-    await screen.findByText(
-      'Days left will show after a few days and a 5% drop',
+    const note = await screen.findByText(/^Too soon to say/);
+    assert.equal(note.closest('details'), null);
+  });
+
+  it('says to charge a nearly empty battery whose pace is unknown', async () => {
+    show(
+      history({
+        daysLeft: null,
+        latest: { at: '2026-12-21T10:00:00.000Z', volts: 3.4, percent: 9.6 },
+      }),
     );
+
+    await screen.findByText('Charge it now');
+    assert.equal(screen.queryByText('Too soon to estimate'), null);
+  });
+
+  it('says to charge a box that ran flat and went silent', async () => {
+    show(
+      history({
+        daysLeft: null,
+        silentSince: '2026-12-10T10:00:00.000Z',
+        latest: { at: '2026-12-10T10:00:00.000Z', volts: 3.3, percent: 3 },
+      }),
+    );
+    await screen.findByText(/^Charge it now\. No reading since .*Dec/);
+  });
+
+  it('goes by the level it shows', async () => {
+    show(
+      history({
+        daysLeft: null,
+        latest: { at: '2026-12-21T10:00:00.000Z', volts: 3.5, percent: 10.04 },
+      }),
+    );
+    await screen.findByText('Charge it now');
   });
 
   it('says when a silent box was last read, and when to charge now', async () => {
@@ -138,6 +232,13 @@ describe('BatteryHistoryCard', () => {
 
     await screen.findByText('No battery readings yet');
     assert.equal(screen.queryAllByRole('img').length, 0);
+  });
+
+  it('offers no ranges while they would all show the same', async () => {
+    show(history({ from: '2026-12-20T10:00:00.000Z' }));
+
+    await screen.findByText('61.0%', { selector: 'strong' });
+    assert.equal(screen.queryByRole('radio', { name: '7 days' }), null);
   });
 
   it('asks for the span that is picked', async () => {

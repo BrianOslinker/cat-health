@@ -64,3 +64,21 @@ export function byDay(
 /** The colour a box is drawn in. */
 export const boxColor = ({ tone }: WeighBox) =>
   tone === null ? 'var(--color-text-muted)' : BOX_COLORS[tone];
+
+/**
+ * The middle weight of a day, and the box it is from: null when it lies between
+ * the weights of two boxes. An empty day has none.
+ */
+export function middleOf(
+  weighIns: readonly WeighInDTO[],
+): { grams: number; box: string | null } | null {
+  const sorted = [...weighIns].sort((a, b) => a.weight_g - b.weight_g);
+  const middle = (sorted.length - 1) / 2;
+  const low = sorted.at(Math.floor(middle));
+  const high = sorted.at(Math.ceil(middle));
+  if (!low || !high) return null;
+  return {
+    grams: (low.weight_g + high.weight_g) / 2,
+    box: boxKey(low) === boxKey(high) ? boxKey(low) : null,
+  };
+}

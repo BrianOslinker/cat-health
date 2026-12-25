@@ -50,6 +50,11 @@ export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
     quantity: 'signal_strength',
   },
   battery_voltage: { role: 'hardware', accumulation: 'level' },
+  scale_missed_checks: {
+    role: 'hardware',
+    accumulation: 'since_reset',
+    quantity: 'count',
+  },
   firmware: { role: 'hardware' },
   sleep: { role: 'hardware' },
   recognition: { role: 'reading' },

@@ -1,24 +1,21 @@
 import * as React from 'react';
 import { format, getDate, isSameDay, startOfWeek, type Locale } from 'date-fns';
-import type {
-  LitterboxTrendsResponseDTO,
-  LitterboxUseEliminationType,
-} from 'shared';
+import type { LitterboxTrendsResponseDTO } from 'shared';
 import LitterboxDotGrid, {
   type LitterboxDotGridColumn,
   type LitterboxDotGridColumnFooterVariant,
-  type LitterboxDotGridDot,
 } from './LitterboxDotGrid';
+import type { LitterMarkKind } from './LitterMark';
+import { visitMarks } from './visitMarks';
 import { parseCalendarDate } from '@/lib/utils';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 
-type DotType = LitterboxDotGridDot['type'];
-
-const DOT_PRIORITY: Record<DotType, number> = {
+const DOT_PRIORITY: Record<LitterMarkKind, number> = {
   unknown: 0,
-  defecation: 1,
-  urination: 2,
-  no_elimination: 3,
+  poop: 1,
+  pee: 2,
+  small: 3,
+  nothing: 4,
 };
 
 function getColumnFooterLabel(
@@ -45,30 +42,17 @@ function getColumnFooterLabel(
   };
 }
 
-function toDots(event: {
-  type: LitterboxUseEliminationType;
-  straining?: boolean;
-}): LitterboxDotGridDot[] {
-  if (event.type === 'both') {
-    return [
-      { type: 'urination', straining: event.straining },
-      { type: 'defecation', straining: event.straining },
-    ];
-  }
-
-  return [{ type: event.type, straining: event.straining }];
-}
-
 function createLitterboxDotColumns(
   days: LitterboxTrendsResponseDTO['days'],
   showColumnLabels: boolean,
   locale: Locale,
   timezone: string,
   formatDateLabel: (date: Date, style?: 'short' | 'medium') => string,
+  boxesChangedOn: string | null,
 ): LitterboxDotGridColumn[] {
   return days.map((day) => {
-    const dots = day.events.flatMap(toDots);
-    dots.sort((a, b) => DOT_PRIORITY[a.type] - DOT_PRIORITY[b.type]);
+    const dots = day.events.flatMap(visitMarks);
+    dots.sort((a, b) => DOT_PRIORITY[a.kind] - DOT_PRIORITY[b.kind]);
     const date = parseCalendarDate(day.date, timezone);
 
     return {
@@ -76,6 +60,7 @@ function createLitterboxDotColumns(
       label: `${formatDateLabel(date, 'medium')}: ${dots.length} visits`,
       dots,
       tracked: day.tracked,
+      boxesChanged: day.date === boxesChangedOn,
       ...(showColumnLabels
         ? { footer: getColumnFooterLabel(date, locale) }
         : {}),
@@ -89,28 +74,42 @@ interface LitterboxTrendGridProps extends Omit<
 > {
   days: LitterboxTrendsResponseDTO['days'];
   showColumnLabels?: boolean;
+  /** The day another box joined, or null. */
+  boxesChangedOn?: string | null;
   locale?: Locale;
 }
 
 const LitterboxTrendGrid = React.forwardRef<
   HTMLDivElement,
   LitterboxTrendGridProps
->(({ days, showColumnLabels = false, locale: localeProp, ...props }, ref) => {
-  const { dateFnsLocale, formatDate, timezone } = useFormatters();
-  const locale = localeProp ?? dateFnsLocale;
-  const columns = React.useMemo(
-    () =>
-      createLitterboxDotColumns(
-        days,
-        showColumnLabels,
-        locale,
-        timezone,
-        (date, style) => formatDate(date, style ?? 'medium'),
-      ),
-    [days, formatDate, locale, showColumnLabels, timezone],
-  );
-  return <LitterboxDotGrid ref={ref} columns={columns} {...props} />;
-});
+>(
+  (
+    {
+      days,
+      showColumnLabels = false,
+      boxesChangedOn = null,
+      locale: localeProp,
+      ...props
+    },
+    ref,
+  ) => {
+    const { dateFnsLocale, formatDate, timezone } = useFormatters();
+    const locale = localeProp ?? dateFnsLocale;
+    const columns = React.useMemo(
+      () =>
+        createLitterboxDotColumns(
+          days,
+          showColumnLabels,
+          locale,
+          timezone,
+          (date, style) => formatDate(date, style ?? 'medium'),
+          boxesChangedOn,
+        ),
+      [boxesChangedOn, days, formatDate, locale, showColumnLabels, timezone],
+    );
+    return <LitterboxDotGrid ref={ref} columns={columns} {...props} />;
+  },
+);
 
 LitterboxTrendGrid.displayName = 'LitterboxTrendGrid';
 

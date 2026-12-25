@@ -40,6 +40,8 @@ export const BoxCheckInSchema = Type.Object({
   ota_reason: orNull(Type.String()),
   battery_v: Type.Optional(orNull(Type.Number())),
   battery_pct: Type.Optional(orNull(Type.Number())),
+  /** The gauge's own % an hour, in steps of 0.2; above zero is charging. */
+  battery_rate: Type.Optional(orNull(Type.Number())),
   /** Wi-Fi strength in dBm. */
   rssi: Type.Optional(orNull(Type.Number())),
   /** Wake totals, kept with each battery reading. */
@@ -73,6 +75,24 @@ export const BoxCheckInSchema = Type.Object({
   deep_clean_due: Type.Optional(orNull(Type.Number())),
   /** Days between deep cleans. */
   deep_clean_days: Type.Optional(orNull(Type.Number())),
+  /** The cats by name, and what the box takes them to weigh. */
+  cat1: Type.Optional(orNull(Type.String())),
+  cat1_kg: Type.Optional(orNull(Type.Number())),
+  cat2: Type.Optional(orNull(Type.String())),
+  cat2_kg: Type.Optional(orNull(Type.Number())),
+  /** All that stood on the scale. */
+  scale_kg: Type.Optional(orNull(Type.Number())),
+  /** Its Empty Box Weight, null while not set, and Lid Weight, 0 for no lid. */
+  box_g: Type.Optional(orNull(Type.Number())),
+  lid_g: Type.Optional(orNull(Type.Number())),
+  /**
+   * The last orders the box dealt with, and what came of them. Absent from
+   * firmware that takes none. Results are open words, as `ota_result` is.
+   */
+  set_id: Type.Optional(orNull(Type.String())),
+  set_result: Type.Optional(orNull(Type.String())),
+  clean_id: Type.Optional(orNull(Type.String())),
+  clean_result: Type.Optional(orNull(Type.String())),
 });
 export type BoxCheckIn = Static<typeof BoxCheckInSchema>;
 

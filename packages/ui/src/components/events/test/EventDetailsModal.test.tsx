@@ -419,7 +419,7 @@ describe('EventDetailsModal', () => {
     assert.match(dialog.textContent ?? '', /45\s*s\s*In the box/);
     /* What the visit was is a reading in its own right, not a clause trailing
        the time and place. */
-    assert.match(dialog.textContent ?? '', /Urination\s*Type/);
+    assert.match(dialog.textContent ?? '', /Pee\s*Type/);
   });
 
   it('keeps quiet about straining while there is none', async () => {
@@ -862,7 +862,7 @@ describe('EventDetailsModal', () => {
     const form = await openEditForm(user);
     /* The same picker the cat field uses: one form, one language. */
     await user.click(within(form).getByRole('combobox', { name: 'Type' }));
-    await user.click(screen.getByRole('option', { name: 'Defecation' }));
+    await user.click(screen.getByRole('option', { name: 'Poop' }));
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => assert.equal(writes().length, 1));
@@ -914,7 +914,7 @@ describe('EventDetailsModal', () => {
 
     const form = await openEditForm(user);
     await user.click(within(form).getByRole('combobox', { name: 'Type' }));
-    await user.click(screen.getByRole('option', { name: 'Defecation' }));
+    await user.click(screen.getByRole('option', { name: 'Poop' }));
 
     assert.equal(
       within(form).queryByRole('switch', {

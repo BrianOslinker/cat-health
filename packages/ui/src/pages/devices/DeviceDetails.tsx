@@ -91,8 +91,8 @@ const DeviceDetails: React.FC = () => {
     );
   }
 
-  const visibleTabs = getDeviceDetailsTabs(device);
   const askedTab = new URLSearchParams(location.search).get('tab');
+  const visibleTabs = getDeviceDetailsTabs(device, askedTab);
   const effectiveTab =
     visibleTabs.find((tabId) => tabId === askedTab) ?? 'overview';
 
@@ -215,6 +215,7 @@ const DeviceDetails: React.FC = () => {
                 key={device.id}
                 device={device}
                 onDirtyChange={setSettingsDirty}
+                onAddCamera={() => handleTabChange('camera')}
               />
             </div>
           </TabsContent>

@@ -1,13 +1,12 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
-import { DOT_COLORS, type LitterboxDotType } from './litterboxDotColors';
+import LitterMark from './LitterMark';
+import type { VisitMark } from './visitMarks';
 import './LitterboxDotGrid.css';
 
 export type LitterboxDotGridColumnFooterVariant = 'dow' | 'date' | 'month';
 
-export interface LitterboxDotGridDot {
-  type: LitterboxDotType;
-  straining?: boolean;
+export interface LitterboxDotGridDot extends VisitMark {
   label?: string;
 }
 
@@ -16,6 +15,8 @@ export interface LitterboxDotGridColumn {
   label?: string;
   dots: LitterboxDotGridDot[];
   tracked?: boolean;
+  /** Another box joined on this day. */
+  boxesChanged?: boolean;
   overflowCount?: number;
   footer?: {
     text: string;
@@ -69,7 +70,9 @@ const LitterboxDotGrid = React.forwardRef<
           return (
             <ColumnElement
               key={column.key}
-              className={cn('litterbox-dot-grid-column')}
+              className={cn('litterbox-dot-grid-column', {
+                'boxes-changed': column.boxesChanged,
+              })}
               {...(isInteractive ? { type: 'button' as const } : {})}
               aria-label={column.label}
               onClick={() => onColumnClick?.(column)}
@@ -86,12 +89,7 @@ const LitterboxDotGrid = React.forwardRef<
                         key={dotIndex}
                         className="litterbox-dot-grid-dot-wrap"
                       >
-                        <span
-                          className={cn('litterbox-dot-grid-dot', {
-                            'litterbox-dot-grid-dot--straining': dot.straining,
-                          })}
-                          style={{ backgroundColor: DOT_COLORS[dot.type] }}
-                        />
+                        <LitterMark kind={dot.kind} isRinged={dot.isRinged} />
                         {isTopDot && hiddenCount > 0 && (
                           <span className="litterbox-dot-grid-overflow">
                             +{hiddenCount}

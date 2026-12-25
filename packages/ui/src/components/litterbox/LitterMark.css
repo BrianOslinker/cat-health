@@ -1,0 +1,46 @@
+/* A chart sizes its marks with `--litter-mark-size`. */
+.litter-mark {
+  --litter-pee-ink: color-mix(
+    in srgb,
+    var(--color-litterbox-urination) var(--glyph-ink),
+    var(--color-text)
+  );
+  --litter-poop-ink: color-mix(
+    in srgb,
+    var(--color-litterbox-defecation) var(--glyph-ink),
+    var(--color-text)
+  );
+
+  display: block;
+  flex: none;
+  width: var(--litter-mark-size, 0.75rem);
+  height: var(--litter-mark-size, 0.75rem);
+  border: 2px solid var(--litter-pee-ink);
+  border-radius: var(--radius-full);
+  background: var(--color-litterbox-urination);
+
+  &.poop {
+    border-color: var(--litter-poop-ink);
+    border-radius: var(--radius-sm);
+    background: var(--color-litterbox-defecation);
+  }
+
+  &.small {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  &.nothing {
+    border-color: var(--color-text-muted);
+    background: transparent;
+  }
+
+  &.unknown {
+    border-color: var(--color-text-light);
+    background: var(--color-border);
+  }
+
+  &.ringed {
+    box-shadow: 0 0 0 2px var(--color-error);
+  }
+}

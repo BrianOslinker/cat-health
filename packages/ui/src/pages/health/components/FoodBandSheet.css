@@ -18,6 +18,11 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .food-band-sheet-link {
+    font-size: var(--text-sm);
+    color: var(--color-primary);
+  }
+
   .food-band-sheet-unit {
     font-size: var(--text-sm);
     color: var(--color-text-light);

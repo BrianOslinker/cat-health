@@ -1,13 +1,7 @@
 import { DEVICE_SIGNAL_KEYS, type DeviceSignal, type EntityDTO } from 'shared';
 import type { TranslationKey } from '@/lib/translationKey';
-import { ELIMINATION_LABEL_KEYS } from './eventLabels.ts';
 
-export type LitterboxGroupId =
-  | 'scale'
-  | 'cats'
-  | 'last_visit'
-  | 'box'
-  | 'sensors';
+export type LitterboxGroupId = 'scale' | 'box' | 'sensors';
 
 export interface LitterboxEntityGroup {
   id: LitterboxGroupId;
@@ -15,10 +9,7 @@ export interface LitterboxEntityGroup {
 }
 
 /** The box's readings by the names its firmware gives them, in reading order. */
-const GROUP_NAMES: Record<
-  Exclude<LitterboxGroupId, 'cats'>,
-  readonly string[]
-> = {
+const GROUP_NAMES: Record<LitterboxGroupId, readonly string[]> = {
   scale: [
     'Scale Problem',
     'Box State',
@@ -26,13 +17,6 @@ const GROUP_NAMES: Record<
     'Calibration Last Performed',
     'Measured Box Weight',
     'Scale Noise',
-    'Scale Noise Test',
-  ],
-  last_visit: [
-    'Elimination Type',
-    'Event Duration',
-    'Elimination Std Dev',
-    'Still Stretch',
   ],
   box: [
     'State Machine',
@@ -43,28 +27,35 @@ const GROUP_NAMES: Record<
     'Litter Added',
     'Deep Clean Timer',
     'Deep Clean Due',
+  ],
+  sensors: [
+    'Raw Weight',
+    'Unfiltered Weight',
+    'Tared Weight',
+    'Analog sensor value',
     'Occupancy',
     'Vibration',
     'Activity',
     'Cat Event',
-  ],
-  sensors: [
-    'Calibration Step',
+    'Elimination Std Dev',
+    'Still Stretch',
     'Minimum Still Limit',
-    'Tared Weight',
-    'Raw Weight',
-    'Unfiltered Weight',
-    'Analog sensor value',
   ],
 };
 
-/** Each cat has these readings, named after her, and what each is called here. */
-const CAT_READINGS: ReadonlyMap<string, TranslationKey> = new Map([
-  ['Weight', 'devices.litterbox_page.cat_weight'],
-  ['Daily Visits', 'devices.litterbox_page.cat_visits'],
-  ['Daily Pee', 'devices.litterbox_page.cat_pees'],
-  ['Daily Poops', 'devices.litterbox_page.cat_poops'],
+/**
+ * Readings another part of the box's pages gives: the last visit, as the app
+ * judged it, and where the box's setup stands.
+ */
+const GIVEN_ELSEWHERE: ReadonlySet<string> = new Set([
+  'Elimination Type',
+  'Event Duration',
+  'Calibration Step',
+  'Scale Noise Test',
 ]);
+
+/** Each cat has these readings, named after her; the app keeps its own. */
+const CAT_READINGS = ['Weight', 'Daily Visits', 'Daily Pee', 'Daily Poops'];
 
 /** Plain names for readings whose own name is the firmware's. */
 const LABELS: ReadonlyMap<string, TranslationKey> = new Map([
@@ -78,13 +69,14 @@ const LABELS: ReadonlyMap<string, TranslationKey> = new Map([
   ['Deep Clean Due', 'devices.litterbox_page.label_deep_clean'],
   ['Occupancy', 'devices.litterbox_page.label_occupancy'],
   ['Cat Event', 'devices.litterbox_page.label_cat_event'],
-  ['Elimination Type', 'devices.litterbox_page.label_result'],
-  ['Event Duration', 'devices.litterbox_page.label_duration'],
   ['Elimination Std Dev', 'devices.litterbox_page.label_wobble'],
   ['Scale Problem', 'devices.litterbox_page.label_scale_problem'],
   ['Zero Drift', 'devices.litterbox_page.label_zero_drift'],
   ['Calibration Last Performed', 'devices.litterbox_page.label_calibrated'],
   ['Measured Box Weight', 'devices.litterbox_page.label_box_weight'],
+  ['Scale Noise', 'devices.litterbox_page.label_scale_noise'],
+  ['Uptime', 'devices.litterbox_page.label_uptime'],
+  ['Reset Reason', 'devices.litterbox_page.label_reset_reason'],
   ['Analog sensor value', 'devices.litterbox_page.label_raw_sensor'],
 ]);
 
@@ -114,14 +106,9 @@ export const catsIn = (entities: readonly EntityDTO[]): string[] =>
     name.endsWith(' Daily Visits') ? name.replace(/ Daily Visits$/, '') : [],
   );
 
-const ELIMINATION_WORDS: ReadonlyMap<string, TranslationKey> = new Map(
-  Object.entries(ELIMINATION_LABEL_KEYS),
-);
-
 /** What a reading's raw words mean, by the reading's name. */
 const WORDS: ReadonlyMap<string, ReadonlyMap<string, TranslationKey>> = new Map(
   [
-    ['Elimination Type', ELIMINATION_WORDS],
     [
       'State Machine',
       new Map<string, TranslationKey>([
@@ -157,17 +144,19 @@ export function litterboxWord(
 }
 
 /** A plain name for a reading, or null when its own will do. */
-export function litterboxLabel(
-  entity: EntityDTO,
-  entities: readonly EntityDTO[],
-): { key: TranslationKey; cat?: string } | null {
-  const own = LABELS.get(entity.name);
-  if (own) return { key: own };
-  const cat = catsIn(entities).find((name) =>
-    entity.name.startsWith(`${name} `),
+export const litterboxLabel = ({ name }: EntityDTO): TranslationKey | null =>
+  LABELS.get(name) ?? null;
+
+/** The readings no other part of the box's pages gives. */
+export function beyondCards(entities: readonly EntityDTO[]): EntityDTO[] {
+  const ofCats = new Set(
+    catsIn(entities).flatMap((cat) =>
+      CAT_READINGS.map((reading) => `${cat} ${reading}`),
+    ),
   );
-  const key = cat && CAT_READINGS.get(entity.name.slice(cat.length + 1));
-  return key ? { key, cat } : null;
+  return entities.filter(
+    ({ name }) => !GIVEN_ELSEWHERE.has(name) && !ofCats.has(name),
+  );
 }
 
 /**
@@ -182,15 +171,6 @@ export function groupLitterboxEntities(entities: readonly EntityDTO[]): {
     names.flatMap((name) => entities.filter((entity) => entity.name === name));
   const groups: LitterboxEntityGroup[] = [
     { id: 'scale', entities: named(GROUP_NAMES.scale) },
-    {
-      id: 'cats',
-      entities: named(
-        catsIn(entities).flatMap((cat) =>
-          [...CAT_READINGS.keys()].map((reading) => `${cat} ${reading}`),
-        ),
-      ),
-    },
-    { id: 'last_visit', entities: named(GROUP_NAMES.last_visit) },
     { id: 'box', entities: named(GROUP_NAMES.box) },
     { id: 'sensors', entities: named(GROUP_NAMES.sensors) },
   ];

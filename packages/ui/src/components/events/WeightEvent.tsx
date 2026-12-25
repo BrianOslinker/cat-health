@@ -14,7 +14,7 @@ const WeightEvent: React.FC<EventComponentProps> = (props) => {
       {...props}
       icon={<Weight aria-hidden />}
       iconColor="var(--color-primary)"
-      value={`${weightData.weight}g`}
+      value={`${weightData.weight} g`}
       valueVariant="primary"
       title={t('overview.weight_recorded')}
     />

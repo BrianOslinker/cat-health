@@ -10,7 +10,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-2xs) var(--space-sm);
-    margin: var(--space-md) 0;
+    margin: 0 0 var(--space-md);
 
     strong {
       font-size: var(--text-3xl);
@@ -19,20 +19,19 @@
   }
 
   .battery-history-card-reading {
-    margin: 0 0 var(--space-md);
+    margin: var(--space-md) 0 var(--space-sm);
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
     color: var(--color-text-light);
   }
 
   .battery-history-card-chart {
-    .chart-legend {
-      margin-top: var(--space-sm);
+    .time-line-chart {
+      height: 11rem;
     }
 
-    .battery-history-card-note {
-      margin: var(--space-sm) 0 0;
-      font-size: var(--text-sm);
+    .chart-legend {
+      margin-top: var(--space-sm);
     }
   }
 
@@ -41,18 +40,28 @@
     border-top: 3px dotted var(--color-primary);
   }
 
-  .battery-history-card-details {
-    margin-top: var(--space-md);
+  .card > .fold {
+    margin: 0 calc(-1 * var(--card-padding)) calc(-1 * var(--card-padding));
+    border-top: 1px solid var(--color-border);
+  }
 
-    summary {
-      cursor: pointer;
-      font-size: var(--text-sm);
+  .battery-history-card-wakes {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+
+    th {
+      padding: var(--space-2xs) 0;
+      font-weight: inherit;
+      text-align: start;
       color: var(--color-text-light);
     }
 
-    h3 {
-      margin: var(--space-md) 0;
-      font-size: var(--text-sm);
+    td,
+    thead th:not(:first-child) {
+      padding-inline-start: var(--space-sm);
+      text-align: end;
     }
   }
 

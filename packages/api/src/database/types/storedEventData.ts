@@ -231,6 +231,8 @@ export const StoredLitterboxUseSchema = Type.Object({
   ),
   /** Nothing as heavy as a cat was held on the scale. */
   below_cat_weight: Type.Optional(Type.Literal(true)),
+  /** A person deleted the weight measured during the visit. */
+  cat_weight_removed: Type.Optional(Type.Literal(true)),
   analysis: Type.Optional(StoredLitterboxAnalysisRecordSchema),
   /** The device had no clock, so the time is worked out from the arrival. */
   time_uncertain: Type.Optional(Type.Literal(true)),

@@ -4,8 +4,10 @@ import { Cat } from 'lucide-react';
 import { Callout } from '@/components/ui/Callout';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { formatCalendarDate } from '@/lib/utils';
+import { ScaleRepair } from './ScaleRepair';
 
 interface LitterboxStatusLineProps {
+  deviceId: number;
   offline: boolean;
   lastSeen: string | null;
   scaleFault: boolean;
@@ -15,6 +17,7 @@ interface LitterboxStatusLineProps {
 
 /** The one thing to know before reading the page; nothing when all is well. */
 export const LitterboxStatusLine: React.FC<LitterboxStatusLineProps> = ({
+  deviceId,
   offline,
   lastSeen,
   scaleFault,
@@ -44,19 +47,12 @@ export const LitterboxStatusLine: React.FC<LitterboxStatusLineProps> = ({
   if (scaleFault) {
     return <Callout>{t('devices.litterbox_page.scale_fault')}</Callout>;
   }
-  if (scaleUnsteady) {
-    return (
-      <Callout tone="warning">
-        {t('devices.litterbox_page.scale_unsteady')}
-      </Callout>
-    );
-  }
-  if (catInside) {
+  if (catInside && !scaleUnsteady) {
     return (
       <Callout tone="info" icon={<Cat size={18} />}>
         {t('devices.litterbox_page.cat_inside')}
       </Callout>
     );
   }
-  return null;
+  return <ScaleRepair deviceId={deviceId} scaleUnsteady={scaleUnsteady} />;
 };

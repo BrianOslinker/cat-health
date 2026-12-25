@@ -9,6 +9,7 @@ import { LabelValueRows } from '@/components/ui/LabelValueRows';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { signalLabelKey } from '@/lib/attentionLabel';
 import {
+  isOverfull,
   rankLitterboxContents,
   type RankedSignal,
 } from '@/lib/deviceSignalRanking';
@@ -43,7 +44,11 @@ export const LitterCard: React.FC<LitterCardProps> = ({
           label={t(`devices.attention.${entry.tone}`)}
         />
       )}
-      {t(signalLabelKey(entry))}
+      {t(
+        stale && isOverfull(entry.signal)
+          ? entry.signal.label_key
+          : signalLabelKey(entry),
+      )}
     </>
   );
 
@@ -83,6 +88,11 @@ export const LitterCard: React.FC<LitterCardProps> = ({
         ) : (
           <p className="litter-card-empty">
             {t('devices.signals.no_readings')}
+          </p>
+        )}
+        {!stale && signals.some(isOverfull) && (
+          <p className="litter-card-note">
+            {t('devices.litterbox_page.overfull_help')}
           </p>
         )}
         <LabelValueRows
