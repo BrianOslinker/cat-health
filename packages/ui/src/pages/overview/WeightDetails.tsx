@@ -109,7 +109,7 @@ const WeightDetails: React.FC = () => {
       {status && (
         <>
           <Card>
-            <CardContent>
+            <CardContent className="weight-details-summary">
               {status.latest && (
                 <WeightReading
                   weight={formatWeight(status.latest.weight_g)}

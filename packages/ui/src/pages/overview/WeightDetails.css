@@ -14,13 +14,31 @@
     margin-bottom: 0;
   }
 
-  /* On a wide page the distance would end up far from the dot. */
-  .weight-goal-status {
-    max-width: 28rem;
-  }
-
   .weight-details-goal-button {
     margin-top: var(--space-md);
+  }
+
+  /* Side by side on a wide page, where a bar of the full width would leave the distance far from the dot. */
+  @media (min-width: 1024px) {
+    .weight-details-summary {
+      display: flex;
+      align-items: center;
+      gap: var(--space-5xl);
+
+      .weight-reading {
+        flex: 0 0 16rem;
+      }
+
+      .weight-goal-status {
+        flex: 1;
+        min-width: 0;
+        padding-top: 0;
+      }
+
+      .weight-details-goal-button {
+        margin-top: 0;
+      }
+    }
   }
 
   .weigh-in-list {
