@@ -109,6 +109,7 @@
     font-size: var(--text-lg);
     font-weight: var(--font-semibold);
     line-height: 1.2;
+    color: var(--color-dialog-title);
   }
 
   .dialog-description {

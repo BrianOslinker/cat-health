@@ -5,6 +5,9 @@
   --color-primary-light: #e0e7ff;
   --color-primary-lighter: #c7d2fe;
   --color-primary-lightest: #eef2ff;
+  /* Words in the primary colour, on a surface or on the lightest tint. */
+  --color-primary-text: var(--color-primary);
+  --color-dialog-title: var(--color-primary-dark);
 
   --color-secondary: #12b488;
   --color-secondary-dark: #0e9d74;
@@ -304,6 +307,8 @@
     --color-primary-light: #818cf8;
     --color-primary-lighter: #93c5fd;
     --color-primary-lightest: #3730a3;
+    --color-primary-text: #a5b4fc;
+    --color-dialog-title: var(--color-primary-text);
 
     --color-secondary: #10b981;
     --color-secondary-dark: #059669;
