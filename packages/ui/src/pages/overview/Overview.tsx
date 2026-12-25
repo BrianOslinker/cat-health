@@ -14,7 +14,7 @@ import {
 import PetSelector from '@/components/navigation/PetSelector';
 import {
   PageMainAction,
-  PageMainActionIcon,
+  PageMainActionFab,
 } from '@/components/ui/PageMainAction';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { DateNavigation } from '@/components/ui/DateNavigation';
@@ -92,7 +92,8 @@ const Overview: React.FC = () => {
   /*
    * Logging food is what this page is for, so it belongs in the header rather
    * than wedged into the Journal's own row, where it was elbowing the date
-   * steppers. On a phone the header is the pet strip, and it goes at its end.
+   * steppers. `PageMainActionFab` picks it up on a phone, where the header bar
+   * is the pet strip and there is no actions slot to sit in.
    */
   const logFood = selectedPet ? () => setShowFoodModal(true) : undefined;
 
@@ -120,13 +121,6 @@ const Overview: React.FC = () => {
         />
         <AppHeaderRow>
           <PetSelector variant="mobile" />
-          {logFood ? (
-            <PageMainActionIcon
-              onClick={logFood}
-              icon={Drumstick}
-              label={t('overview.log_food')}
-            />
-          ) : null}
         </AppHeaderRow>
       </AppHeader>
 
@@ -188,6 +182,13 @@ const Overview: React.FC = () => {
           </div>
         </section>
       )}
+      {logFood ? (
+        <PageMainActionFab
+          onClick={logFood}
+          icon={Drumstick}
+          label={t('overview.log_food')}
+        />
+      ) : null}
       {/*
        * Mounted whether or not they are open, because a drawer has to be on
        * screen to animate off it. Unmounting on close — which is what these

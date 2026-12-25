@@ -29,9 +29,7 @@ interface PageMainActionProps {
 /**
  * The one thing a page is for — usually adding, not always — in two mutually
  * exclusive halves: `PageMainAction` sits in the header's actions on desktop,
- * `PageMainActionFab` is a thumb-reachable floating button on mobile. A page
- * whose phone app bar is a row with room at its end puts `PageMainActionIcon`
- * there in place of the FAB, so nothing floats over what the page opens on.
+ * `PageMainActionFab` is a thumb-reachable floating button on mobile.
  *
  * One per page. A page with two of these has no main action, and the FAB half
  * has nowhere to put the second one anyway.
@@ -150,28 +148,9 @@ const PageMainActionFab = React.forwardRef<
 
 PageMainActionFab.displayName = 'PageMainActionFab';
 
-/** The mobile half for the end of an `AppHeaderRow`; see `PageMainAction`. */
-const PageMainActionIcon = React.forwardRef<
-  HTMLButtonElement,
-  Omit<PageMainActionProps, 'to'>
->(({ onClick, label, icon: Icon = Plus, className }, ref) => (
-  <button
-    ref={ref}
-    type="button"
-    onClick={onClick}
-    className={cn('page-main-action-icon', className)}
-    aria-label={label}
-  >
-    <Icon size={20} aria-hidden="true" />
-  </button>
-));
-
-PageMainActionIcon.displayName = 'PageMainActionIcon';
-
 export {
   PageMainAction,
   PageMainActionFab,
-  PageMainActionIcon,
   PageMainActionFabSlot,
   type PageMainActionProps,
 };

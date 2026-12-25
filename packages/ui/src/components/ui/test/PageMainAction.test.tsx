@@ -7,7 +7,6 @@ import { Link } from 'react-router';
 import {
   PageMainActionFab,
   PageMainActionFabSlot,
-  PageMainActionIcon,
 } from '../PageMainAction.tsx';
 import { renderWithProviders } from '@/test/render.tsx';
 
@@ -167,24 +166,5 @@ describe('PageMainActionFab', () => {
 
     const fab = screen.getByRole('link', { name: 'Add device' });
     assert.equal(fab.closest('.page')?.className, 'page');
-  });
-});
-
-describe('PageMainActionIcon', () => {
-  it('stays in the row it is put in and runs the action', async () => {
-    let opened = 0;
-    await renderWithProviders(
-      <Shell>
-        <div data-testid="row">
-          <PageMainActionIcon label="Log food" onClick={() => opened++} />
-        </div>
-      </Shell>,
-      { router: {} },
-    );
-
-    const button = screen.getByRole('button', { name: 'Log food' });
-    assert.equal(button.parentElement, screen.getByTestId('row'));
-    fireEvent.click(button);
-    assert.equal(opened, 1);
   });
 });
