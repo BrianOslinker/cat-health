@@ -8,42 +8,46 @@ export interface LitterBoxRow {
   key: number;
   name: string;
   detail: string;
-  status: { label: string; isFine: boolean };
+  status: LitterBoxStatus;
+}
+
+interface LitterBoxStatus {
+  label: string;
+  isFine: boolean;
 }
 
 interface LitterBoxListProps extends React.ComponentProps<'ul'> {
   boxes: readonly LitterBoxRow[];
-  /** A last row that is not a box: visits still to be sorted out. */
-  children?: React.ReactNode;
 }
 
 /** Whether each box can be trusted, a row apiece. */
 const LitterBoxList = React.forwardRef<HTMLUListElement, LitterBoxListProps>(
-  ({ boxes, children, className, ...props }, ref) => (
+  ({ boxes, className, ...props }, ref) => (
     <ul className={cn('litter-box-list', className)} ref={ref} {...props}>
       {boxes.map((box) => (
         <LitterBoxListRow
           key={box.key}
           name={box.name}
           detail={box.detail}
-          action={
-            <StatusPill variant={box.status.isFine ? 'neutral' : 'warn'}>
-              {box.status.isFine ? (
-                <CircleCheck size={14} aria-hidden="true" />
-              ) : (
-                <TriangleAlert size={14} aria-hidden="true" />
-              )}
-              {box.status.label}
-            </StatusPill>
-          }
+          action={<LitterBoxStatusPill {...box.status} />}
         />
       ))}
-      {children}
     </ul>
   ),
 );
 
 LitterBoxList.displayName = 'LitterBoxList';
+
+/** How one box stands, or all of them together. */
+function LitterBoxStatusPill({ label, isFine }: LitterBoxStatus) {
+  const Icon = isFine ? CircleCheck : TriangleAlert;
+  return (
+    <StatusPill variant={isFine ? 'neutral' : 'warn'}>
+      <Icon size={14} aria-hidden="true" />
+      {label}
+    </StatusPill>
+  );
+}
 
 interface LitterBoxListRowProps {
   name: string;
@@ -63,5 +67,5 @@ function LitterBoxListRow({ name, detail, action }: LitterBoxListRowProps) {
   );
 }
 
-export { LitterBoxListRow, type LitterBoxListProps };
+export { LitterBoxListRow, LitterBoxStatusPill, type LitterBoxListProps };
 export default LitterBoxList;

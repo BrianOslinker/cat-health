@@ -7,7 +7,12 @@ import {
 import { scaleFaultSignal } from '../../../litterbox/scaleFaultSignal.ts';
 import { LitterboxVisitTracker } from '../../../litterbox/LitterboxVisitTracker.ts';
 import type { MqttMessageEvent } from '../../EventBus.ts';
-import type { ProviderDeps, Device } from '../../types.ts';
+import type {
+  CatWeightHolder,
+  Device,
+  HeldCatWeight,
+  ProviderDeps,
+} from '../../types.ts';
 import {
   BaseESPHomeController,
   type ReconnectConfig,
@@ -25,6 +30,12 @@ const SENSORS = {
   SCALE_PROBLEM: 'scale_problem',
 } as const;
 
+const RESET_CLEAN = 'reset_clean';
+/** The box waits up to 10 s to be still before it acts on the button. */
+const RESET_WITHIN_MS = 30_000;
+
+const DAILY_VISITS = ' Daily Visits';
+
 /** The device publishes its visit record on this topic under its node. */
 const VISIT_RECORD_TOPIC = 'visit/last';
 
@@ -36,8 +47,13 @@ const TUNING: ReconnectConfig = {
   connectTimeoutMs: 20000,
 };
 
-export class LitterboxController extends BaseESPHomeController {
+export class LitterboxController
+  extends BaseESPHomeController
+  implements CatWeightHolder
+{
   private readonly visits: LitterboxVisitTracker;
+  /** When the app pressed Reset Clean, until the box has acted on it. */
+  private resetAskedAtMs: number | null = null;
   private readonly onMqttMessage = (event: MqttMessageEvent) =>
     this.handleMqttMessage(event);
 
@@ -84,7 +100,36 @@ export class LitterboxController extends BaseESPHomeController {
 
   protected onEntitiesReceived(): void {}
 
+  protected buttonPressed(objectId: string): void {
+    if (objectId === RESET_CLEAN) this.resetAskedAtMs = Date.now();
+  }
+
+  /** The box ignores the button while it moves, so only its zeros say it was a scoop. */
+  private noticeReset(key: number): void {
+    const askedAtMs = this.resetAskedAtMs;
+    if (askedAtMs === null) return;
+    if (Date.now() - askedAtMs > RESET_WITHIN_MS) {
+      this.resetAskedAtMs = null;
+      return;
+    }
+    const isCounter =
+      key === this.getEntityKey(SENSORS.WASTE_WEIGHT) ||
+      key === this.getEntityKey(SENSORS.VISITS);
+    if (
+      !isCounter ||
+      this.sensorNumber(SENSORS.WASTE_WEIGHT) !== 0 ||
+      this.sensorNumber(SENSORS.VISITS) !== 0
+    ) {
+      return;
+    }
+    this.resetAskedAtMs = null;
+    this.visits.recordToldScoop(new Date(askedAtMs)).catch((error) => {
+      console.error('[Litterbox] scoop told by hand not recorded', error);
+    });
+  }
+
   protected handleSensorUpdate(key: number, state: unknown): void {
+    this.noticeReset(key);
     const activityKey = this.getEntityKey(SENSORS.ACTIVITY);
     if (activityKey !== null && key === activityKey) {
       const isActive = state === true || state === 1;
@@ -146,6 +191,25 @@ export class LitterboxController extends BaseESPHomeController {
         error,
       );
     }
+  }
+
+  /**
+   * The firmware has a visit count for each cat, listed in the order
+   * `set_cat_weight` numbers them. Whether a cat is inside, the roster says.
+   */
+  heldCatWeights(): HeldCatWeight[] {
+    const entities = [...this.entityDefinitions.values()];
+    return entities
+      .filter(({ name }) => name.endsWith(DAILY_VISITS))
+      .map((visits, index) => {
+        const name = visits.name.slice(0, -DAILY_VISITS.length);
+        const weight = entities.find(
+          (entity) => entity.name === `${name} Weight`,
+        );
+        const kg = weight && this.sensorValues.get(weight.key);
+        const isSet = typeof kg === 'number' && Number.isFinite(kg) && kg > 0;
+        return { slot: index + 1, name, grams: isSet ? kg * 1000 : null };
+      });
   }
 
   getSignals(): DeviceSignal[] {

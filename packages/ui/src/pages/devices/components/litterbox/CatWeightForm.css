@@ -1,0 +1,22 @@
+.cat-weight-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+
+  p {
+    margin: 0;
+    color: var(--color-text-light);
+  }
+
+  /* The cat must be easy to pick right: as tall as the dialog's buttons. */
+  .segmented-control .button {
+    --button-height: var(--control-height-md);
+    --button-padding-inline: var(--space-md);
+    --button-font-size: var(--text-sm);
+  }
+
+  /* Hidden, a screen reader would not hear it fill; so only its gap goes. */
+  .cat-weight-form-warning:empty {
+    margin-top: calc(-1 * var(--space-md));
+  }
+}

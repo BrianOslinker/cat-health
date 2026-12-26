@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ActionControl, RunDeviceActionRequestDTO } from 'shared';
 import { Button } from '@/components/ui/Button';
+import { Callout } from '@/components/ui/Callout';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useRunDeviceAction } from '@/hooks/queries/deviceQueries';
 import { deviceWriteErrorMessage } from '@/lib/deviceControlErrors';
@@ -25,6 +26,8 @@ interface BoxCommandProps {
   /** What the command changes, as it stands. */
   current?: React.ReactNode;
   question: string;
+  /** What it was asked for, to name in what came of it. */
+  subject?: string;
   explanation?: string;
   confirmLabel: string;
   args?: RunDeviceActionRequestDTO;
@@ -34,6 +37,8 @@ interface BoxCommandProps {
   /** What the box has to be told first; the command is not sent if it fails. */
   before?: () => Promise<unknown>;
   disabled: boolean;
+  /** Draws the button as a link, for what is seldom needed. */
+  quiet?: boolean;
   /**
    * The reading that shows the box did as asked, since it ignores a press while
    * it moves and says nothing. Without one, the command only reports being sent.
@@ -50,6 +55,7 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
   label,
   current,
   question,
+  subject,
   explanation,
   confirmLabel,
   args = {},
@@ -57,6 +63,7 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
   onOpen,
   before = () => Promise.resolve(),
   disabled,
+  quiet = false,
   proof,
   children,
 }) => {
@@ -64,6 +71,8 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
   const run = useRunDeviceAction(deviceId);
   const [isAsking, setIsAsking] = React.useState(false);
   const [phase, setPhase] = React.useState<Phase>({ kind: 'idle' });
+  // Kept from when it was sent, since another may be picked before the answer is read.
+  const [sentFor, setSentFor] = React.useState<string>();
   const isSending = phase.kind === 'sending';
 
   if (phase.kind === 'sending' && proof?.isDone(phase.before)) {
@@ -82,6 +91,7 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
   const send = () => {
     if (!isReady()) return;
     setIsAsking(false);
+    setSentFor(subject);
     setPhase({ kind: 'sending', before: proof?.reading });
     before()
       .then(() => run.mutateAsync({ key: action.key, args }))
@@ -100,20 +110,27 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
       );
   };
 
+  const named = (outcome: string) =>
+    sentFor ? `${sentFor}: ${outcome}` : outcome;
+
   const outcome = () => {
     switch (phase.kind) {
       case 'idle':
+      case 'failed':
         return null;
       case 'sending':
-        return t('devices.controls.pending');
+        return named(t('devices.controls.pending'));
       case 'sent':
-        return t('devices.litterbox_page.command_sent');
+        return named(t('devices.litterbox_page.command_sent'));
       case 'done':
-        return t('devices.litterbox_page.command_done');
+        return named(t('devices.litterbox_page.command_done'));
       case 'ignored':
-        return t('devices.litterbox_page.command_ignored');
-      case 'failed':
-        return phase.message;
+        return (
+          <Callout
+            tone="warning"
+            message={named(t('devices.litterbox_page.command_ignored'))}
+          />
+        );
     }
   };
 
@@ -121,7 +138,7 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
     <div className="box-command">
       <Button
         type="button"
-        variant="outline"
+        variant={quiet ? 'ghost' : 'outline'}
         disabled={disabled || !action.available || isSending}
         onClick={() => {
           onOpen?.();
@@ -131,7 +148,12 @@ export const BoxCommand: React.FC<BoxCommandProps> = ({
         {label}
       </Button>
       {current && <span className="box-command-current">{current}</span>}
-      <p role="status">{outcome()}</p>
+      <div className="box-command-outcome" role="status">
+        {outcome()}
+      </div>
+      {phase.kind === 'failed' && (
+        <Callout tone="error" message={named(phase.message)} />
+      )}
       <ConfirmDialog
         open={isAsking}
         title={question}

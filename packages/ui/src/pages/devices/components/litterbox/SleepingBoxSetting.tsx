@@ -28,6 +28,10 @@ interface SleepingBoxSettingProps {
   /** Said when there is nothing to say about a change. */
   hint?: string;
   disabled?: boolean;
+  /** Says a number its own way. */
+  textOf?: (number: number | null) => string;
+  /** Shows it without a way to type another. */
+  readOnly?: boolean;
   /** Another way to set it, next to typing it. */
   children?: React.ReactNode;
 }
@@ -42,6 +46,8 @@ export const SleepingBoxSetting: React.FC<SleepingBoxSettingProps> = ({
   explanation,
   hint,
   disabled,
+  textOf: ownText,
+  readOnly = false,
   children,
 }) => {
   const { t } = useTranslation();
@@ -56,10 +62,12 @@ export const SleepingBoxSetting: React.FC<SleepingBoxSettingProps> = ({
     ...BOX_SETTING_LIMITS[setting],
     unit: isDays ? undefined : unitOf(setting),
   };
-  const textOf = (number: number | null) =>
-    isDays && number !== null
+  const textOf = (number: number | null) => {
+    if (ownText) return ownText(number);
+    return isDays && number !== null
       ? t('devices.litterbox_page.every_days', { count: number })
       : settingText({ type, value: number });
+  };
 
   const order = orders.settings;
   const asked = order?.values[setting];
@@ -96,18 +104,20 @@ export const SleepingBoxSetting: React.FC<SleepingBoxSettingProps> = ({
           {t('box_orders.take_back')}
         </Button>
       )}
-      <NumberEdit
-        setting={{ type, value: waits ? asked : value }}
-        label={label}
-        explanation={explanation}
-        disabled={disabled}
-        isSaving={change.isPending}
-        failure={failure}
-        onOpen={() => change.reset()}
-        onSave={(next, close) =>
-          change.mutate({ [setting]: next }, { onSuccess: close })
-        }
-      />
+      {!readOnly && (
+        <NumberEdit
+          setting={{ type, value: waits ? asked : value }}
+          label={label}
+          explanation={explanation}
+          disabled={disabled}
+          isSaving={change.isPending}
+          failure={failure}
+          onOpen={() => change.reset()}
+          onSave={(next, close) =>
+            change.mutate({ [setting]: next }, { onSuccess: close })
+          }
+        />
+      )}
       {children}
     </BoxSettingRow>
   );

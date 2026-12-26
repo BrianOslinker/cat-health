@@ -21,6 +21,7 @@ import { fountainRoutes } from './routes/fountain.ts';
 import eventRoutes from './routes/events.ts';
 import deviceRoutes from './routes/devices.ts';
 import firmwareRoutes from './routes/firmware.ts';
+import { deviceRosterRoutes } from './routes/deviceRoster.ts';
 import foodRoutes from './routes/foods.ts';
 import settingsRoutes from './routes/settings.ts';
 import uploadRoutes from './routes/uploads.ts';
@@ -42,6 +43,7 @@ import type { DeviceIntegrationContext } from './services/devices/types.ts';
 import type { RecognitionService } from './services/recognition/RecognitionService.ts';
 import type { CameraPreviewService } from './services/devices/cameraPreview/CameraPreviewService.ts';
 import type { DeviceControl } from './services/devices/control/DeviceControl.ts';
+import type { RosterReconciler } from './services/roster/RosterReconciler.ts';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -50,6 +52,7 @@ declare module 'fastify' {
     recognitionService: RecognitionService;
     cameraPreview: CameraPreviewService;
     deviceControl: DeviceControl;
+    rosterReconciler: RosterReconciler;
   }
 }
 
@@ -59,6 +62,7 @@ export interface BuildAppOptions {
   recognitionService?: RecognitionService;
   cameraPreview?: CameraPreviewService;
   deviceControl?: DeviceControl;
+  rosterReconciler?: RosterReconciler;
   /** Told about every successful write, as `record.changed`. */
   eventBus?: EventBus;
   /** A stream takes the log lines in place of standard output. */
@@ -90,6 +94,7 @@ export async function buildApp({
   recognitionService,
   cameraPreview,
   deviceControl,
+  rosterReconciler,
   eventBus,
   logger = true,
 }: BuildAppOptions) {
@@ -114,6 +119,9 @@ export async function buildApp({
   }
   if (deviceControl) {
     fastify.decorate('deviceControl', deviceControl);
+  }
+  if (rosterReconciler) {
+    fastify.decorate('rosterReconciler', rosterReconciler);
   }
   if (eventBus) {
     // One hook and not an emit per handler: a route added later is covered
@@ -193,6 +201,7 @@ export async function buildApp({
   await fastify.register(eventRoutes, { prefix: '/api/events' });
   await fastify.register(deviceRoutes, { prefix: '/api/devices' });
   await fastify.register(firmwareRoutes, { prefix: '/api/firmware' });
+  await fastify.register(deviceRosterRoutes, { prefix: '/api/devices' });
   await fastify.register(foodRoutes, { prefix: '/api/foods' });
   await fastify.register(settingsRoutes, { prefix: '/api/settings' });
   await fastify.register(uploadRoutes, { prefix: '/api/uploads' });

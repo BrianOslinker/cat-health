@@ -10,6 +10,7 @@ import {
 } from '@/hooks/queries/boxOrdersQueries';
 import { SettingsSection } from './SettingsSection';
 import { SleepingBoxSetting } from './SleepingBoxSetting';
+import { SleepingCatWeights } from './SleepingCatWeights';
 import { useSettingText } from './useSettingText';
 
 const FULL = BOX_SETTING_LIMITS.litter_full_kg;
@@ -111,20 +112,7 @@ export const SleepingBoxSettings: React.FC<{ deviceId: number }> = ({
           <WeighFull {...common} />
         </SleepingBoxSetting>
       </SettingsSection>
-      {orders.cats.length > 0 && (
-        <SettingsSection title={t('devices.litterbox_page.cat_weights')}>
-          {orders.cats.map(({ key, name, kg }) => (
-            <SleepingBoxSetting
-              {...common}
-              key={key}
-              setting={key}
-              label={name}
-              value={kg}
-              explanation={t('devices.litterbox_page.cat_weight_explanation')}
-            />
-          ))}
-        </SettingsSection>
-      )}
+      <SleepingCatWeights {...common} />
     </>
   );
 };

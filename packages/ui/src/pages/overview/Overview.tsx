@@ -5,6 +5,7 @@ import { Clock, Drumstick } from 'lucide-react';
 import { usePetContext } from '@/hooks/context/usePetContext';
 import { usePetEvents } from '@/hooks/queries/petQueries';
 import { useDevices } from '@/hooks/queries/deviceQueries';
+import { useSettings } from '@/hooks/queries/settingsQueries';
 import { useDateWindowNavigation } from '@/hooks/useDateWindowNavigation';
 import {
   AppHeader,
@@ -94,8 +95,15 @@ const Overview: React.FC = () => {
    * than wedged into the Journal's own row, where it was elbowing the date
    * steppers. `PageMainActionFab` picks it up on a phone, where the header bar
    * is the pet strip and there is no actions slot to sit in.
+   *
+   * Held back until the settings land, so a household that hides it never sees
+   * it flash.
    */
-  const logFood = selectedPet ? () => setShowFoodModal(true) : undefined;
+  const { data: settings, isPending: isSettingsPending } = useSettings();
+  const showLogFood =
+    !isSettingsPending && settings?.show_log_food_button !== false;
+  const logFood =
+    selectedPet && showLogFood ? () => setShowFoodModal(true) : undefined;
 
   return (
     <div className="page-overview">

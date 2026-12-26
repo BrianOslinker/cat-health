@@ -12,7 +12,7 @@ import {
 import type { TimePoint } from '@/components/charts/timePath';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 
-import { formatCalendarDate } from '@/lib/utils';
+import { cn, formatCalendarDate } from '@/lib/utils';
 import { weightTicks } from '../weightGoalModel';
 import { useWeighBoxes } from './useWeighBoxes';
 import { useWeightWording } from './useWeightWording';
@@ -28,6 +28,14 @@ import './WeightHistoryChart.css';
 const DAY_MS = 86_400_000;
 /** A longer pause than this breaks the line. */
 const GAP_MS = 7 * DAY_MS;
+
+/** How close the dots stand, by the days drawn rather than the span chosen. */
+function densityOf(spanMs: number): 'roomy' | 'close' | 'packed' {
+  const days = spanMs / DAY_MS;
+  if (days <= 45) return 'roomy';
+  if (days <= 120) return 'close';
+  return 'packed';
+}
 
 interface WeightHistoryChartProps {
   /** Newest first, at least one. */
@@ -101,7 +109,7 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
       : t('weight_page.goal_line', { weight: formatWeight(goalG) });
 
   return (
-    <div className="weight-history-chart">
+    <div className={cn('weight-history-chart', densityOf(to - from))}>
       <p className="weight-history-chart-reading">{reading}</p>
       <TimeLineChart
         points={daily}
@@ -156,7 +164,13 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
         variant="inline"
         items={boxes.map((box) => ({
           label: boxName(box),
-          tone: boxColor(box),
+          swatch: (
+            <span
+              className="weight-history-chart-key"
+              style={{ background: boxColor(box) }}
+              aria-hidden="true"
+            />
+          ),
         }))}
       />
     </div>

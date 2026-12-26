@@ -13,24 +13,26 @@ import {
 } from 'shared';
 
 import type { Database } from '../../database/index.ts';
-import { attributionColumns } from '../../domain/eventAttribution.ts';
 import type { EventData, LitterboxUseEventData } from '../../domain/events.ts';
 import type { EventBus } from '../devices/EventBus.ts';
 import {
   isStraining,
   visitDataFrom,
 } from '../devices/providers/esphome/analyzeLitterboxUse.ts';
+import { referenceWeights } from '../pets/referenceWeights.ts';
 import { persistedLitterboxSegments } from '../devices/providers/esphome/persistedLitterboxSegments.ts';
 import {
   periodEliminationType,
   type StatePeriod,
 } from '../devices/providers/esphome/StateAnalyzer.ts';
 import { recordDeviceEvent } from '../events/recordDeviceEvent.ts';
-import { analyzeVisit } from './analyzeVisit.ts';
-import { getLitterboxCandidateWeights } from './candidateWeights.ts';
+import { recordVerdict, type VerdictInput } from '../verdicts/eventVerdicts.ts';
+import { resolveAttribution } from '../verdicts/resolveVerdicts.ts';
 import { getDepositsSinceScoop } from './depositsSinceScoop.ts';
 import { getCatCandidates, getLitterboxRules } from './litterboxRules.ts';
+import { recordVisitWeight } from './recordVisitWeight.ts';
 import { belowCatWeight } from './scaleMovement.ts';
+import { scoreTrace } from './scoreTrace.ts';
 import {
   MAINTENANCE_KINDS,
   shouldJudge,
@@ -174,6 +176,18 @@ export class LitterboxVisitTracker {
     if (!this.session) return;
     this.session.weightsG.push(weightG);
     this.session.sampleAtMs.push(at.getTime());
+  }
+
+  /** A scoop the box did not notice, which its owner told it of. */
+  recordToldScoop(at: Date): Promise<number> {
+    return this.serialized(() =>
+      recordDeviceEvent(this.deps, {
+        deviceId: this.deviceId,
+        timestamp: at,
+        caused_by: 'human',
+        data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
+      }),
+    );
   }
 
   dispose(): void {
@@ -342,6 +356,11 @@ export class LitterboxVisitTracker {
         })
         .where('id', '=', existing.id)
         .execute();
+      await recordVerdict(
+        this.deps.db,
+        existing.id,
+        storedDeviceVerdict(deviceVerdict),
+      );
       log(`attached to natively scored event ${existing.id}`);
       return 'attached_to_existing';
     }
@@ -385,10 +404,7 @@ export class LitterboxVisitTracker {
       return 'duplicate';
     }
     const sampleRateHz = deriveLitterboxSampleRateHz(frame);
-    const catWeights = await getLitterboxCandidateWeights(
-      this.deps.db,
-      startTime,
-    );
+    const catWeights = await referenceWeights(this.deps.db, startTime);
     await recordDeviceEvent(this.deps, {
       deviceId: this.deviceId,
       timestamp: startTime,
@@ -585,8 +601,12 @@ export class LitterboxVisitTracker {
       .where('timestamp', '>=', new Date(at.getTime() - CLOCK_SLACK_MS))
       .where('timestamp', '<=', new Date(at.getTime() + CLOCK_SLACK_MS))
       .execute();
-    const candidates = inWindow.filter((event) =>
-      clock_valid ? !holdsOtherRecord(event, recordId) : !holdsRecord(event),
+    const candidates = inWindow.filter(
+      (event) =>
+        !isTold(event) &&
+        (clock_valid
+          ? !holdsOtherRecord(event, recordId)
+          : !holdsRecord(event)),
     );
     const distance = (event: { timestamp: Date }) =>
       Math.abs(event.timestamp.getTime() - at.getTime());
@@ -681,15 +701,15 @@ export class LitterboxVisitTracker {
   }): Promise<number> {
     const rules = await getLitterboxRules(this.deps.db, this.deviceId);
     const cats = await getCatCandidates(this.deps.db, visit.startTime, rules);
-    const analysis = analyzeVisit({
+    const { analysis, candidates, verdict } = scoreTrace({
       weightsG: visit.weightsG,
       sampleRateHz: visit.sampleRateHz,
       cats,
       box: rules.box,
     });
-    const { petId, catWeightG } = analysis;
+    const { pet_id: petId, attributed_by } = resolveAttribution([verdict]);
     this.deps.logger.log(
-      `[Litterbox ${this.deviceId}] pet ${petId ?? 'unknown'}, ${analysis.eliminationType}`,
+      `[Litterbox ${this.deviceId}] pet ${petId ?? 'unknown'} (fits ${JSON.stringify(candidates)}), ${analysis.eliminationType}`,
     );
 
     const data = visitDataFrom(
@@ -716,32 +736,31 @@ export class LitterboxVisitTracker {
       visit.sampleRateHz,
     );
 
-    const eventId = await recordDeviceEvent(this.deps, {
+    const event = {
       deviceId: this.deviceId,
       timestamp: visit.startTime,
-      data,
       pet_id: petId,
-      // The load cell matched a known cat's weight; that is the whole basis.
-      attributed_by: 'weight',
+      attributed_by: attributed_by ?? undefined,
+    };
+    const eventId = await recordDeviceEvent(this.deps, {
+      ...event,
+      data,
       raw_data: visit.rawData,
+      verdicts: [
+        verdict,
+        ...(visit.deviceVerdict
+          ? [storedDeviceVerdict(visit.deviceVerdict)]
+          : []),
+      ],
     });
 
-    if (petId !== null && catWeightG !== null) {
-      await this.deps.db
-        .insertInto('event')
-        .values({
-          parent_event_id: eventId,
-          ...attributionColumns('pet', petId, 'weight'),
-          device_id: this.deviceId,
-          timestamp: visit.startTime,
-          recorded_at: new Date(),
-          data: {
-            type: 'weight_measurement',
-            weight: Math.round(catWeightG),
-          },
-          raw_data: null,
-        })
-        .execute();
+    if (candidates.length > 0 && analysis.catWeightG !== null) {
+      await recordVisitWeight(
+        this.deps.db,
+        event,
+        eventId,
+        analysis.catWeightG,
+      );
     }
     return eventId;
   }
@@ -819,6 +838,17 @@ function timeCertainty({
   clock_valid,
 }: DecodedLitterboxVisitFrame['trailer']): TimeCertainty {
   return clock_valid ? {} : { time_uncertain: true };
+}
+
+/** Maintenance without samples was told by hand: no record of the box's is it. */
+function isTold({
+  data,
+  raw_data,
+}: {
+  data: EventData;
+  raw_data: Buffer | null;
+}): boolean {
+  return data.type === 'litterbox_maintenance' && raw_data === null;
 }
 
 /** Whether an event holds a device record, its trace or only its verdict. */
@@ -912,6 +942,20 @@ export function deviceVerdictOf(
     waste_weight: Math.round(visit?.waste_weight ?? 0),
     segments: deviceSegments(frame),
     firmware: `${trailer.fw.project} ${trailer.fw.version}`,
+  };
+}
+
+/** The device's verdict as the verdict store holds it, beside the server's. */
+function storedDeviceVerdict(verdict: LitterboxDeviceVerdict): VerdictInput {
+  return {
+    source: 'device',
+    analyzer: verdict.firmware,
+    result: {
+      elimination_type: verdict.elimination_type,
+      waste_weight_g: verdict.waste_weight,
+      segments: verdict.segments,
+      ...(verdict.cat_weight > 0 ? { cat_weight_g: verdict.cat_weight } : {}),
+    },
   };
 }
 

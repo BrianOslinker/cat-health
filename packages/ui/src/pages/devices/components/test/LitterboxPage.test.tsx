@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError } from 'axios';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createDefaultSettingsResponse,
@@ -373,7 +374,7 @@ describe('the last visit', () => {
       ),
     ];
     await showBox({});
-    assert.ok(await screen.findByText('Poop, 60 g · 3 min 1 s'));
+    assert.ok(await screen.findByText('Poop, 60 g · 3m 1s'));
     assert.ok(await screen.findByText('Luna'));
     assert.ok(screen.getByText('This box today: Luna 1'));
   });
@@ -640,35 +641,130 @@ describe('setting a litter box up', () => {
     screen.getByText('night_light');
   });
 
-  it("sends a cat's weight under her own number", async () => {
-    const user = userEvent.setup();
-    await showSettings({
-      entities: cats,
-      actions: [action('action.set_cat_weight')],
+  describe("the cats' weights", () => {
+    const showCats = (entities = cats) =>
+      showSettings({ entities, actions: [action('action.set_cat_weight')] });
+    const correct = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(
+        screen.getByRole('button', { name: 'Correct a weight' }),
+      );
+      return within(await screen.findByRole('dialog'));
+    };
+
+    it('are only shown, with one way to correct them', async () => {
+      await showCats();
+
+      for (const cat of ['Milo', 'Luna']) {
+        row(cat).getByText('5.00 kg');
+        assert.equal(row(cat).queryByRole('button'), null);
+      }
     });
 
-    await press(user, 'Luna', 'Edit');
-    await type(user, 'Weight (kg)', '5.4');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    it("are corrected under the cat's own number", async () => {
+      const user = userEvent.setup();
+      await showCats();
 
-    await waitFor(() =>
-      assert.deepEqual(posted[0]?.data, { cat: 2, weight: 5.4 }),
-    );
-  });
+      const dialog = await correct(user);
+      await user.click(dialog.getByRole('radio', { name: 'Luna' }));
+      dialog.getByText('Now 5.00 kg');
+      await type(user, 'Weight (kg)', '5.4');
+      await user.click(dialog.getByRole('button', { name: 'Save' }));
 
-  it('refuses a weight no cat has', async () => {
-    const user = userEvent.setup();
-    await showSettings({
-      entities: cats,
-      actions: [action('action.set_cat_weight')],
+      await waitFor(() =>
+        assert.deepEqual(posted[0]?.data, { cat: 2, weight: 5.4 }),
+      );
     });
 
-    await press(user, 'Luna', 'Edit');
-    await type(user, 'Weight (kg)', '5400');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    it('warn of one the box may not know the cat by', async () => {
+      const user = userEvent.setup();
+      await showCats();
 
-    screen.getByText('Enter a number from 1 to 20');
-    assert.equal(posted.length, 0);
+      const dialog = await correct(user);
+      await type(user, 'Weight (kg)', '5,6');
+      dialog.getByText(/more than 10% from 5\.00 kg.*Milo/);
+      await user.click(dialog.getByRole('button', { name: 'Save anyway' }));
+
+      await waitFor(() =>
+        assert.deepEqual(posted[0]?.data, { cat: 1, weight: 5.6 }),
+      );
+    });
+
+    const unlike = [
+      entity('Milo Weight', 5),
+      entity('Milo Daily Visits', 1),
+      entity('Luna Weight', 7),
+      entity('Luna Daily Visits', 0),
+    ];
+
+    it("warn of one that is like the other cat's", async () => {
+      const user = userEvent.setup();
+      await showCats(unlike);
+
+      const dialog = await correct(user);
+      await user.click(dialog.getByRole('radio', { name: 'Luna' }));
+      await type(user, 'Weight (kg)', '5.2');
+
+      const warning = dialog.getByText(/close to Milo's weight, 5\.00 kg/);
+      assert.ok(warning.closest('[role="status"]'));
+      dialog.getByRole('button', { name: 'Save anyway' });
+    });
+
+    it('say whose could not be sent', async () => {
+      const user = userEvent.setup();
+      await showCats(unlike);
+      const answer = apiClient.defaults.adapter;
+      apiClient.defaults.adapter = async () => {
+        throw new AxiosError('refused', 'ERR_BAD_REQUEST');
+      };
+      try {
+        const dialog = await correct(user);
+        await user.click(dialog.getByRole('radio', { name: 'Luna' }));
+        await user.click(dialog.getByRole('button', { name: 'Save' }));
+
+        const failure = await screen.findByRole('alert');
+        assert.match(failure.textContent, /^Luna: ./);
+      } finally {
+        apiClient.defaults.adapter = answer;
+      }
+    });
+
+    it('refuse one no cat has', async () => {
+      const user = userEvent.setup();
+      await showCats();
+
+      const dialog = await correct(user);
+      await type(user, 'Weight (kg)', '5400');
+      await user.click(dialog.getByRole('button', { name: 'Save anyway' }));
+
+      dialog.getByText('Enter a number from 1 to 20');
+      assert.equal(posted.length, 0);
+    });
+
+    it('ask for a first one only where there is none', async () => {
+      const user = userEvent.setup();
+      await showCats([
+        entity('Milo Weight', 5),
+        entity('Milo Daily Visits', 1),
+        entity('Luna Weight', null),
+        entity('Luna Daily Visits', 0),
+      ]);
+
+      row('Luna').getByText('No weight yet');
+      assert.equal(row('Milo').queryByRole('button'), null);
+      await user.click(
+        row('Luna').getByRole('button', { name: 'Set starting weight' }),
+      );
+      const dialog = within(
+        await screen.findByRole('dialog', { name: "Set Luna's weight" }),
+      );
+      assert.equal(dialog.queryByRole('radio'), null);
+      await type(user, 'Weight (kg)', '4.2');
+      await user.click(dialog.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        assert.deepEqual(posted[0]?.data, { cat: 2, weight: 4.2 }),
+      );
+    });
   });
 
   describe('calibrating', () => {

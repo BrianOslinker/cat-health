@@ -1,0 +1,55 @@
+.weight-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+
+  .weight-value {
+    font-size: var(--text-2xl);
+    font-weight: var(--font-bold);
+    color: var(--color-text);
+
+    &.weight-value--untracked {
+      color: var(--color-text-muted);
+    }
+  }
+
+  .weight-trend {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text);
+  }
+
+  .trend-icon {
+    &.gaining {
+      transform: rotate(-45deg);
+    }
+    &.losing {
+      transform: rotate(45deg);
+    }
+    &.good {
+      color: color-mix(
+        in srgb,
+        var(--color-success) var(--glyph-ink),
+        var(--color-text)
+      );
+    }
+    &.bad {
+      color: color-mix(
+        in srgb,
+        var(--color-warning) var(--glyph-ink),
+        var(--color-text)
+      );
+    }
+  }
+
+  /* At the far end, so the trend is not read as that day's change. */
+  .weight-time {
+    margin-left: auto;
+    font-size: var(--text-sm);
+    color: var(--color-text-light);
+  }
+}

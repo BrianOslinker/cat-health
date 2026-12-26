@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  padding: var(--space-md) var(--space-sm);
+  padding: var(--space-md) 0;
 
   .litterbox-page-row {
     display: grid;

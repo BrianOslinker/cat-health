@@ -8,13 +8,12 @@ import {
   type LitterboxUseEliminationType,
 } from 'shared';
 import {
-  analyzeVisit,
-  type VisitAnalysis,
-} from '../../../litterbox/analyzeVisit.ts';
-import {
   getCatCandidates,
   getLitterboxRules,
 } from '../../../litterbox/litterboxRules.ts';
+import type { VisitAnalysis } from '../../../litterbox/analyzeVisit.ts';
+import { scoreTrace } from '../../../litterbox/scoreTrace.ts';
+import type { VerdictInput } from '../../../verdicts/eventVerdicts.ts';
 
 const NO_ELIMINATION_THRESHOLD = 10;
 
@@ -54,8 +53,9 @@ export function visitDataFrom(
 
 /**
  * Judges a stored visit again because a person asked, whatever its trace holds;
- * returns the `data` to persist. The pet the visit is filed under, if any, says
- * whose rule to use.
+ * returns the `data` to persist and the verdict behind it. The pet the visit is
+ * filed under, if any, says whose rule to use. The verdict says what the visit
+ * was and leaves out who, which this run does not judge.
  */
 export async function computeLitterboxAnalysisData(
   db: Kysely<Database>,
@@ -67,7 +67,7 @@ export async function computeLitterboxAnalysisData(
     existing: LitterboxUseEventData;
   },
 ): Promise<
-  | { ok: true; data: LitterboxUseEventData }
+  | { ok: true; data: LitterboxUseEventData; verdict: VerdictInput }
   | { ok: false; error: 'no_raw_data' | 'decode_failed' }
 > {
   const decoded = params.raw_data
@@ -84,16 +84,18 @@ export async function computeLitterboxAnalysisData(
     decoded,
     params.existing.duration,
   );
-  const analysis = analyzeVisit({
+  const { analysis, verdict } = scoreTrace({
     weightsG: decoded.weights,
     sampleRateHz,
     cats: await getCatCandidates(db, params.timestamp, rules, params.petId),
     box: rules.box,
     judgeAsPetId: params.petId,
   });
+  const { elimination_type, segments } = verdict.result;
 
   return {
     ok: true,
     data: visitDataFrom(params.existing, analysis, sampleRateHz),
+    verdict: { ...verdict, result: { elimination_type, segments } },
   };
 }

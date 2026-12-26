@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createDefaultSettingsResponse,
   type GetEventListItemDTO,
+  type LitterboxUseEventDataDTO,
 } from 'shared';
 
 import EventTimelineItem from '../EventTimelineItem.tsx';
@@ -31,6 +32,26 @@ const MOVEMENT: GetEventListItemDTO = {
   human_reviewed: false,
   note: null,
   note_updated_at: null,
+};
+
+const VISIT: LitterboxUseEventDataDTO = {
+  type: 'litterbox_use',
+  elimination_type: 'urination',
+  elimination_weight: 31,
+  duration: 60,
+};
+
+const HELD_STILL: GetEventListItemDTO = {
+  ...MOVEMENT,
+  pet_id: 1,
+  caused_by: 'pet',
+  attributed_by: 'weight',
+  data: {
+    ...VISIT,
+    elimination_type: 'no_elimination',
+    elimination_weight: 0,
+    segments: [{ state: 'eliminating', start: 200, end: 270 }],
+  },
 };
 
 let client: QueryClient;
@@ -63,6 +84,38 @@ describe('a litter box record on the timeline', () => {
   it('is a scale movement when it held no cat', async () => {
     await renderRow(MOVEMENT);
     assert.ok(screen.getByText('Scale movement'));
+  });
+
+  it('gives what was left its own colour, and straining over it', async () => {
+    const colourOf = async (data: Partial<LitterboxUseEventDataDTO>) => {
+      await renderRow({
+        ...MOVEMENT,
+        pet_id: 1,
+        caused_by: 'pet',
+        data: { ...VISIT, ...data },
+      });
+      const classes = screen.getByText('31 g').className;
+      cleanup();
+      return /timeline-value-(\w+)/.exec(classes)?.[1] ?? 'default';
+    };
+    assert.equal(await colourOf({ elimination_type: 'urination' }), 'pee');
+    assert.equal(await colourOf({ elimination_type: 'defecation' }), 'poop');
+    assert.equal(await colourOf({ elimination_type: 'both' }), 'default');
+    assert.equal(
+      await colourOf({ elimination_type: 'urination', straining: true }),
+      'danger',
+    );
+  });
+
+  it('asks for a check when a cat held still and nothing was weighed', async () => {
+    await renderRow(HELD_STILL);
+    assert.ok(screen.getByText('Please check'));
+    assert.ok(screen.getByText('Little or nothing left'));
+  });
+
+  it('stops asking once the visit is checked', async () => {
+    await renderRow({ ...HELD_STILL, human_reviewed: true });
+    assert.equal(screen.queryByText('Please check'), null);
   });
 
   it('is a visit once a person names its cat', async () => {

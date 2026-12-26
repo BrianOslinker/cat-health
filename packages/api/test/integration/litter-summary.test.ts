@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { addDays, startOfDay, subDays, subHours } from 'date-fns';
+import { addDays, format, startOfDay, subDays, subHours } from 'date-fns';
 import type { FastifyInstance } from 'fastify';
 import type {
   FountainSummaryResponseDTO,
@@ -15,6 +15,7 @@ import {
   insertLitterboxEvent,
   insertPet,
   insertProviderAccount,
+  insertWeightMeasurementEvent,
 } from '../helpers/fixtures.ts';
 import {
   createTestApp,
@@ -37,6 +38,9 @@ function noon(days: number): Date {
   at.setHours(12);
   return at;
 }
+
+const dateIn = (days: number) =>
+  format(addDays(new Date(), days), 'yyyy-MM-dd');
 
 describe('pet litter summary', () => {
   let ctx: TestDbContext;
@@ -240,6 +244,92 @@ describe('pet litter summary', () => {
       timestamp: noon(1),
     });
     assert.equal((await summary()).pees[0].ml, 60);
+  });
+
+  it('adds up a daily amount over every box and divides it by her weight', async () => {
+    const first = await addBox('First', 40);
+    const second = await addBox('Second', 9);
+    await insertLitterboxEvent(ctx.db, { pet_id: petId, timestamp: noon(20) });
+    for (const days of [1, 2, 3, 4, 5, 6, 7]) {
+      for (const device_id of [first, second]) {
+        await insertLitterboxEvent(ctx.db, {
+          pet_id: petId,
+          device_id,
+          elimination_weight: 21,
+          timestamp: noon(days),
+        });
+      }
+    }
+    await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: petId,
+      weight: 8000,
+      timestamp: noon(20),
+    });
+    assert.equal((await summary()).amount?.ml_per_kg, null);
+    await insertWeightMeasurementEvent(ctx.db, {
+      pet_id: petId,
+      weight: 5000,
+      timestamp: noon(2),
+    });
+    assert.deepEqual((await summary()).amount, {
+      full_days: 7,
+      days_needed: 7,
+      ready_on: null,
+      ml_per_day: 40,
+      ml_per_kg: 8,
+      at_least: false,
+      usual_ml_per_day: null,
+    });
+  });
+
+  it('calls a daily amount a least one when a pee has no amount or no cat', async () => {
+    await addBox('Only', 40);
+    await insertLitterboxEvent(ctx.db, { pet_id: petId, timestamp: noon(20) });
+    assert.equal((await summary()).amount?.at_least, false);
+    const both = await insertLitterboxEvent(ctx.db, {
+      pet_id: petId,
+      elimination_type: 'both',
+      timestamp: noon(2),
+    });
+    assert.equal((await summary()).amount?.at_least, true);
+    await ctx.db.deleteFrom('event').where('id', '=', both.id).execute();
+    await insertLitterboxEvent(ctx.db, { pet_id: null, timestamp: noon(3) });
+    assert.equal((await summary()).amount?.at_least, true);
+  });
+
+  it('says how many full days a daily amount still waits for', async () => {
+    await addBox('First', 40);
+    await addBox('Second', 3);
+    await insertLitterboxEvent(ctx.db, { pet_id: petId, timestamp: noon(20) });
+    const { amount } = await summary();
+    assert.equal(amount?.full_days, 2);
+    assert.equal(amount?.ml_per_day, null);
+    assert.equal(amount?.ready_on, dateIn(5));
+  });
+
+  it('does not count today towards a daily amount when the box is new today', async () => {
+    await addBox('Only', 0);
+    await insertLitterboxEvent(ctx.db, { pet_id: petId, timestamp: noon(20) });
+    assert.equal((await summary()).amount?.ready_on, dateIn(8));
+  });
+
+  it('does not take the days before a cat was first seen for days without a pee', async () => {
+    await addBox('Only', 40);
+    assert.equal((await summary()).amount, null);
+    await insertLitterboxEvent(ctx.db, { pet_id: petId, timestamp: noon(3) });
+    const { amount } = await summary();
+    assert.equal(amount?.full_days, 2);
+    assert.equal(amount?.ml_per_day, null);
+  });
+
+  it('leaves days with a pee no cat was matched to out of the usual amount', async () => {
+    await addBox('Only', 60);
+    await insertLitterboxEvent(ctx.db, { pet_id: petId, timestamp: noon(29) });
+    assert.equal((await summary()).amount?.usual_ml_per_day, 0);
+    await insertLitterboxEvent(ctx.db, { pet_id: null, timestamp: noon(20) });
+    const { amount, unassigned } = await summary();
+    assert.equal(amount?.usual_ml_per_day, null);
+    assert.deepEqual(unassigned, []);
   });
 
   it('tells apart a pee that left next to nothing', async () => {

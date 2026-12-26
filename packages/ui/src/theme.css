@@ -5,6 +5,9 @@
   --color-primary-light: #e0e7ff;
   --color-primary-lighter: #c7d2fe;
   --color-primary-lightest: #eef2ff;
+  /* Words in the primary colour, on a surface or on the lightest tint. */
+  --color-primary-text: var(--color-primary);
+  --color-dialog-title: var(--color-primary-dark);
 
   --color-secondary: #12b488;
   --color-secondary-dark: #0e9d74;
@@ -273,6 +276,7 @@
   --color-signal-spill: rgba(239, 68, 68, 0.2);
   --color-signal-noise: rgba(148, 163, 184, 0.12);
   --color-signal-line: var(--color-primary);
+  --color-signal-start-level: #db2777;
   /* The trace reads as a recess in the page, not another card on it. */
   --color-signal-surface: var(--color-surface-muted);
 }
@@ -304,6 +308,8 @@
     --color-primary-light: #818cf8;
     --color-primary-lighter: #93c5fd;
     --color-primary-lightest: #3730a3;
+    --color-primary-text: #a5b4fc;
+    --color-dialog-title: var(--color-primary-text);
 
     --color-secondary: #10b981;
     --color-secondary-dark: #059669;
@@ -357,6 +363,7 @@
     --color-signal-spill: rgba(248, 113, 113, 0.22);
     --color-signal-noise: rgba(100, 116, 139, 0.14);
     --color-signal-line: var(--color-primary-light);
+    --color-signal-start-level: #f472b6;
     /* Already a recess; a muted fill on a dark page reads as a lift. */
     --color-signal-surface: var(--color-surface);
   }

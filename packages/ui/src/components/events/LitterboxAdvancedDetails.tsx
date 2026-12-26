@@ -4,7 +4,12 @@ import type { LitterboxUseEventDataDTO } from 'shared';
 
 import { ChartLegend } from '@/components/charts/ChartLegend';
 import { Trace } from '@/components/charts/Trace';
-import { TraceBands, TraceLine } from '@/components/charts/TraceLayers';
+import { paddedRange } from '@/components/charts/range';
+import {
+  TraceBands,
+  TraceLine,
+  TraceStartLevel,
+} from '@/components/charts/TraceLayers';
 import { ReadoutGrid } from '@/components/ui/ReadoutGrid';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
@@ -19,6 +24,8 @@ import {
   LITTERBOX_STATE_LABEL_KEYS,
 } from './litterboxAdvancedModel';
 import { SegmentTable, type SegmentTableRow } from './SegmentTable';
+
+const START_LEVEL_TONE = 'var(--color-signal-start-level)';
 
 export interface LitterboxAdvancedDetailsProps {
   data: LitterboxUseEventDataDTO;
@@ -47,6 +54,13 @@ const LitterboxAdvancedDetails: React.FC<LitterboxAdvancedDetailsProps> = ({
   const model = React.useMemo(
     () => buildLitterboxAdvancedModel(data, decoded),
     [data, decoded],
+  );
+
+  /* Zero stays on screen for its mark, even if the cat never left. */
+  const domain = React.useMemo(
+    () =>
+      model.startsWithCatIn ? paddedRange([0, ...model.weights]) : undefined,
+    [model],
   );
 
   const sigmaGrams = (value: number | null) =>
@@ -92,16 +106,29 @@ const LitterboxAdvancedDetails: React.FC<LitterboxAdvancedDetailsProps> = ({
         >
           {t('event_details.advanced_weight_signal')}
         </SectionLabel>
-        <Trace values={model.weights}>
+        <Trace values={model.weights} domain={domain}>
           <TraceBands bands={model.bands} />
           <TraceLine />
+          {model.startsWithCatIn && (
+            <TraceStartLevel value={0} tone={START_LEVEL_TONE} />
+          )}
         </Trace>
         <ChartLegend
           variant="inline"
-          items={Object.keys(LITTERBOX_STATE_COLORS).map((state) => ({
-            tone: LITTERBOX_STATE_COLORS[state],
-            label: t(LITTERBOX_STATE_LABEL_KEYS[state]),
-          }))}
+          items={[
+            ...Object.keys(LITTERBOX_STATE_COLORS).map((state) => ({
+              tone: LITTERBOX_STATE_COLORS[state],
+              label: t(LITTERBOX_STATE_LABEL_KEYS[state]),
+            })),
+            ...(model.startsWithCatIn
+              ? [
+                  {
+                    tone: START_LEVEL_TONE,
+                    label: t('event_details.legend_start_level'),
+                  },
+                ]
+              : []),
+          ]}
         />
         <ReadoutGrid
           readouts={[

@@ -134,6 +134,25 @@ export async function changeBoxSettings(
   });
 }
 
+/** The last order for each cat's weight, by the cat's number in the box. */
+export async function lastWeightOrders(
+  db: Kysely<Database>,
+  deviceId: number,
+): Promise<Map<number, { isWaiting: boolean; askedAtMs: number }>> {
+  const order = await orderRow(db, deviceId, 'settings');
+  if (!order) return new Map();
+  const { cat1_kg, cat2_kg } = settingsIn(order.payload);
+  const last = {
+    isWaiting: order.state === 'waiting',
+    askedAtMs: order.asked_at,
+  };
+  return new Map(
+    [cat1_kg, cat2_kg].flatMap((kg, index) =>
+      kg == null ? [] : [[index + 1, last]],
+    ),
+  );
+}
+
 /**
  * A scoop names the totals it is about. The box may read it an hour later, and
  * must not wipe out a visit from in between.
@@ -169,8 +188,14 @@ export async function boxOrderMessage(
   return JSON.stringify({ id: order.order_id, ...order.payload });
 }
 
+export interface AnsweredBoxOrder {
+  kind: BoxOrderKind;
+  /** Set when the box took a scoop: when that was asked of it. */
+  scoopedAt?: Date;
+}
+
 /**
- * Takes in what a check-in says of the orders, and returns the kinds it
+ * Takes in what a check-in says of the orders, and returns those it
  * answered. An id is random, so naming it proves the box has read that order,
  * however old the check-in is.
  */
@@ -178,25 +203,34 @@ export async function recordBoxAnswers(
   db: Kysely<Database>,
   deviceId: number,
   checkIn: BoxCheckIn,
-): Promise<BoxOrderKind[]> {
+): Promise<AnsweredBoxOrder[]> {
   const answers = {
     settings: { id: checkIn.set_id, result: checkIn.set_result },
     clean: { id: checkIn.clean_id, result: checkIn.clean_result },
   };
-  const answered: BoxOrderKind[] = [];
+  const answered: AnsweredBoxOrder[] = [];
   for (const kind of BOX_ORDER_KINDS) {
     const { id, result } = answers[kind];
     const state = RESULT_STATES.get(result ?? '');
     if (!id || !state) continue;
-    const { numUpdatedRows } = await db
+    const order = await db
       .updateTable('box_order')
       .set({ state, answered_at: Date.now() })
       .where('device_id', '=', deviceId)
       .where('kind', '=', kind)
       .where('order_id', '=', id)
       .where('state', '=', 'waiting')
+      .returning(['payload', 'asked_at'])
       .executeTakeFirst();
-    if (numUpdatedRows > 0n) answered.push(kind);
+    if (!order) continue;
+    const isScoop =
+      kind === 'clean' &&
+      state === 'applied' &&
+      cleanIn(order.payload) === 'scoop';
+    answered.push({
+      kind,
+      ...(isScoop ? { scoopedAt: new Date(order.asked_at) } : {}),
+    });
   }
   return answered;
 }

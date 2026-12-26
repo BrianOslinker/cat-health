@@ -26,6 +26,7 @@ function baseSettings(
     date_format: 'DMY',
     first_weekday: 'monday',
     number_format: 'comma_decimal',
+    show_log_food_button: true,
     ...overrides,
   };
 }

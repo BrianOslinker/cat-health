@@ -27,7 +27,6 @@ interface LitterDayGridProps extends React.ComponentProps<'div'> {
     none?: string;
     small: string;
     untracked: string;
-    boxesChanged?: string;
   };
 }
 
@@ -48,10 +47,7 @@ const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
       );
     const hasSmall = columns.some((column) => column.smallPees > 0);
     const hasUntracked = columns.some((column) => !column.tracked);
-    const hasBreak =
-      legend.boxesChanged !== undefined &&
-      columns.some((column) => column.boxesChanged);
-    const hasLegend = hasNone || hasSmall || hasUntracked || hasBreak;
+    const hasLegend = hasNone || hasSmall || hasUntracked;
     return (
       <div className={cn('litter-day-grid', className)} ref={ref} {...props}>
         <div className="litter-day-grid-plot" role="img" aria-label={spoken}>
@@ -106,11 +102,6 @@ const LitterDayGrid = React.forwardRef<HTMLDivElement, LitterDayGridProps>(
               <span>
                 <i className="litter-day-grid-key untracked-pattern" />{' '}
                 {legend.untracked}
-              </span>
-            )}
-            {hasBreak && (
-              <span>
-                <i className="litter-day-grid-break" /> {legend.boxesChanged}
               </span>
             )}
           </div>

@@ -182,7 +182,7 @@ export function buildEventFacts({
           glyph: <GlassWater aria-hidden />,
           tone: 'neutral',
           value: String(data.amount),
-          unit: 'ml',
+          unit: 'mL',
           label: t('event_details.fact_drank'),
         },
       ];
@@ -205,7 +205,7 @@ export function buildEventFacts({
           glyph: <DropletOff aria-hidden />,
           tone: 'neutral',
           value: String(data.excluded_amount),
-          unit: 'ml',
+          unit: 'mL',
           label: t('event_details.fact_spilled'),
         });
       }

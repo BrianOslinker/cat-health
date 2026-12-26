@@ -6,6 +6,7 @@ import {
   DEFAULT_FIRST_WEEKDAY,
   DEFAULT_LANGUAGE,
   DEFAULT_NUMBER_FORMAT,
+  DEFAULT_SHOW_LOG_FOOD_BUTTON,
   DEFAULT_TIME_FORMAT,
   DEFAULT_TRACKING_GAP_THRESHOLD_MINUTES,
 } from 'shared';
@@ -45,6 +46,7 @@ describe('settings API', () => {
     assert.equal(body.date_format, DEFAULT_DATE_FORMAT);
     assert.equal(body.first_weekday, DEFAULT_FIRST_WEEKDAY);
     assert.equal(body.number_format, DEFAULT_NUMBER_FORMAT);
+    assert.equal(body.show_log_food_button, DEFAULT_SHOW_LOG_FOOD_BUTTON);
   });
 
   it('persists an updated tracking gap threshold', async () => {
@@ -59,6 +61,20 @@ describe('settings API', () => {
     const get = await app.inject({ method: 'GET', url: '/api/settings' });
     assert.equal(get.statusCode, 200);
     assert.equal(get.json().tracking_gap_threshold_minutes, 45);
+  });
+
+  it('hides the Log food button and shows it again', async () => {
+    for (const show of [false, true]) {
+      const patch = await app.inject({
+        method: 'PATCH',
+        url: '/api/settings',
+        payload: { show_log_food_button: show },
+      });
+      assert.equal(patch.statusCode, 200);
+
+      const get = await app.inject({ method: 'GET', url: '/api/settings' });
+      assert.equal(get.json().show_log_food_button, show);
+    }
   });
 
   it('persists regional preferences', async () => {

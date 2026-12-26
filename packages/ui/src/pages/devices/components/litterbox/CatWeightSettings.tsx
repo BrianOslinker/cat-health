@@ -1,86 +1,51 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  BOX_SETTING_LIMITS,
-  type ActionControl,
-  type ControlValueType,
-  type GetDeviceResponseDTO,
-} from 'shared';
-import {
-  type DeviceEntities,
-  deviceEntities,
-  readingNamed,
-} from '@/lib/deviceEntities';
+import type { ActionControl, GetDeviceResponseDTO } from 'shared';
+import { deviceEntities, readingNamed } from '@/lib/deviceEntities';
 import { isOffline } from '@/lib/deviceSignalRanking';
 import { catsIn } from '@/lib/litterboxEntityGroups';
 import { BoxCommand } from './BoxCommand';
-import { BoxNumberField } from './BoxNumberField';
 import { BoxSettingRow } from './BoxSettingRow';
+import { CatWeightForm } from './CatWeightForm';
+import { CatWeightsSection } from './CatWeightsSection';
 import { SET_CAT_WEIGHT } from './litterboxActions';
-import { SettingsSection } from './SettingsSection';
-import { useBoxNumber } from './useBoxNumber';
-import { useReadingText } from './useReadingText';
+import { useCatWeightDraft, type BoxCat } from './useCatWeightDraft';
+import { useCatWeightText } from './useCatWeightText';
 
-/** The weights the box takes for a cat. */
-const CAT_KG: ControlValueType = {
-  kind: 'number',
-  ...BOX_SETTING_LIMITS.cat1_kg,
-  unit: 'kg',
-};
-
-interface CatWeightRowProps {
+interface CatWeightCommandProps {
   deviceId: number;
   disabled: boolean;
   action: ActionControl;
-  readings: DeviceEntities;
-  cat: string;
-  /** The box numbers its cats from 1, in the order it lists them. */
-  number: number;
+  cats: readonly [BoxCat, ...BoxCat[]];
+  boxCats: readonly BoxCat[];
+  label: string;
+  quiet?: boolean;
 }
 
-const CatWeightRow: React.FC<CatWeightRowProps> = ({
-  deviceId,
-  disabled,
-  action,
-  readings,
-  cat,
-  number,
+const CatWeightCommand: React.FC<CatWeightCommandProps> = ({
+  cats,
+  boxCats,
+  ...command
 }) => {
-  const { t } = useTranslation();
-  const { valueOf } = useReadingText();
-  const name = `${cat} Weight`;
-  const reading = readingNamed(readings, name);
-  const entity = readings.entities?.find(
-    (candidate) => candidate.name === name,
-  );
-  const weight = useBoxNumber({ type: CAT_KG, value: reading });
-  const kilos = Number(weight.text.replace(',', '.'));
+  const draft = useCatWeightDraft(cats, boxCats);
+  const { cat, number, kilos } = draft;
 
   return (
-    <BoxSettingRow label={cat} value={entity && valueOf(entity, reading)}>
-      <BoxCommand
-        deviceId={deviceId}
-        disabled={disabled}
-        action={action}
-        label={t('common.edit')}
-        question={t('devices.litterbox_page.set_cat_weight', { cat })}
-        explanation={t('devices.litterbox_page.cat_weight_explanation')}
-        confirmLabel={t('common.save')}
-        args={{ cat: number, weight: kilos }}
-        onOpen={weight.start}
-        isReady={() => weight.take() !== null}
-        proof={{
-          reading,
-          isDone: () =>
-            typeof reading === 'number' && Math.abs(reading - kilos) < 0.005,
-        }}
-      >
-        <BoxNumberField
-          label={t('devices.litterbox_page.weight')}
-          number={weight}
-        />
-      </BoxCommand>
-    </BoxSettingRow>
+    <BoxCommand
+      {...command}
+      question={draft.title}
+      subject={cat.name}
+      confirmLabel={draft.confirmLabel}
+      args={{ cat: Number(cat.id), weight: kilos }}
+      onOpen={draft.start}
+      isReady={() => number.take() !== null}
+      proof={{
+        reading: cat.kg,
+        isDone: () => cat.kg !== null && Math.abs(cat.kg - kilos) < 0.005,
+      }}
+    >
+      <CatWeightForm draft={draft} />
+    </BoxCommand>
   );
 };
 
@@ -89,24 +54,61 @@ export const CatWeightSettings: React.FC<{ device: GetDeviceResponseDTO }> = ({
   device,
 }) => {
   const { t } = useTranslation();
+  const weightText = useCatWeightText();
   const readings = deviceEntities(device);
-  const cats = catsIn(readings.entities ?? []);
   const action = device.controls?.actions.find(SET_CAT_WEIGHT);
+  // The box numbers its cats from 1, in the order it lists them.
+  const cats = catsIn(readings.entities ?? []).map((name, index): BoxCat => {
+    const kg = readingNamed(readings, `${name} Weight`);
+    return {
+      id: String(index + 1),
+      name,
+      kg: typeof kg === 'number' ? kg : null,
+    };
+  });
   if (!action || cats.length === 0) return null;
 
+  const command = {
+    deviceId: device.id,
+    disabled: isOffline(device.signals ?? []),
+    action,
+    boxCats: cats,
+  };
+  const [first, ...others] = cats.filter(({ kg }) => kg !== null);
+
   return (
-    <SettingsSection title={t('devices.litterbox_page.cat_weights')}>
-      {cats.map((cat, index) => (
-        <CatWeightRow
-          key={cat}
-          deviceId={device.id}
-          disabled={isOffline(device.signals ?? [])}
-          action={action}
-          readings={readings}
-          cat={cat}
-          number={index + 1}
-        />
+    <CatWeightsSection
+      correction={
+        first && (
+          <CatWeightCommand
+            {...command}
+            quiet
+            cats={[first, ...others]}
+            label={t('devices.litterbox_page.correct_weight')}
+          />
+        )
+      }
+    >
+      {cats.map((cat) => (
+        <BoxSettingRow
+          key={cat.id}
+          label={cat.name}
+          value={weightText(cat.kg)}
+          note={
+            cat.kg === null
+              ? t('devices.litterbox_page.no_weight_help')
+              : undefined
+          }
+        >
+          {cat.kg === null && (
+            <CatWeightCommand
+              {...command}
+              cats={[cat]}
+              label={t('devices.litterbox_page.set_starting_weight')}
+            />
+          )}
+        </BoxSettingRow>
       ))}
-    </SettingsSection>
+    </CatWeightsSection>
   );
 };

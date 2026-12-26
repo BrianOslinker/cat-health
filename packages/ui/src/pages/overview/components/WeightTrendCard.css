@@ -2,45 +2,8 @@
   --card-padding: var(--space-md);
   gap: 0;
 
-  &.weight-trend-card--interactive {
-    cursor: pointer;
-  }
-
-  .weight-value {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-bold);
-    color: var(--color-text);
-
-    &.weight-value--untracked {
-      color: var(--color-text-muted);
-    }
-  }
-
-  .trend-icon {
-    color: var(--color-text-light);
-    &.gaining {
-      transform: rotate(-45deg);
-    }
-    &.losing {
-      transform: rotate(45deg);
-    }
-    &.good {
-      color: color-mix(
-        in srgb,
-        var(--color-success) var(--glyph-ink),
-        var(--color-text)
-      );
-    }
-    &.bad {
-      color: color-mix(
-        in srgb,
-        var(--color-warning) var(--glyph-ink),
-        var(--color-text)
-      );
-    }
-    transition:
-      color var(--transition-fast),
-      transform var(--transition-fast);
+  .weight-reading {
+    padding-top: var(--space-xs);
   }
 
   .weight-chart {
@@ -62,34 +25,5 @@
     padding: var(--space-2xs) var(--card-padding) var(--space-xs);
     font-size: var(--text-xs);
     color: var(--color-text-light);
-  }
-
-  .weight-trend-info--pending {
-    .trend-icon {
-      visibility: hidden;
-    }
-  }
-
-  .weight-trend-info {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    position: relative;
-
-    .weight-value {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2xs);
-    }
-
-    .weight-time {
-      position: absolute;
-      top: 100%;
-      right: 0;
-      white-space: nowrap;
-      font-size: var(--text-2xs);
-      line-height: 100%;
-      color: var(--color-text-light);
-    }
   }
 }

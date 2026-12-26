@@ -121,7 +121,7 @@ describe('a sleeping litter box', () => {
       assert.ok(
         within(await row('Deep clean reminder')).getByText('Every 21 days'),
       );
-      assert.ok(within(await row('Miso')).getByText('4.1 kg'));
+      assert.ok(within(await row('Miso')).getByText('4.10 kg'));
     });
 
     it('are left out when the box takes none from the app', async () => {
@@ -163,7 +163,7 @@ describe('a sleeping litter box', () => {
     it('keep the question open when a change is not saved', async () => {
       isRefusing = true;
       showSettings();
-      await press(await row('Miso'), 'Edit');
+      await press(await row('Full litter weight'), 'Edit');
       const dialog = await screen.findByRole('dialog');
       await press(dialog, 'Save');
 
@@ -217,6 +217,110 @@ describe('a sleeping litter box', () => {
         );
       });
     }
+  });
+
+  describe("its cats' weights", () => {
+    const MISO_WAITS: BoxOrdersDTO = {
+      ...NOTHING_ASKED,
+      settings: { state: 'waiting', at: ASKED_AT, values: { cat1_kg: 4.3 } },
+    };
+    const correct = async () => {
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Correct a weight' }),
+      );
+      return screen.findByRole('dialog');
+    };
+    const typeWeight = async (dialog: HTMLElement, text: string) => {
+      const field = within(dialog).getByRole('textbox');
+      await userEvent.clear(field);
+      await userEvent.type(field, text);
+    };
+
+    it('are only shown, and corrected in a step of their own', async () => {
+      next = MISO_WAITS;
+      show(<SleepingBoxSettings deviceId={7} />);
+      const miso = await row('Miso');
+      assert.equal(within(miso).queryByRole('button'), null);
+
+      const dialog = await correct();
+      await typeWeight(dialog, '4.3');
+      await press(dialog, 'Save');
+
+      await within(miso).findByText(/Changing to 4\.30 kg\./);
+      assert.deepEqual(asked, [{ cat1_kg: 4.3 }]);
+      assert.equal(screen.queryByRole('dialog'), null);
+      within(miso).getByRole('button', { name: 'Cancel change' });
+    });
+
+    it('warn of one the box may not know the cat by', async () => {
+      show(<SleepingBoxSettings deviceId={7} />);
+      const dialog = await correct();
+      await typeWeight(dialog, '3.6');
+
+      within(dialog).getByText(/more than 10% from 4\.10 kg/);
+      within(dialog).getByRole('button', { name: 'Save anyway' });
+    });
+
+    it('name the cat when there is none to pick', async () => {
+      show(<SleepingBoxSettings deviceId={7} />);
+      await correct();
+
+      screen.getByRole('dialog', { name: "Set Miso's weight" });
+    });
+
+    it('start from a change that still waits', async () => {
+      orders = MISO_WAITS;
+      show(<SleepingBoxSettings deviceId={7} />);
+      const dialog = await correct();
+
+      within(dialog).getByText('Now 4.10 kg');
+      within(dialog).getByText('Changing to 4.30 kg.');
+      await press(dialog, 'Save');
+      await waitFor(() => assert.deepEqual(asked, [{ cat1_kg: 4.3 }]));
+    });
+
+    it('start from what the box has once nothing waits', async () => {
+      orders = {
+        ...NOTHING_ASKED,
+        settings: { state: 'refused', at: ASKED_AT, values: { cat1_kg: 4.3 } },
+      };
+      show(<SleepingBoxSettings deviceId={7} />);
+      const dialog = await correct();
+
+      assert.equal(within(dialog).queryByText(/Changing/), null);
+      await press(dialog, 'Save');
+      await waitFor(() => assert.deepEqual(asked, [{ cat1_kg: 4.1 }]));
+    });
+
+    it('stay in question when one is not saved', async () => {
+      isRefusing = true;
+      show(<SleepingBoxSettings deviceId={7} />);
+      const dialog = await correct();
+      await press(dialog, 'Save');
+
+      await within(dialog).findByText('The change could not be saved.');
+    });
+
+    it('ask for a first one where there is none', async () => {
+      orders = {
+        ...NOTHING_ASKED,
+        cats: [{ key: 'cat2_kg', name: 'Osi', kg: null }],
+      };
+      show(<SleepingBoxSettings deviceId={7} />);
+      const osi = await row('Osi');
+      within(osi).getByText('No weight yet');
+      assert.equal(
+        screen.queryByRole('button', { name: 'Correct a weight' }),
+        null,
+      );
+
+      await press(osi, 'Set starting weight');
+      const dialog = await screen.findByRole('dialog');
+      await typeWeight(dialog, '7.1');
+      await press(dialog, 'Save');
+
+      await waitFor(() => assert.deepEqual(asked, [{ cat2_kg: 7.1 }]));
+    });
   });
 
   describe('weighing its litter as full', () => {

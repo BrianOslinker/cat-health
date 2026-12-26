@@ -1,0 +1,19 @@
+.overview-card-header {
+  .overview-card-header-icon {
+    display: flex;
+    flex: none;
+    color: var(--color-text);
+
+    svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+  }
+
+  /* Small, so the card's own reading stands out; whatever follows goes to the far end. */
+  .overview-card-header-title {
+    margin-right: auto;
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+  }
+}

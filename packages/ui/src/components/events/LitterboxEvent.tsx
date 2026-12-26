@@ -10,6 +10,7 @@ import PoopIcon from '../icons/PoopIcon';
 import SplitIcon from '../icons/SplitIcon';
 import {
   isScaleMovement,
+  isUnweighedHold,
   LITTERBOX_SAMPLE_HZ,
   type LitterboxUseEliminationType,
 } from 'shared';
@@ -39,6 +40,15 @@ const COLOR_MAP: Partial<Record<LitterboxUseEliminationType, string>> = {
   defecation: 'var(--color-litterbox-defecation)',
   no_elimination: 'var(--color-litterbox-unknown)',
   unknown: 'var(--color-litterbox-unknown)',
+};
+
+/* One weight for a pee and a poop together takes neither's colour. */
+const VALUE_VARIANT: Record<LitterboxUseEliminationType, TimelineVariant> = {
+  urination: 'pee',
+  defecation: 'poop',
+  both: 'default',
+  no_elimination: 'muted',
+  unknown: 'default',
 };
 
 const ELIMINATION_BOTH_HALVES = [
@@ -90,13 +100,11 @@ const LitterboxEvent: React.FC<EventComponentProps> = (props) => {
 
   /*
    * The weight is a reading about the visit, so straining — a sign, not a
-   * measurement — colours it rather than sitting in the tone the icon carries.
+   * measurement — colours it over the tone of what was left.
    */
   const valueVariant: TimelineVariant = litterboxData.straining
     ? 'danger'
-    : eliminationType === 'no_elimination'
-      ? 'muted'
-      : 'warning';
+    : VALUE_VARIANT[eliminationType];
 
   return (
     <TimelineEventShell
@@ -123,6 +131,9 @@ const LitterboxEvent: React.FC<EventComponentProps> = (props) => {
     >
       {litterboxData.duration > 0 && (
         <EventDuration duration={litterboxData.duration} />
+      )}
+      {isUnweighedHold(props.event) && (
+        <StatusPill>{t('overview.please_check')}</StatusPill>
       )}
       {badgeSegments.length > 0 && (
         <EventEliminationSegments segments={badgeSegments} />

@@ -4,6 +4,7 @@ import {
   type LitterboxUseEventDataDTO,
 } from 'shared';
 
+import { arrayMinMax } from '@/components/charts/range';
 import type { TraceBand } from '@/components/charts/TraceLayers';
 import type { TranslationKey } from '@/lib/translationKey';
 
@@ -47,8 +48,19 @@ export interface LitterboxAdvancedModel {
   durationSeconds: number;
   startWeight: number | null;
   endWeight: number | null;
+  startsWithCatIn: boolean;
   bands: TraceBand[];
   sections: LitterboxSection[];
+}
+
+/**
+ * Whether the recording began with the cat already on the scale: at least half
+ * the heaviest reading at the first sample. A sleeping box wakes to that, so
+ * its trace never shows the empty level the visit is weighed against, 0 g.
+ */
+function startsWithCatIn(weights: number[]): boolean {
+  const { max } = arrayMinMax(weights);
+  return max > 0 && weights[0] >= max / 2;
 }
 
 /**
@@ -74,6 +86,7 @@ export function buildLitterboxAdvancedModel(
     durationSeconds: data.duration,
     startWeight: weights.length > 0 ? weights[0] : null,
     endWeight: weights.length > 0 ? weights[weights.length - 1] : null,
+    startsWithCatIn: startsWithCatIn(weights),
     bands: segments.map((segment, i) => ({
       key: `${segment.state}-${i}`,
       start: segment.start,

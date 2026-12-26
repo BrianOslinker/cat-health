@@ -119,7 +119,10 @@ const WaterBandSheet: React.FC<WaterBandSheetProps> = ({
         key: 'band',
         label: t('health.dietary_needs.row_label_band', {
           pet: pet.name,
-          weight: formatNumber(weightKg, { maximumFractionDigits: 2 }),
+          weight: formatNumber(weightKg, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
         }),
         value: t('health.dietary_needs.ml_range_a_day', {
           low: whole(lower),

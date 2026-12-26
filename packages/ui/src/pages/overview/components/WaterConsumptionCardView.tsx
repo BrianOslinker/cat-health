@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { Card, CardHeader, CardContent } from '@/components/ui/Card';
+import { Card, CardContent } from '@/components/ui/Card';
 import { GlassWater } from 'lucide-react';
 import MetricBarChart from '@/components/ui/MetricBarChart';
 import { cn } from '@/lib/utils';
+import OverviewCardHeader from './OverviewCardHeader';
 
 import './WaterConsumptionCard.css';
 
@@ -25,6 +26,7 @@ export type WaterConsumptionCardState =
 
 export interface WaterConsumptionCardViewProps {
   state: WaterConsumptionCardState;
+  title: string;
   /** Unit label shown next to the value (e.g. "ml"). */
   unit: string;
   /** Text rendered in the chart slot when there is no data. */
@@ -35,18 +37,18 @@ const PLACEHOLDER = '---';
 
 const WaterConsumptionCardView: React.FC<WaterConsumptionCardViewProps> = ({
   state,
+  title,
   unit,
   emptyLabel,
 }) => {
   if (state.status === 'empty') {
     return (
       <Card className="water-consumption-card">
-        <CardHeader>
-          <GlassWater style={{ marginRight: 'auto' }} />
+        <OverviewCardHeader icon={<GlassWater />} title={title}>
           <span className="consumption-value">
             {PLACEHOLDER} {unit}
           </span>
-        </CardHeader>
+        </OverviewCardHeader>
         <CardContent empty className="overview-metric-chart-slot">
           <p>{emptyLabel}</p>
         </CardContent>
@@ -89,10 +91,9 @@ const WaterConsumptionCardView: React.FC<WaterConsumptionCardViewProps> = ({
 
   return (
     <Card className="water-consumption-card" isLoading={isLoading}>
-      <CardHeader>
-        <GlassWater style={{ marginRight: 'auto' }} />
+      <OverviewCardHeader icon={<GlassWater />} title={title}>
         {headerValue}
-      </CardHeader>
+      </OverviewCardHeader>
       <CardContent className="overview-metric-chart-slot">{chart}</CardContent>
     </Card>
   );

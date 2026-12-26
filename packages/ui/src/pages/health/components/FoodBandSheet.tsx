@@ -133,7 +133,10 @@ const FoodBandSheet: React.FC<FoodBandSheetProps> = ({
     const setBand = (next: BandDraft) =>
       patchDraft({ setting: settingOf(next, stops) });
 
-    const weight = formatNumber(weightKg, { maximumFractionDigits: 2 });
+    const weight = formatNumber(weightKg, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
     const whole = (value: number) =>
       formatNumber(value, { maximumFractionDigits: 0 });
 

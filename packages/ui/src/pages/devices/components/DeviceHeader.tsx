@@ -40,8 +40,6 @@ const STATUS_VARIANTS: Record<string, StatusPillVariant> = {
   error: 'error',
 };
 
-const formatType = (type: string) => type.replace(/_/g, ' ');
-
 export const DeviceHeader: React.FC<DeviceHeaderProps> = ({
   device,
   className,
@@ -101,7 +99,7 @@ export const DeviceHeader: React.FC<DeviceHeaderProps> = ({
         /* What the title can't say: type, provider, and how it's doing. */
         subtitle={
           <span className="device-meta">
-            <span className="device-meta-type">{formatType(device.type)}</span>
+            <span>{t(`device_types.${device.type}`)}</span>
             <span className="device-meta-separator">•</span>
             <span className="device-provider">
               {deviceMakeAndModel(device, t)}

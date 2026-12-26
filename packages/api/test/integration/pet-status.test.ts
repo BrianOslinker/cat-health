@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
+import { subDays } from 'date-fns';
 
 import {
   insertDevice,
@@ -22,6 +23,7 @@ import {
   loadPetStatuses,
   type PetStatus,
 } from '../../src/services/pets/petStatus.ts';
+import { dismissWeightNotice } from '../../src/services/pets/weightStatus.ts';
 
 const at = (iso: string) => new Date(iso);
 
@@ -50,6 +52,7 @@ describe('pet status readers', () => {
     await ctx.db.deleteFrom('pet').execute();
     await ctx.db.deleteFrom('device').execute();
     await ctx.db.deleteFrom('provider_account').execute();
+    await ctx.db.deleteFrom('app_setting').execute();
     mochi = (await insertPet(ctx.db, { name: 'Mochi', breed: 'Birman' })).id;
   });
 
@@ -312,6 +315,58 @@ describe('pet status readers', () => {
         grams: 4150,
         measuredAt: THIS_MORNING,
       });
+    });
+
+    it('warns about a fast weight loss until it is dismissed', async () => {
+      const grams = [...new Array<number>(10).fill(5000), 4650, 4650, 4650];
+      for (const [index, weight] of grams.entries()) {
+        await insertWeightMeasurementEvent(ctx.db, {
+          pet_id: mochi,
+          weight,
+          timestamp: subDays(THIS_MORNING, grams.length - 1 - index),
+        });
+      }
+
+      const warned = await statusOf(mochi);
+      assert.deepEqual(warned?.weightAlert, {
+        since: '2026-11-07',
+        lossG: 350,
+        lossPercent: 7,
+      });
+
+      await dismissWeightNotice(ctx.db, mochi, 'weight_alert', NOW);
+      const dismissed = await statusOf(mochi);
+      assert.equal(dismissed?.weightAlert, null);
+    });
+
+    it('leaves a very small urination out of the count and the last time', async () => {
+      const deviceId = await insertLitterbox();
+      const earlier = at('2026-11-10T11:00:00Z');
+      await insertLitterboxEvent(ctx.db, {
+        device_id: deviceId,
+        pet_id: mochi,
+        timestamp: earlier,
+        elimination_type: 'urination',
+      });
+      await insertLitterboxEvent(ctx.db, {
+        device_id: deviceId,
+        pet_id: mochi,
+        timestamp: THIS_MORNING,
+        elimination_type: 'urination',
+        straining: true,
+      });
+
+      const status = await statusOf(mochi);
+
+      assert.deepEqual(
+        [
+          status?.litterbox.visitsToday,
+          status?.litterbox.urinationsToday,
+          status?.litterbox.smallUrinationsToday,
+          status?.litterbox.lastUrinationAt,
+        ],
+        [2, 1, 1, earlier],
+      );
     });
 
     it('has no bands for a pet never weighed', async () => {

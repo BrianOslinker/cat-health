@@ -66,6 +66,7 @@ function summaryOf(
       poops: 1,
     })),
     pees: [],
+    amount: null,
     small_pees: [],
     unassigned: [],
     ...overrides,
@@ -144,13 +145,28 @@ const renderCard = () => renderLitter(<LitterBoxCard petId={1} />);
 const renderPage = (path?: string) =>
   renderLitter(<LitterSummarySections pet={MILO} />, path);
 
-function vetNotice() {
-  const notice = document.querySelector<HTMLDetailsElement>('#vet details');
-  assert.ok(notice);
-  return notice;
+/** The fold with this title. */
+function foldOf(title: string) {
+  const fold = screen.getByRole('heading', { name: title }).closest('details');
+  assert.ok(fold);
+  return fold;
 }
+const vetFold = () => foldOf('Straining to pee? Call a vet');
+const lineOf = (fold: HTMLElement) =>
+  fold.querySelector('summary')?.textContent ?? '';
 
 describe('LitterBoxCard', () => {
+  it('names itself and links to its page', async () => {
+    await renderCard();
+    assert.ok(await screen.findByRole('heading', { name: 'Litter box' }));
+    assert.equal(
+      screen
+        .getByRole('link', { name: 'Open litter box details' })
+        .getAttribute('href'),
+      '/overview/litterbox',
+    );
+  });
+
   it('gives the last eight weeks beside the time before', async () => {
     await renderCard();
     assert.ok(await screen.findByText('No clear change in pees'));
@@ -179,7 +195,7 @@ describe('LitterBoxCard', () => {
     );
     assert.ok(
       screen.getByText(
-        'Watch Milo in the box. If you see straining, call a vet now.',
+        'Watch Milo in the box. If you see straining, call a vet immediately.',
       ),
     );
   });
@@ -203,7 +219,7 @@ describe('LitterBoxCard', () => {
     });
     await renderCard();
     assert.ok(await screen.findByText('No pee recorded for 3 days'));
-    assert.ok(screen.getByText(/call a vet today/));
+    assert.ok(screen.getByText(/find any, call a vet immediately/));
     assert.ok(screen.getByText(/left little or no pee/));
   });
 
@@ -291,7 +307,7 @@ describe('LitterBoxCard', () => {
     summary = summaryOf({ long_pee_gap: { hours: 75 } });
     await renderCard();
     assert.ok(await screen.findByText('No pee recorded for 3 days'));
-    assert.ok(screen.getByText(/call a vet today/));
+    assert.ok(screen.getByText(/find any, call a vet immediately/));
     assert.equal(screen.queryByText(/No clear change/), null);
   });
 
@@ -404,11 +420,10 @@ describe('LitterBoxCard', () => {
     assert.equal(screen.queryByText(/boxes working/), null);
   });
 
-  it('keeps the vet line when the visits cannot be loaded', async () => {
-    isFailing = true;
+  it('leaves the vet advice to the page on an ordinary day', async () => {
     await renderCard();
-    assert.ok(await screen.findByText('Could not load litter box visits'));
-    assert.ok(screen.getByText('Call a vet now.'));
+    await screen.findByText('No clear change in pees');
+    assert.equal(screen.queryByText(/call a vet/i), null);
   });
 });
 
@@ -423,33 +438,33 @@ describe('LitterSummarySections', () => {
     );
   });
 
-  it('says when to call a vet in a line, with the rest folded', async () => {
+  it('folds when to call a vet', async () => {
     await renderPage();
     await screen.findByText('No clear change in pees');
-    assert.equal(vetNotice().open, false);
-    const line = vetNotice().querySelector('summary')?.textContent;
-    assert.match(line ?? '', /Straining, little or no pee\? Call a vet now\./);
+    assert.equal(vetFold().open, false);
+    assert.ok(within(vetFold()).getByText('Call a vet immediately.'));
   });
 
-  it('opens the vet notice for whoever followed the card to it', async () => {
-    await renderPage('/overview/litterbox#vet');
-    await screen.findByText('No clear change in pees');
-    assert.equal(vetNotice().open, true);
+  it('keeps the vet advice when the visits cannot be loaded', async () => {
+    isFailing = true;
+    await renderPage();
+    assert.ok(await screen.findByText('Could not load litter box visits'));
+    assert.ok(within(vetFold()).getByText('Call a vet immediately.'));
   });
 
   it('opens the vet notice when it has been long without a pee', async () => {
     summary = summaryOf({ long_pee_gap: { hours: 75 } });
     await renderPage();
     await screen.findByText('No pee recorded for 3 days');
-    assert.equal(vetNotice().open, true);
+    assert.equal(vetFold().open, true);
   });
 
-  it('warns of small pees as the card does, and opens the vet notice', async () => {
+  it('warns of small pees as the card does, and leaves the vet row folded', async () => {
     summary = summaryOf({ ...LEARNING, small_pees: [NOW.toISOString()] });
     await renderPage();
     assert.ok(await screen.findByText(/left little or no pee\.$/));
     assert.ok(screen.getByText(/^Watch Milo in the box/));
-    assert.equal(vetNotice().open, true);
+    assert.equal(vetFold().open, false);
   });
 
   it('leaves the vet notice folded for small pees of last week', async () => {
@@ -457,26 +472,69 @@ describe('LitterSummarySections', () => {
     await renderPage();
     await screen.findByText('No clear change in pees');
     assert.equal(screen.queryByText(/^Watch Milo/), null);
-    assert.equal(vetNotice().open, false);
+    assert.equal(vetFold().open, false);
+  });
+
+  it('says in one row that every box works, each a tap away', async () => {
+    await renderPage();
+    await screen.findByText('No clear change in pees');
+    const fold = foldOf('Litter boxes');
+    assert.equal(fold.open, false);
+    assert.equal(lineOf(fold), 'Litter boxesWorking');
+    assert.ok(within(fold).getByText('Hall box'));
+    assert.ok(within(fold).getByText('Attic box'));
+  });
+
+  it('counts what is wrong with the boxes, and opens to it', async () => {
+    const offline = { ...BOX, working: false };
+    const unsteady = { ...BOX, scale_unsteady: true };
+    const faulty = { ...BOX, working: false, scale_fault: true };
+    const cases = [
+      [[BOX, offline], '1 offline'],
+      [[BOX, unsteady, faulty], '2 faults'],
+      [[offline, faulty], '1 offline, 1 fault'],
+    ] as const;
+    for (const [boxes, status] of cases) {
+      summary = summaryOf({
+        boxes: boxes.map((box, index) => ({ ...box, device_id: index })),
+      });
+      await renderPage();
+      await screen.findByText(status);
+      const fold = foldOf('Litter boxes');
+      assert.equal(lineOf(fold), `Litter boxes${status}`);
+      assert.equal(fold.open, true);
+      cleanup();
+    }
   });
 
   it('marks the box whose scale is unsteady', async () => {
     summary = summaryOf({ boxes: [{ ...BOX, scale_unsteady: true }] });
     await renderPage();
     assert.ok(await screen.findByText('Scale unsteady'));
+    assert.equal(lineOf(foldOf('Litter box')), 'Litter box1 fault');
     assert.equal(screen.queryByText('Working'), null);
+  });
+
+  it('keeps a visit without a cat out of the folds', async () => {
+    summary = summaryOf({
+      unassigned: [
+        { event_id: 7, timestamp: NOW.toISOString(), device_name: null },
+      ],
+    });
+    await renderPage();
+    const choose = await screen.findByRole('button', { name: 'Choose cat' });
+    assert.equal(choose.closest('details'), null);
   });
 
   it('folds the learning under its title, and keeps today in sight', async () => {
     summary = summaryOf({ ...LEARNING, first_estimate_on: '2027-02-18' });
     await renderPage();
-    const fold = (await screen.findByText('Too soon to compare')).closest(
-      'details',
-    );
-    assert.ok(fold);
+    await screen.findByText("Learning Milo's usual pees");
+    const fold = foldOf("Learning Milo's usual pees");
     assert.equal(fold.open, false);
-    assert.ok(within(fold).getByText(/5 of 56 full days so far/));
-    assert.ok(within(fold).getByText(/^First estimate from/));
+    assert.match(lineOf(fold), /5 of 56 days/);
+    assert.ok(within(fold).getByText(/^Once 56 full days are recorded/));
+    assert.ok(within(fold).getByText(/^Ready around/));
     const today = screen.getByText('Today so far: no pee recorded');
     assert.equal(fold.contains(today), false);
   });
@@ -486,7 +544,7 @@ describe('LitterSummarySections', () => {
     await renderPage();
     const title = await screen.findByText('Today is incomplete');
     assert.equal(title.closest('details'), null);
-    assert.equal(screen.getAllByText(/5 of 56 full days so far/).length, 1);
+    assert.equal(screen.getAllByText('5 of 56 days').length, 1);
   });
 
   it('shows a visit that left next to nothing instead of no visit', async () => {
@@ -503,14 +561,44 @@ describe('LitterSummarySections', () => {
     assert.ok(screen.getByRole('img', { name: /very small pees 1/ }));
   });
 
-  it('says not to compare across a change of boxes', async () => {
+  const measuredPee = {
+    timestamp: subDays(NOW, 2).toISOString(),
+    counted: true,
+    ml: 30,
+  };
+
+  it('says why a pee is missing from the amounts', async () => {
+    summary = summaryOf({ pees: [measuredPee, { ...measuredPee, ml: null }] });
+    await renderPage();
+    assert.ok(await screen.findByText(/^Not shown: pees/));
+  });
+
+  it('says nothing of missing amounts when there are none', async () => {
+    summary = summaryOf({ pees: [measuredPee] });
+    await renderPage();
+    await screen.findByText('Amount in each pee');
+    assert.equal(screen.queryByText(/^Not shown: pees/), null);
+  });
+
+  it('says what the line at a change of boxes means', async () => {
     summary = summaryOf({
       boxes_changed_on: format(subDays(NOW, 5), 'yyyy-MM-dd'),
     });
     await renderPage();
     assert.ok(
-      await screen.findByText(/^The boxes changed on .*, so don't compare/),
+      await screen.findByText(
+        /^Dashed line: the boxes changed .*, so visits may be missing/,
+      ),
     );
+    assert.equal(document.querySelectorAll('.boxes-changed').length, 1);
+  });
+
+  it('draws no line for a change of boxes today', async () => {
+    summary = summaryOf({ boxes_changed_on: format(NOW, 'yyyy-MM-dd') });
+    await renderPage();
+    await screen.findByRole('img', { name: /^Today so far/ });
+    assert.equal(document.querySelector('.boxes-changed'), null);
+    assert.equal(screen.queryByText(/^Dashed line/), null);
   });
 
   it('gives one piece of advice when it has been long', async () => {
@@ -520,7 +608,7 @@ describe('LitterSummarySections', () => {
       long_pee_gap: { hours: 200 },
     });
     await renderPage();
-    assert.ok(await screen.findByText(/call a vet today/));
+    assert.ok(await screen.findByText(/find any, call a vet immediately/));
     assert.ok(screen.getByText(/^About 0\.4 pees a day/));
     assert.equal(screen.queryByText(/Worth mentioning/), null);
   });

@@ -1,14 +1,15 @@
 import * as React from 'react';
-import { Link } from 'react-router';
-import { ChevronRight } from 'lucide-react';
-import { Card, CardAction, CardHeader, CardTitle } from '@/components/ui/Card';
+import { LitterboxIcon } from '@/components/icons/LitterboxIcon';
+import { Card } from '@/components/ui/Card';
 import type { LitterVerdict, LitterWarningWords } from '../useLitterWording';
+import CardDetailsLink from './CardDetailsLink';
 import LitterDayGrid, { type LitterDayGridProps } from './LitterDayGrid';
 import LitterLastVisits, {
   type LitterLastVisitsProps,
 } from './LitterLastVisits';
 import LitterVerdictBlock from './LitterVerdictBlock';
 import LitterWarning from './LitterWarning';
+import OverviewCardHeader from './OverviewCardHeader';
 import './LitterBoxCard.css';
 
 export type LitterBoxCardState =
@@ -30,34 +31,21 @@ export interface LitterBoxCardViewProps {
     openDetails: string;
     loading: string;
     error: string;
-    vetLine: string;
-    vetAction: string;
   };
 }
 
 const DETAILS_PATH = '/overview/litterbox';
 
-/** The vet line stands in every state: it matters most when the app knows least. */
 const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
   state,
   labels,
 }) => (
   <Card className="litter-box-card" isLoading={state.status === 'loading'}>
-    <CardHeader>
-      <CardTitle role="heading" aria-level={2}>
-        {labels.title}
-      </CardTitle>
-      <CardAction>
-        <Link
-          className="litter-box-card-details"
-          to={DETAILS_PATH}
-          aria-label={labels.openDetails}
-        >
-          {labels.details}
-          <ChevronRight size={18} aria-hidden="true" />
-        </Link>
-      </CardAction>
-    </CardHeader>
+    <OverviewCardHeader icon={<LitterboxIcon />} title={labels.title}>
+      <CardDetailsLink to={DETAILS_PATH} aria-label={labels.openDetails}>
+        {labels.details}
+      </CardDetailsLink>
+    </OverviewCardHeader>
     {state.status === 'loading' && (
       <p className="litter-box-card-note">{labels.loading}</p>
     )}
@@ -85,12 +73,6 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
         </div>
       </div>
     )}
-    <Link className="litter-box-card-vet" to={`${DETAILS_PATH}#vet`}>
-      <span>
-        {labels.vetLine} <strong>{labels.vetAction}</strong>
-      </span>
-      <ChevronRight size={18} aria-hidden="true" />
-    </Link>
   </Card>
 );
 

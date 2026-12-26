@@ -12,6 +12,8 @@ import {
 import type { DeviceStatusReading } from '../../deviceStatus.ts';
 import { englishText } from './englishNames.ts';
 import {
+  OFF,
+  ON,
   rounded,
   TIMESTAMP,
   type HaEntity,
@@ -68,9 +70,6 @@ const VOLUME_UNITS: ReadonlySet<string> = new Set(['mL', 'ml', 'L']);
 
 /** For a number whose signal does not say how precisely it is worth showing. */
 const DEFAULT_DECIMALS = 2;
-
-const ON = 'ON';
-const OFF = 'OFF';
 
 const isSignalKey = (key: string): key is DeviceSignalKey =>
   key in SIGNAL_MEANINGS;

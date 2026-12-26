@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import i18n from 'i18next';
 import { createDefaultSettingsResponse } from 'shared';
 
 import FoodIntakeCard from '../components/FoodIntakeCard.tsx';
 import WaterConsumptionCard from '../components/WaterConsumptionCard.tsx';
 import apiClient from '@/api/apiClient';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
-import { renderWithProviders } from '@/test/render.tsx';
+import en from '@/locales/en.json';
+import { ensureTestI18n, renderWithProviders } from '@/test/render.tsx';
 
 let answer: unknown[] = [];
 let client: QueryClient;
@@ -29,6 +31,8 @@ afterEach(() => {
 });
 
 async function show(card: React.ReactElement) {
+  await ensureTestI18n();
+  i18n.addResourceBundle('en', 'translation', en, true, true);
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
@@ -41,11 +45,11 @@ async function show(card: React.ReactElement) {
 
 describe('the water and food cards', () => {
   const cards = [
-    { unit: /ml/, card: <WaterConsumptionCard petId={1} /> },
-    { unit: /kcal/, card: <FoodIntakeCard petId={1} /> },
+    { title: 'Water', unit: /mL/, card: <WaterConsumptionCard petId={1} /> },
+    { title: 'Food', unit: /kcal/, card: <FoodIntakeCard petId={1} /> },
   ];
 
-  for (const { unit, card } of cards) {
+  for (const { title, unit, card } of cards) {
     it(`are left out with nothing ever recorded (${unit.source})`, async () => {
       answer = [];
       await show(card);
@@ -64,6 +68,8 @@ describe('the water and food cards', () => {
       ];
       await show(card);
       assert.match((await screen.findByText(/120/)).textContent ?? '', unit);
+      assert.ok(screen.getByRole('heading', { name: title }));
+      assert.equal(screen.queryByRole('link'), null);
     });
   }
 });

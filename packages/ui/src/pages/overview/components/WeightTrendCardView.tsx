@@ -1,7 +1,6 @@
 import * as React from 'react';
-import { Card, CardHeader, CardContent } from '@/components/ui/Card';
-import { ArrowRight, Scale } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Card, CardContent } from '@/components/ui/Card';
+import { Scale } from 'lucide-react';
 import {
   createSmoothAreaPath,
   createSmoothLinePath,
@@ -9,7 +8,10 @@ import {
 import UntrackedRegionOverlay from '@/components/charts/UntrackedRegionOverlay';
 import type { UntrackedIntervalDTO } from 'shared';
 
-import type { TrendTone, WeighedDay, WeightTrend } from '../weightGoalModel';
+import type { WeighedDay } from '../weightGoalModel';
+import CardDetailsLink from './CardDetailsLink';
+import OverviewCardHeader from './OverviewCardHeader';
+import WeightReading, { type WeightTrendReading } from './WeightReading';
 import './WeightTrendCard.css';
 
 export type WeightTrendCardState =
@@ -22,8 +24,8 @@ export type WeightTrendCardState =
       /** Right edge of the plotted time range, in epoch ms. */
       rangeEnd: number;
       untrackedIntervals: UntrackedIntervalDTO[];
-      /** The arrow beside the weight; null leaves it out. */
-      trend: { direction: WeightTrend; tone: TrendTone } | null;
+      /** Which way the charted days went, said beside the weight; null leaves it out. */
+      trend: WeightTrendReading | null;
       /** Preformatted header weight (e.g. "4.20 kg"), or null when untracked. */
       headerWeightLabel: string | null;
       /** Preformatted relative/short timestamp for the header weight. */
@@ -41,11 +43,10 @@ export interface WeightTrendCardViewProps {
   placeholder: string;
   /** What stands between the weight and the chart: the goal, or a warning. */
   goal?: React.ReactNode;
-  /** Accessible label for the interactive card. */
-  ariaLabel: string;
-  /** Opens the goal; the card is a plain one without it. */
-  onOpen?: () => void;
+  labels: { title: string; details: string; openDetails: string };
 }
+
+const DETAILS_PATH = '/overview/weight';
 
 const CHART_WIDTH = 300;
 const CHART_HEIGHT = 75;
@@ -116,34 +117,26 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
   emptyLabel,
   placeholder,
   goal,
-  ariaLabel,
-  onOpen,
+  labels,
 }) => {
-  const interactive: React.ComponentProps<typeof Card> = onOpen
-    ? {
-        role: 'button',
-        tabIndex: 0,
-        'aria-label': ariaLabel,
-        onClick: onOpen,
-        onKeyDown: (event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          onOpen();
-        },
-      }
-    : {};
-  const className = cn(
-    'weight-trend-card',
-    onOpen && 'weight-trend-card--interactive',
+  const header = (
+    <OverviewCardHeader icon={<Scale />} title={labels.title}>
+      <CardDetailsLink to={DETAILS_PATH} aria-label={labels.openDetails}>
+        {labels.details}
+      </CardDetailsLink>
+    </OverviewCardHeader>
   );
 
   if (state.status === 'empty') {
     return (
-      <Card className={className} {...interactive}>
-        <CardHeader>
-          <Scale style={{ marginRight: 'auto' }} />
-          <span className="weight-value">{placeholder}</span>
-        </CardHeader>
+      <Card className="weight-trend-card">
+        {header}
+        <WeightReading
+          weight={null}
+          placeholder={placeholder}
+          trend={null}
+          time=""
+        />
         {goal}
         <CardContent noPadding empty className="weight-chart-slot">
           <p>{emptyLabel}</p>
@@ -155,17 +148,15 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
   if (state.status === 'loading') {
     return (
       <Card className="weight-trend-card" isLoading>
-        <CardHeader>
-          <Scale style={{ marginRight: 'auto' }} />
-          <div
-            className="weight-trend-info weight-trend-info--pending"
-            aria-hidden
-          >
-            <ArrowRight className={cn('trend-icon', 'stable')} />
-            <div className="weight-value">{placeholder}</div>
-            <div className="weight-time">{' '}</div>
-          </div>
-        </CardHeader>
+        {header}
+        <div aria-hidden>
+          <WeightReading
+            weight={null}
+            placeholder={placeholder}
+            trend={null}
+            time=""
+          />
+        </div>
         <CardContent noPadding className="weight-chart-slot">
           <div className="weight-chart" aria-hidden />
           <ChartDates start={null} end={'\u00a0'} />
@@ -213,25 +204,14 @@ const WeightTrendCardView: React.FC<WeightTrendCardViewProps> = ({
   const linePath = createSmoothLinePath(chartPoints);
 
   return (
-    <Card className={className} {...interactive}>
-      <CardHeader>
-        <Scale style={{ marginRight: 'auto' }} />
-        <div className="weight-trend-info">
-          {trend && (
-            <ArrowRight
-              className={cn('trend-icon', trend.direction, trend.tone)}
-            />
-          )}
-          <div
-            className={cn('weight-value', {
-              'weight-value--untracked': headerWeightLabel == null,
-            })}
-          >
-            {headerWeightLabel ?? placeholder}
-          </div>
-          <div className="weight-time">{timeLabel}</div>
-        </div>
-      </CardHeader>
+    <Card className="weight-trend-card">
+      {header}
+      <WeightReading
+        weight={headerWeightLabel}
+        placeholder={placeholder}
+        trend={trend}
+        time={timeLabel}
+      />
       {goal}
       <CardContent noPadding className="weight-chart-slot">
         <svg

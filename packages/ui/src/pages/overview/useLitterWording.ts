@@ -130,10 +130,9 @@ export function useLitterWording(petName: string) {
     const { verdict, recent_pees, usual_pees_per_day } = summary;
     if (verdict === 'learning') {
       return {
-        title: t('litter_box.learning_title'),
+        title: t('litter_box.learning_title', { pet: petName }),
         text: t('litter_box.learning_text', {
           pet: petName,
-          done: summary.good_days,
           needed: summary.compare_after_days,
         }),
         isOutside: false,
@@ -313,6 +312,29 @@ export function useLitterWording(petName: string) {
       : t('litter_box.box_always_on');
   };
 
+  const working = { label: t('litter_box.box_status_working'), isFine: true };
+
+  /** How the boxes stand together, however many there are. */
+  const boxesStatus = (boxes: readonly LitterBoxStateDTO[]) => {
+    const failing = boxes.filter((box) => !boxStatus(box).isFine);
+    if (failing.length === 0) return working;
+    const offline = failing.filter(
+      (box) => !box.working && !box.scale_fault,
+    ).length;
+    const faults = failing.length - offline;
+    return {
+      label: [
+        ...(offline > 0
+          ? [t('litter_box.boxes_offline', { count: offline })]
+          : []),
+        ...(faults > 0
+          ? [t('litter_box.boxes_faults', { count: faults })]
+          : []),
+      ].join(', '),
+      isFine: false,
+    };
+  };
+
   const boxStatus = (box: LitterBoxStateDTO) => {
     if (isUnsteady(box)) {
       return {
@@ -320,9 +342,7 @@ export function useLitterWording(petName: string) {
         isFine: false,
       };
     }
-    if (box.working) {
-      return { label: t('litter_box.box_status_working'), isFine: true };
-    }
+    if (box.working) return working;
     return {
       label: box.scale_fault
         ? t('litter_box.box_status_scale_fault')
@@ -341,6 +361,7 @@ export function useLitterWording(petName: string) {
     warnings,
     boxDetail,
     boxStatus,
+    boxesStatus,
     elapsed,
     formatDay,
     formatMoment,

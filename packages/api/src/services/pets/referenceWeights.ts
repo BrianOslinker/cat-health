@@ -52,10 +52,12 @@ export async function getLatestPetWeightsGrams(
 }
 
 /**
- * The litterbox's candidate roster for a visit at `at`: latest weights of the
- * pets `isAttributionCandidate` allows at that moment.
+ * Each pet's reference weight at `at`, in grams: its latest reading from any
+ * source, for the pets `isAttributionCandidate` allows at that moment. Weight
+ * identification on the server and the weight every device holds both read
+ * this, so they never judge against different households or values.
  */
-export async function getLitterboxCandidateWeights(
+export async function referenceWeights(
   db: Kysely<Database>,
   at: Date,
 ): Promise<Map<number, number>> {

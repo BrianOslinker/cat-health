@@ -15,62 +15,68 @@ import { boxesOf } from '../components/weighInModel.ts';
 describe('goalDistance', () => {
   it('is the difference between the two weights as they are shown', () => {
     assert.deepEqual(goalDistance(7184, 6496, false), {
-      kind: 'above',
+      atGoal: false,
+      side: 'above',
       grams: 680,
     });
     assert.deepEqual(goalDistance(6300, 6500, false), {
-      kind: 'below',
+      atGoal: false,
+      side: 'below',
       grams: 200,
     });
   });
 
-  it('sets apart a weight more than 5 % below the goal', () => {
-    assert.equal(goalDistance(6170, 6500, false).kind, 'well_below');
-    assert.equal(goalDistance(6180, 6500, false).kind, 'below');
+  it('keeps the difference of a weight that counts as at the goal', () => {
+    assert.deepEqual(goalDistance(6640, 6500, true), {
+      atGoal: true,
+      side: 'above',
+      grams: 140,
+    });
   });
 
-  it('is at the goal when the server says so', () => {
-    assert.deepEqual(goalDistance(6640, 6500, true), { kind: 'at_goal' });
+  it('is on neither side when both show the same', () => {
+    assert.equal(goalDistance(6503, 6500, true).side, null);
   });
 });
 
 describe('barPosition', () => {
   it('puts the goal in the middle and 15 % either way at the ends', () => {
-    assert.equal(barPosition(6000, 6000), 50);
-    assert.equal(barPosition(6900, 6000), 100);
-    assert.equal(barPosition(5100, 6000), 0);
+    assert.deepEqual(barPosition(6000, 6000), { position: 50, past: false });
+    assert.deepEqual(barPosition(6900, 6000), { position: 100, past: false });
+    assert.deepEqual(barPosition(5100, 6000), { position: 0, past: false });
   });
 
-  it('stops at the end for a weight further away', () => {
-    assert.equal(barPosition(9000, 6000), 100);
-    assert.equal(barPosition(100, 6000), 0);
+  it('stops at the end for a weight further away, and says so', () => {
+    assert.deepEqual(barPosition(9000, 6000), { position: 100, past: true });
+    assert.deepEqual(barPosition(100, 6000), { position: 0, past: true });
   });
 });
 
 describe('the colour of a trend', () => {
+  const above = goalDistance(6600, 6000, false);
+  const below = goalDistance(5400, 6000, false);
+  const atGoal = goalDistance(6050, 6000, true);
+
   it('follows the goal', () => {
-    const above = { kind: 'above', grams: 100 } as const;
-    const below = { kind: 'below', grams: 100 } as const;
     assert.equal(trendTone('gaining', above, false), 'bad');
     assert.equal(trendTone('losing', above, false), 'good');
     assert.equal(trendTone('gaining', below, false), 'good');
     assert.equal(trendTone('losing', below, false), 'bad');
-    assert.equal(trendTone('gaining', { kind: 'at_goal' }, false), 'neutral');
+  });
+
+  it('is plain when steady, at the goal, or without one', () => {
     assert.equal(trendTone('stable', above, false), 'neutral');
+    assert.equal(trendTone('gaining', atGoal, false), 'neutral');
+    assert.equal(trendTone('gaining', null, false), 'neutral');
+    assert.equal(trendTone('losing', null, false), 'neutral');
   });
 
   it('never welcomes a fast loss', () => {
-    const above = { kind: 'above', grams: 100 } as const;
     assert.equal(trendTone('losing', above, true), 'bad');
-    assert.equal(trendTone('losing', { kind: 'at_goal' }, true), 'bad');
+    assert.equal(trendTone('losing', null, true), 'bad');
     assert.equal(isFastLoss(7, 14), true);
     assert.equal(isFastLoss(3, 14), false);
     assert.equal(isFastLoss(1.5, 0), false);
-  });
-
-  it('keeps a loss worth watching when there is no goal', () => {
-    assert.equal(trendTone('losing', null, false), 'bad');
-    assert.equal(trendTone('gaining', null, false), 'good');
   });
 });
 
@@ -152,20 +158,28 @@ describe('weightTrend', () => {
     assert.equal(weightTrend(days)?.direction, 'stable');
   });
 
-  it('is steady when two scales that differ by 1 % take turns', () => {
+  it('is steady when two scales that differ by 0.5 % take turns', () => {
     const days = daysOf(
       5000,
       5000,
       5000,
       5000,
-      5050,
-      5050,
-      5050,
-      5050,
-      5050,
-      5050,
+      5025,
+      5025,
+      5025,
+      5025,
+      5025,
+      5025,
     );
     assert.equal(weightTrend(days)?.direction, 'stable');
+  });
+
+  it('calls it a change from 1 %', () => {
+    const of = (last: number) =>
+      daysOf(5000, 5000, 5000, 5000, 5000, 5000, 5000, last, last, last);
+    assert.equal(weightTrend(of(5050))?.direction, 'gaining');
+    assert.equal(weightTrend(of(4950))?.direction, 'losing');
+    assert.equal(weightTrend(of(5045))?.direction, 'stable');
   });
 
   it('follows a change that lasts several days', () => {

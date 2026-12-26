@@ -8,17 +8,17 @@
   }
 
   .box-command-current,
-  p {
-    margin: 0;
+  .box-command-outcome {
     font-size: var(--text-sm);
     color: var(--color-text-light);
   }
 
-  p {
-    max-width: 14rem;
+  .box-command-outcome,
+  .callout {
+    max-width: 18rem;
   }
 
-  p:empty {
+  .box-command-outcome:empty {
     display: none;
   }
 }

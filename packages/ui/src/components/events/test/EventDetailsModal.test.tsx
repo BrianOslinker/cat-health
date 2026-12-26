@@ -189,6 +189,19 @@ const UNWEIGHED_VISIT: GetEventListItemDTO = {
   },
 };
 
+/** The cat held still, but the scale found nothing left behind. */
+const UNWEIGHED_HOLD: GetEventListItemDTO = {
+  ...GUESSED_VISIT,
+  id: 20,
+  data: {
+    type: 'litterbox_use',
+    elimination_type: 'no_elimination',
+    elimination_weight: 0,
+    duration: 45,
+    segments: [{ state: 'eliminating', start: 200, end: 270 }],
+  },
+};
+
 /** The scale moved with nothing as heavy as a cat on it. */
 const SCALE_MOVEMENT: GetEventListItemDTO = {
   ...GUESSED_VISIT,
@@ -289,6 +302,7 @@ const ALL_EVENTS = [
   FILTERED_WATER,
   SCOOP,
   SCALE_MOVEMENT,
+  UNWEIGHED_HOLD,
 ];
 
 const FOODS: GetFoodDTO[] = [
@@ -411,7 +425,7 @@ describe('EventDetailsModal', () => {
     /* The title names the kind and nothing else: a sentence naming the cat
        overflows on a long name and asks every translation to carry English
        subject-verb grammar. */
-    assert.ok(screen.getByRole('heading', { name: /Litterbox visit/ }));
+    assert.ok(screen.getByRole('heading', { name: /Litter box visit/ }));
 
     const dialog = screen.getByRole('dialog');
     assert.match(dialog.textContent ?? '', /Luna\s*Cat/);
@@ -456,7 +470,7 @@ describe('EventDetailsModal', () => {
     /* The spill line only appears when some of the draw was excluded. */
     assert.match(
       screen.getByRole('dialog').textContent ?? '',
-      /5\s*ml\s*Spilled/,
+      /5\s*mL\s*Spilled/,
     );
   });
 
@@ -522,6 +536,23 @@ describe('EventDetailsModal', () => {
     assert.equal(writes()[0].method?.toLowerCase(), 'patch');
     assert.equal(writes()[0].url, '/events/12');
     assert.deepEqual(writes()[0].body, { human_reviewed: true });
+  });
+
+  it('says why a visit needs a check when nothing was weighed', async () => {
+    await renderModal(UNWEIGHED_HOLD);
+    assert.match(
+      screen.getByRole('dialog').textContent ?? '',
+      /held still, but the scale found nothing left/,
+    );
+    assert.ok(screen.getByRole('button', { name: 'Looks right' }));
+  });
+
+  it('asks only about the cat when something was weighed', async () => {
+    await renderModal(GUESSED_VISIT);
+    assert.doesNotMatch(
+      screen.getByRole('dialog').textContent ?? '',
+      /held still/,
+    );
   });
 
   it('asks nothing where the hardware knew', async () => {
@@ -629,7 +660,7 @@ describe('EventDetailsModal', () => {
     /* The consequence is named before Save, in the field's own hint slot. */
     assert.match(
       form.textContent ?? '',
-      /other 25 ml the sensor saw will count as spilled/,
+      /other 25 mL the sensor saw will count as spilled/,
     );
 
     await user.click(within(form).getByRole('button', { name: 'Save' }));
@@ -657,7 +688,7 @@ describe('EventDetailsModal', () => {
 
     assert.match(
       form.textContent ?? '',
-      /other 0\.4 ml the sensor saw will count as spilled/,
+      /other 0\.4 mL the sensor saw will count as spilled/,
     );
 
     await user.click(within(form).getByRole('button', { name: 'Save' }));
@@ -682,7 +713,7 @@ describe('EventDetailsModal', () => {
     await user.type(amount, '5000');
     await user.click(within(form).getByRole('button', { name: 'Save' }));
 
-    assert.ok(within(form).getByText('Amount must be between 0 and 2000 ml.'));
+    assert.ok(within(form).getByText('Amount must be between 0 and 2000 mL.'));
     assert.equal(writes().length, 0);
   });
 

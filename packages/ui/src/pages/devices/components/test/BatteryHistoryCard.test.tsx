@@ -69,11 +69,16 @@ afterEach(() => {
   spans = [];
 });
 
+const timeLeft = async () =>
+  (await screen.findByText('Estimated time remaining')).closest('summary')
+    ?.textContent;
+
 describe('BatteryHistoryCard', () => {
-  it('leads with the level now, and how long is left', async () => {
+  it('leads with the level now, and says how long is left', async () => {
     show(history());
 
-    await screen.findByText('Needs charging in about 36 days at this pace');
+    assert.equal(await timeLeft(), 'Estimated time remaining36 days');
+    assert.ok(screen.getByText('Until it needs charging, at 10%.'));
     assert.ok(screen.getByText('61.0%', { selector: 'strong' }));
     assert.match(
       screen.getByRole('img', { name: /^Level/ }).ariaLabel ?? '',
@@ -89,7 +94,7 @@ describe('BatteryHistoryCard', () => {
     show(
       history({ daysLeft: null, drain: { percentPerDay: 1.42, rough: true } }),
     );
-    await screen.findByText('Uses about 1.4% a day so far, a rough figure');
+    await screen.findByText('Uses about 1.4% a day so far');
     cleanup();
 
     show(history({ daysLeft: null, drain: null }));
@@ -165,14 +170,30 @@ describe('BatteryHistoryCard', () => {
     show(history({ daysLeft: null }));
 
     await screen.findByText('61.0%', { selector: 'strong' });
-    assert.equal(screen.queryByText(/^Estimate/), null);
+    assert.equal(screen.queryByText(/^Estimate,/), null);
   });
 
   it('says when it is too soon for a number of days', async () => {
     show(history({ daysLeft: null }));
 
-    const note = await screen.findByText(/^Too soon to say/);
-    assert.equal(note.closest('details'), null);
+    assert.equal(await timeLeft(), 'Estimated time remainingToo soon to say');
+    assert.ok(screen.getByText(/^Shows after about 5% of use/));
+  });
+
+  it('gives no time for a battery that is due, silent or without a gauge', async () => {
+    const latest = { at: '2026-12-21T10:00:00.000Z', volts: 3.4, percent: 9.6 };
+    const cases = [
+      { latest },
+      { daysLeft: 0.2 },
+      { silentSince: '2026-12-10T10:00:00.000Z' },
+      { daysLeft: null, latest: { ...latest, percent: null } },
+    ];
+    for (const overrides of cases) {
+      show(history(overrides));
+      await screen.findByText('What uses the battery');
+      assert.equal(screen.queryByText('Estimated time remaining'), null);
+      cleanup();
+    }
   });
 
   it('says to charge a nearly empty battery whose pace is unknown', async () => {
@@ -184,7 +205,7 @@ describe('BatteryHistoryCard', () => {
     );
 
     await screen.findByText('Charge it now');
-    assert.equal(screen.queryByText('Too soon to estimate'), null);
+    assert.equal(screen.queryByText('Too soon to say'), null);
   });
 
   it('says to charge a box that ran flat and went silent', async () => {
@@ -220,7 +241,7 @@ describe('BatteryHistoryCard', () => {
   it('gives times while the whole history fits in two days', async () => {
     show(history({ from: '2026-12-21T06:00:00.000Z' }));
 
-    await screen.findByText('Needs charging in about 36 days at this pace');
+    await screen.findByText('36 days');
     assert.match(
       screen.getByRole('img', { name: /^Level/ }).ariaLabel ?? '',
       /from Dec 21, \d.* to Dec 21, \d/,
@@ -243,7 +264,7 @@ describe('BatteryHistoryCard', () => {
 
   it('asks for the span that is picked', async () => {
     show(history());
-    await screen.findByText('Needs charging in about 36 days at this pace');
+    await screen.findByText('36 days');
 
     fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
 

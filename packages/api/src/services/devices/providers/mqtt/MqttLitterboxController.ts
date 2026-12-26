@@ -47,10 +47,12 @@ import {
 import { WIFI_RSSI_LADDER } from '../../signalStrength.ts';
 import type {
   BoxOrdersCapable,
+  CatWeightHolder,
   Device,
   DeviceController,
   FirmwareReport,
   FirmwareUpdatable,
+  HeldCatWeight,
   MqttTransport,
   NoticeReading,
   ProviderDeps,
@@ -124,7 +126,8 @@ export class MqttLitterboxController
     DeviceController,
     FirmwareUpdatable,
     StayAwakeCapable,
-    BoxOrdersCapable
+    BoxOrdersCapable,
+    CatWeightHolder
 {
   readonly deviceId: number;
   private readonly deps: ProviderDeps;
@@ -290,6 +293,26 @@ export class MqttLitterboxController
 
   announceBoxOrders(): Promise<void> {
     return this.announceOrders(BOX_ORDER_KINDS);
+  }
+
+  /**
+   * Awake, a box takes a new weight at once, which may be in the middle of a
+   * visit. Asleep it takes one at its next wake, which can still be a visit,
+   * but only one.
+   */
+  heldCatWeights(): HeldCatWeight[] | 'busy' {
+    const checkIn = this.lastCheckIn();
+    if (!takesOrders(checkIn)) return [];
+    if (this.contact?.awake) return 'busy';
+    const { cat1, cat1_kg, cat2, cat2_kg } = checkIn;
+    return [
+      { name: cat1, kg: cat1_kg },
+      { name: cat2, kg: cat2_kg },
+    ].flatMap(({ name, kg }, index) =>
+      name
+        ? [{ slot: index + 1, name, grams: kg == null ? null : kg * 1000 }]
+        : [],
+    );
   }
 
   private orderable(): BoxCheckIn {
@@ -463,7 +486,12 @@ export class MqttLitterboxController
     void this.queueOrderWork(async () => {
       const { db } = this.deps;
       const answered = await recordBoxAnswers(db, this.deviceId, checkIn);
-      if (answered.length > 0) void this.announceOrders(answered);
+      if (answered.length > 0) {
+        void this.announceOrders(answered.map(({ kind }) => kind));
+      }
+      for (const { scoopedAt } of answered) {
+        if (scoopedAt) await this.visits.recordToldScoop(scoopedAt);
+      }
     });
   }
 

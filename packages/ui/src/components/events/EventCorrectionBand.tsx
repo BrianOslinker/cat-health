@@ -14,6 +14,8 @@ interface EventCorrectionBandProps {
   subject?: string;
   /** How the subject was arrived at, e.g. "by weight" / "from the camera". */
   basis?: string;
+  /** What else about the event to check before confirming it. */
+  hint?: string;
   onConfirm: () => void;
   onEdit: () => void;
   isBusy?: boolean;
@@ -35,6 +37,7 @@ const EventCorrectionBand: React.FC<EventCorrectionBandProps> = ({
   variant,
   subject,
   basis,
+  hint,
   onConfirm,
   onEdit,
   isBusy = false,
@@ -87,6 +90,12 @@ const EventCorrectionBand: React.FC<EventCorrectionBandProps> = ({
         <>
           {t('event_details.band_matched_to')} <b>{subject}</b>
           {basis ? ` ${basis}` : ''}
+          {hint && (
+            <>
+              <br />
+              {hint}
+            </>
+          )}
         </>
       )}
     </Callout>

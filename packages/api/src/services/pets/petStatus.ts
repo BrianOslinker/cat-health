@@ -19,6 +19,7 @@ import {
   type PresenceRecord,
 } from '../events/petPresence.ts';
 import {
+  countsAsPee,
   hasDefecation,
   hasUrination,
 } from '../litterbox/litterboxAnalytics.ts';
@@ -34,6 +35,7 @@ import {
   resolvePetFactSources,
   type PetFactSources,
 } from './petFactSources.ts';
+import { loadWeightStatuses, type WeightAlert } from './weightStatus.ts';
 
 /** The bounds a day's total is judged against. */
 type DayBounds = ReturnType<typeof boundsOf>;
@@ -60,9 +62,12 @@ export interface PetStatus {
   } | null;
   weight: { grams: number; measuredAt: Date } | null;
   targetWeightG: number | null;
+  weightAlert: WeightAlert | null;
   litterbox: {
     visitsToday: number;
     urinationsToday: number;
+    /** Left out of `urinationsToday`; see `countsAsPee`. */
+    smallUrinationsToday: number;
     defecationsToday: number;
     lastVisitAt: Date | null;
     lastUrinationAt: Date | null;
@@ -76,6 +81,7 @@ export interface PetStatus {
 interface DayTotals {
   visits: number;
   urinations: number;
+  smallUrinations: number;
   defecations: number;
   ml: number;
   kcal: number;
@@ -92,6 +98,7 @@ interface LastTimes {
 const NO_TOTALS: DayTotals = {
   visits: 0,
   urinations: 0,
+  smallUrinations: 0,
   defecations: 0,
   ml: 0,
   kcal: 0,
@@ -134,7 +141,11 @@ async function loadDayTotals(
     switch (data?.type) {
       case 'litterbox_use':
         totals.visits += 1;
-        if (hasUrination(data.elimination_type)) totals.urinations += 1;
+        if (countsAsPee({ ...data, type: data.elimination_type })) {
+          totals.urinations += 1;
+        } else if (hasUrination(data.elimination_type)) {
+          totals.smallUrinations += 1;
+        }
         if (hasDefecation(data.elimination_type)) totals.defecations += 1;
         break;
       case 'water_intake':
@@ -189,6 +200,7 @@ function lastTimesQuery(
         latest('litterbox_use').as('visit'),
         latest('litterbox_use')
           .where(eliminationType, 'in', URINATING)
+          .where(sql<boolean>`json_extract(event.data, '$.straining') IS NOT 1`)
           .as('urination'),
         latest('litterbox_use')
           .where(eliminationType, 'in', DEFECATING)
@@ -253,6 +265,7 @@ export async function loadPetStatuses(
     reachableDevices,
     totalsByPet,
     lastTimesByPet,
+    weightStatuses,
   ] = await Promise.all([
     presenceAt(db, petIds, at.now),
     loadTargetEvents(db, petIds, at.now),
@@ -260,7 +273,11 @@ export async function loadPetStatuses(
     loadReachableDevices(db),
     loadDayTotals(db, petIds, dayStart, at.now),
     loadLastTimes(db, petIds, at.now),
+    loadWeightStatuses(db, petIds, at),
   ]);
+  const weightAlerts = new Map(
+    weightStatuses.map(({ petId, alert }) => [petId, alert]),
+  );
 
   return pets.flatMap((pet) => {
     const presence = presenceByPet.get(pet.id);
@@ -290,9 +307,11 @@ export async function loadPetStatuses(
         ? { grams: latestWeighIn.grams, measuredAt: latestWeighIn.at }
         : null,
       targetWeightG: targets.targetWeightG,
+      weightAlert: weightAlerts.get(pet.id) ?? null,
       litterbox: {
         visitsToday: totals.visits,
         urinationsToday: totals.urinations,
+        smallUrinationsToday: totals.smallUrinations,
         defecationsToday: totals.defecations,
         lastVisitAt: last.visit,
         lastUrinationAt: last.urination,

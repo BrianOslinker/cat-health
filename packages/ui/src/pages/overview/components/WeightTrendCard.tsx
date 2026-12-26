@@ -1,28 +1,17 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
-import { addDays, differenceInDays, formatRelative } from 'date-fns';
+import { addDays, differenceInDays } from 'date-fns';
 import type { WeightStatusDTO } from 'shared';
 import {
   usePetWeightTrends,
   useWeightStatuses,
 } from '@/hooks/queries/petQueries';
-import { usePetContext } from '@/hooks/context/usePetContext';
 import {
   useRegionalPreferences,
   useFormatters,
 } from '@/hooks/context/useRegionalPreferences';
-import type { TranslationKey } from '@/lib/translationKey';
 import { formatCalendarDate, parseCalendarDate } from '@/lib/utils';
-import {
-  dailyMedians,
-  goalDistance,
-  isFastLoss,
-  toShownGrams,
-  trendTone,
-  weightTrend,
-  type WeightTrend,
-} from '../weightGoalModel';
+import { dailyMedians, toShownGrams } from '../weightGoalModel';
 import { useWeightWording } from './useWeightWording';
 import WeightGoalStatus, {
   type WeightGoalStatusProps,
@@ -36,12 +25,6 @@ interface WeightTrendCardProps {
   isPending?: boolean;
 }
 
-const TREND_KEYS = {
-  gaining: 'weight_goal.trend_gaining',
-  stable: 'weight_goal.trend_stable',
-  losing: 'weight_goal.trend_losing',
-} as const satisfies Record<WeightTrend, TranslationKey>;
-
 const WEIGHT_PLACEHOLDER = '-.-- kg';
 
 const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
@@ -50,15 +33,14 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const { timezone } = useRegionalPreferences();
-  const { formatDate, formatDayMonth, formatNumber } = useFormatters();
-  const { formatWeight, formatDay, goalReading } = useWeightWording();
-  const navigate = useNavigate();
+  const { formatDayMonth, formatNumber } = useFormatters();
+  const { formatWeight, formatDay, timeReading, trendReading, goalReading } =
+    useWeightWording();
   const {
     data: weightData,
     isLoading: isQueryLoading,
     error,
   } = usePetWeightTrends(petId, 15);
-  const { selectedPet } = usePetContext();
   const { data: statuses, isLoading: isStatusLoading } = useWeightStatuses();
   const status = statuses?.find((candidate) => candidate.pet_id === petId);
   const isLoading = isQueryLoading || isStatusLoading || isPending;
@@ -80,8 +62,6 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
     };
 
     const days = dailyMedians(points);
-    const trend = weightTrend(days);
-
     const headerWeight = !weightData.todayTracked ? null : shown.weight_g;
     const headerWeightLabel =
       headerWeight == null ? null : formatWeight(headerWeight);
@@ -89,16 +69,6 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
     const weighInsToday = points.filter(
       (point) => point.date === todayKey,
     ).length;
-    const shownTime = () => {
-      if (shown.date !== todayKey) {
-        return formatDate(new Date(shown.timestamp), 'short');
-      }
-      /* The middle of several was not weighed at any one time. */
-      return weighInsToday > 1
-        ? t('weight_goal.today')
-        : formatRelative(new Date(shown.timestamp), new Date());
-    };
-
     const startLabel = formatDayMonth(new Date(days[0].timestamp));
     const endLabel = formatDayMonth(new Date(rangeEnd));
 
@@ -110,31 +80,11 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       // buckets that drive `todayTracked`, so a stale day renders as one hatch
       // block instead of fragmented hour-by-hour blips.
       untrackedIntervals: weightData.untrackedDayIntervals,
-      /* Two weeks can look flat, or up, beside a loss worth a word. */
-      trend:
-        trend === null ||
-        headerWeight === null ||
-        status?.slow_loss ||
-        status?.alert
-          ? null
-          : {
-              direction: trend.direction,
-              tone: trendTone(
-                trend.direction,
-                status?.goal_g != null && status.latest
-                  ? goalDistance(
-                      status.latest.weight_g,
-                      status.goal_g,
-                      status.at_goal,
-                    )
-                  : null,
-                isFastLoss(-trend.changePercent, trend.spanDays),
-              ),
-            },
+      trend: trendReading(weightData, status),
       startLabel: startLabel === endLabel ? null : startLabel,
       endLabel,
       headerWeightLabel,
-      timeLabel: shownTime(),
+      timeLabel: timeReading(shown, weighInsToday),
     };
   }
 
@@ -183,21 +133,6 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
           note: slowLossNote(status),
         }
       : null;
-  const spokenTrend =
-    state.status === 'data' &&
-    state.trend &&
-    t(TREND_KEYS[state.trend.direction], { date: state.startLabel });
-  const spokenStatus = [
-    shownWeight,
-    spokenTrend,
-    goal?.alert
-      ? `${goal.alert.title}. ${goal.alert.loss} ${goal.alert.action}`
-      : goal?.label,
-    goal?.bar?.goalLabel,
-    goal?.note && `${goal.note.title}. ${goal.note.text}`,
-  ]
-    .filter(Boolean)
-    .join(', ');
 
   return (
     <WeightTrendCardView
@@ -205,11 +140,11 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
       emptyLabel={t('overview.no_weight_data')}
       placeholder={WEIGHT_PLACEHOLDER}
       goal={goal && <WeightGoalStatus {...goal} />}
-      ariaLabel={t('weight_goal.card_label', {
-        pet: selectedPet?.name ?? '',
-        status: spokenStatus,
-      })}
-      onOpen={status ? () => navigate('/overview/weight') : undefined}
+      labels={{
+        title: t('weight_page.title'),
+        details: t('overview.details'),
+        openDetails: t('weight_page.open_details'),
+      }}
     />
   );
 };

@@ -31,11 +31,6 @@
     color: var(--color-text-subtle);
   }
 
-  /* Raw device-type key; the provider label comes pre-cased. */
-  .device-meta-type {
-    text-transform: capitalize;
-  }
-
   /* A sentence rather than a word, so it wraps where the line is too short. */
   .device-sleep-pill {
     flex-shrink: 1;

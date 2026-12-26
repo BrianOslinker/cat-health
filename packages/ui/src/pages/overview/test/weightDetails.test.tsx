@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import {
   type GetPetResponseDTO,
   type WeighInDTO,
   type WeightStatusDTO,
+  type WeightTrendsResponseDTO,
 } from 'shared';
 
 import WeightDetails from '../WeightDetails.tsx';
@@ -31,6 +32,11 @@ const LUNA: GetPetResponseDTO = {
 };
 
 const DAY_MS = 86_400_000;
+/* The dates below are in 2026, and the app adds the year to any other year's. */
+mock.timers.enable({
+  apis: ['Date'],
+  now: new Date('2026-06-20T12:00:00.000Z'),
+});
 const NOW = Date.now();
 
 function weighIn(daysAgo: number, overrides: Partial<WeighInDTO>): WeighInDTO {
@@ -73,6 +79,23 @@ const SLOW_LOSS = {
 let statuses: WeightStatusDTO[] = [];
 let weighIns: WeighInDTO[] = [];
 let requests: { url?: string; body: unknown }[] = [];
+/** Two weeks of days, rising from 6.9 kg. */
+const TRENDS: WeightTrendsResponseDTO = {
+  points: Array.from({ length: 15 }, (_, index) => {
+    const timestamp = new Date(NOW - (14 - index) * 86_400_000).toISOString();
+    return {
+      date: timestamp.slice(0, 10),
+      weight: 6900 + 20 * index,
+      timestamp,
+      tracked: true,
+    };
+  }),
+  untrackedIntervals: [],
+  untrackedDayIntervals: [],
+  rangeStart: new Date(NOW - 14 * 86_400_000).toISOString(),
+  rangeEnd: new Date(NOW).toISOString(),
+  todayTracked: true,
+};
 let daysAsked: unknown[] = [];
 let statusFails = false;
 /** Holds back the answers for any span but the first, until called. */
@@ -93,6 +116,9 @@ apiClient.defaults.adapter = async (config) => {
   if (held && config.params?.days !== 30 && !isStatus) await held;
   if (config.url?.endsWith('/devices')) {
     return { data: [], status: 200, statusText: 'OK', headers: {}, config };
+  }
+  if (config.url?.includes('/weight-trends/')) {
+    return { data: TRENDS, status: 200, statusText: 'OK', headers: {}, config };
   }
   return {
     data: isStatus ? statuses : config.method === 'get' ? weighIns : {},
@@ -151,12 +177,21 @@ async function renderPage() {
   );
 }
 
+/** The distance under the bar, whose grams are set apart from its side. */
+const distance = (text: string) => (_: string, element: Element | null) =>
+  element?.className.includes?.('weight-goal-distance') === true &&
+  element.textContent === text;
+
+/** The goal bar above the chart says the same words. */
+const CHART_GOAL = { selector: '.time-line-chart-level *' };
+
 describe('the weight page', () => {
-  it('says when the weight is the middle of several weigh-ins', async () => {
-    weighIns = [weighIn(0, { weight_g: 7130 }), weighIn(0, { weight_g: 7230 })];
+  it('says the weight and its trend as the Overview card does', async () => {
     await renderPage();
-    assert.ok(
-      await screen.findByText(/^Last weighed .*, middle of 2 weigh-ins$/),
+    assert.ok(await screen.findByText('Gaining'));
+    assert.equal(
+      document.querySelector('.weight-reading .weight-value')?.textContent,
+      '7.18 kg',
     );
   });
 
@@ -165,35 +200,50 @@ describe('the weight page', () => {
     const row = (await screen.findByText('7.24 kg')).closest('li');
     assert.match(row?.textContent ?? '', /Upstairs box/);
     assert.doesNotMatch(row?.textContent ?? '', /Hall box/);
-    assert.ok(screen.getByText(/boxes can differ/));
-  });
-
-  it('says nothing about boxes differing when there is one', async () => {
-    weighIns = [weighIn(0, {}), weighIn(1, {})];
-    await renderPage();
-    await screen.findAllByText('Hall box');
-    assert.equal(screen.queryByText(/boxes can differ/), null);
   });
 
   it('draws the goal line and how far she is from it', async () => {
     await renderPage();
-    assert.ok(await screen.findByText('Goal 6.50 kg'));
-    assert.ok(screen.getByText('680 g above goal'));
+    assert.ok(await screen.findByText('Goal 6.50 kg', CHART_GOAL));
+    assert.ok(screen.getByText(distance('680 g above')));
     assert.equal(document.querySelectorAll('.time-line-chart-dots').length, 2);
   });
 
   it('draws each weigh-in as a dot of its own', async () => {
     weighIns = [weighIn(0, {}), weighIn(1, {}), weighIn(2, {})];
     await renderPage();
-    await screen.findByText('Goal 6.50 kg');
+    await screen.findByText('Goal 6.50 kg', CHART_GOAL);
     const dots = document.querySelector('.time-line-chart-dots path');
     assert.equal(dots?.getAttribute('d')?.match(/M/g)?.length, 3);
+  });
+
+  it('makes room between the dots by the days drawn', async () => {
+    const user = userEvent.setup();
+    const chart = () => document.querySelector('.weight-history-chart');
+    weighIns = [weighIn(0, {}), weighIn(20, {})];
+    await renderPage();
+    await screen.findByText('Goal 6.50 kg', CHART_GOAL);
+    assert.ok(chart()?.classList.contains('roomy'));
+    await user.click(screen.getByRole('radio', { name: '90 days' }));
+    await waitFor(() => assert.ok(chart()?.classList.contains('close')));
+    await user.click(screen.getByRole('radio', { name: 'All' }));
+    await waitFor(() => assert.ok(chart()?.classList.contains('roomy')));
+  });
+
+  it('packs the dots over a long history', async () => {
+    const user = userEvent.setup();
+    weighIns = [weighIn(0, {}), weighIn(200, {})];
+    await renderPage();
+    await user.click(await screen.findByRole('radio', { name: 'All' }));
+    await waitFor(() =>
+      assert.ok(document.querySelector('.weight-history-chart.packed')),
+    );
   });
 
   it('asks for the time span chosen', async () => {
     const user = userEvent.setup();
     await renderPage();
-    await screen.findByText('Goal 6.50 kg');
+    await screen.findByText('Goal 6.50 kg', CHART_GOAL);
     await user.click(screen.getByRole('radio', { name: '90 days' }));
     await user.click(screen.getByRole('radio', { name: 'All' }));
     await waitFor(() => assert.deepEqual(daysAsked, [30, 90, undefined]));
@@ -205,7 +255,7 @@ describe('the weight page', () => {
     );
     const user = userEvent.setup();
     await renderPage();
-    await screen.findByText('Goal 6.50 kg');
+    await screen.findByText('Goal 6.50 kg', CHART_GOAL);
     assert.equal(screen.queryByText('7.15 kg'), null);
     await user.click(screen.getByRole('button', { name: 'Show earlier days' }));
     assert.ok(screen.getByText('7.15 kg'));
@@ -224,7 +274,7 @@ describe('the weight page', () => {
   it('keeps the shown span while another one loads', async () => {
     const user = userEvent.setup();
     await renderPage();
-    await screen.findByText('Goal 6.50 kg');
+    await screen.findByText('Goal 6.50 kg', CHART_GOAL);
     const axis = () =>
       document.querySelector('.weight-history-chart-axis')?.textContent;
     const before = axis();
@@ -280,10 +330,20 @@ describe('the weight page', () => {
 });
 
 describe('the goal editor on the weight page', () => {
+  it('opens from a button when there is no goal to tap', async () => {
+    statuses = [statusOf({ goal_g: null })];
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(
+      await screen.findByRole('button', { name: 'Set a goal weight' }),
+    );
+    assert.ok(await screen.findByRole('textbox', { name: 'Goal weight' }));
+  });
+
   async function openSheet() {
     const user = userEvent.setup();
     await user.click(
-      await screen.findByRole('button', { name: 'Change goal' }),
+      await screen.findByRole('button', { name: /^Change goal/ }),
     );
     return {
       user,

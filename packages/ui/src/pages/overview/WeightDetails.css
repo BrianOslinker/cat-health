@@ -14,20 +14,43 @@
     margin-bottom: 0;
   }
 
-  .weight-details-latest {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-sm);
-    margin: 0;
+  .weight-details-goal-button {
+    margin-top: var(--space-md);
+  }
 
-    strong {
-      font-size: var(--text-2xl);
-    }
+  /* Side by side on a wide page, where a bar of the full width would leave the distance far from the dot. */
+  @media (min-width: 1024px) {
+    .weight-details-summary {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2xl);
 
-    span {
-      font-size: var(--text-sm);
-      color: var(--color-text-light);
+      /* The day under the weight, as the goal's words are under the bar. */
+      .weight-reading {
+        flex: none;
+        display: grid;
+        grid-template-columns: repeat(2, auto);
+        justify-content: start;
+        row-gap: 0;
+        min-width: 13rem;
+        padding-right: var(--space-2xl);
+        border-right: var(--border-thin);
+      }
+
+      .weight-time {
+        grid-area: 2 / 1 / auto / -1;
+        margin-left: 0;
+      }
+
+      .weight-goal-status {
+        flex: 1;
+        min-width: 0;
+        padding-top: 0;
+      }
+
+      .weight-details-goal-button {
+        margin-top: 0;
+      }
     }
   }
 

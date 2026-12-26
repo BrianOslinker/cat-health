@@ -1,0 +1,39 @@
+.daily-amount-fold {
+  /* The card already pads its sides. */
+  margin-inline: calc(-1 * var(--card-padding));
+
+  .fold-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding-bottom: 0;
+  }
+
+  .daily-amount-fold-value {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: var(--font-semibold);
+  }
+
+  dl {
+    margin: 0;
+  }
+
+  dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-md);
+    padding-block: var(--space-xs);
+    border-top: 1px solid var(--color-border);
+    font-size: var(--text-sm);
+  }
+
+  dt {
+    color: var(--color-text-light);
+  }
+
+  dd {
+    margin: 0;
+    text-align: end;
+  }
+}

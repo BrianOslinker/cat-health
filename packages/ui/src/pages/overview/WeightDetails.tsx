@@ -1,7 +1,11 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePetContext } from '@/hooks/context/usePetContext';
-import { usePetWeighIns, useWeightStatuses } from '@/hooks/queries/petQueries';
+import {
+  usePetWeighIns,
+  usePetWeightTrends,
+  useWeightStatuses,
+} from '@/hooks/queries/petQueries';
 import {
   AppHeader,
   AppHeaderBar,
@@ -18,8 +22,8 @@ import WeightGoalSheet from './components/WeightGoalSheet';
 import WeightGoalStatus from './components/WeightGoalStatus';
 import WeightHistoryChart from './components/WeightHistoryChart';
 import WeightLossNotes from './components/WeightLossNotes';
+import WeightReading from './components/WeightReading';
 import { useWeightWording } from './components/useWeightWording';
-import { boxesOf } from './components/weighInModel';
 import './WeightDetails.css';
 
 const RANGES = [30, 90, 'all'] as const;
@@ -31,11 +35,14 @@ const WeightDetails: React.FC = () => {
   const { selectedPet } = usePetContext();
   const [range, setRange] = React.useState<Range>(30);
   const [isGoalOpen, setGoalOpen] = React.useState(false);
-  const { formatWeight, formatDay, goalReading } = useWeightWording();
+  const { formatWeight, timeReading, trendReading, goalReading } =
+    useWeightWording();
   const petId = selectedPet?.id ?? 0;
   const days = range === 'all' ? undefined : range;
   const { data, isError, isPlaceholderData } = usePetWeighIns(petId, days);
   const weighIns = data?.weighIns;
+  /* The Overview card's days, so both say the same trend. */
+  const { data: trends } = usePetWeightTrends(petId, 15);
   const { data: statuses, isError: isStatusError } = useWeightStatuses();
   const status = statuses?.find((candidate) => candidate.pet_id === petId);
 
@@ -49,6 +56,7 @@ const WeightDetails: React.FC = () => {
     );
   }
 
+  const goal = status && goalReading(status, status.latest !== null);
   const weighInsThatDay =
     weighIns?.filter(({ date }) => date === status?.latest?.date).length ?? 0;
 
@@ -72,9 +80,6 @@ const WeightDetails: React.FC = () => {
       />
     );
   };
-
-  const severalBoxes =
-    boxesOf(weighIns ?? []).filter((box) => box.tone !== null).length > 1;
 
   return (
     <div className="page-weight-details">
@@ -100,29 +105,36 @@ const WeightDetails: React.FC = () => {
       {status && (
         <>
           <Card>
-            <CardContent>
+            <CardContent className="weight-details-summary">
               {status.latest && (
-                <p className="weight-details-latest">
-                  <strong>{formatWeight(status.latest.weight_g)}</strong>
-                  <span>
-                    {t('weight_goal.last_weighed', {
-                      date: formatDay(status.latest.date),
-                    })}
-                    {weighInsThatDay > 1 &&
-                      `, ${t('weight_goal.middle_of', { count: weighInsThatDay })}`}
-                  </span>
-                </p>
+                <WeightReading
+                  weight={formatWeight(status.latest.weight_g)}
+                  trend={trends ? trendReading(trends, status) : null}
+                  time={timeReading(status.latest, weighInsThatDay)}
+                />
               )}
               {/* A loss has its own notes below, so only the goal is said here. */}
-              <WeightGoalStatus
-                alert={null}
-                {...goalReading(status, status.latest !== null)}
-              />
-              <Button variant="neutral" onClick={() => setGoalOpen(true)}>
-                {status.goal_g === null
-                  ? t('weight_goal.set_goal')
-                  : t('weight_page.change_goal')}
-              </Button>
+              {goal?.bar && (
+                <WeightGoalStatus
+                  alert={null}
+                  {...goal}
+                  edit={{
+                    label: t('weight_page.change_goal'),
+                    onClick: () => setGoalOpen(true),
+                  }}
+                />
+              )}
+              {!goal?.bar && (
+                <Button
+                  className="weight-details-goal-button"
+                  variant="neutral"
+                  onClick={() => setGoalOpen(true)}
+                >
+                  {status.goal_g === null
+                    ? t('weight_goal.set_goal')
+                    : t('weight_page.change_goal')}
+                </Button>
+              )}
             </CardContent>
           </Card>
           <WeightLossNotes key={petId} status={status} />
@@ -166,11 +178,6 @@ const WeightDetails: React.FC = () => {
           </SectionHeader>
           <Card>
             <CardContent>
-              {severalBoxes && (
-                <p className="weight-details-note">
-                  {t('weight_page.boxes_differ')}
-                </p>
-              )}
               <WeighInList key={`${petId}-${range}`} weighIns={weighIns} />
             </CardContent>
           </Card>

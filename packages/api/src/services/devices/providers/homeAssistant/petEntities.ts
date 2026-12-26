@@ -8,7 +8,7 @@ import {
 } from '../../../pets/petFacts.ts';
 import { StoredPetPresenceStateSchema } from '../../../../database/types/storedEventData.ts';
 import type { PetStatus } from '../../../pets/petStatus.ts';
-import { rounded, TIMESTAMP, type HaEntity } from './entities.ts';
+import { OFF, ON, rounded, TIMESTAMP, type HaEntity } from './entities.ts';
 
 interface FactLook {
   name: string;
@@ -26,6 +26,7 @@ const FACT_LOOKS: Record<PetFactKey, FactLook> = {
     options: StoredPetPresenceStateSchema.anyOf.map((state) => state.const),
   },
   weight: { name: 'Weight' },
+  weight_loss: { name: 'Fast weight loss' },
   litterbox_visits_today: { name: 'Litterbox visits today', icon: 'mdi:paw' },
   urinations_today: { name: 'Urinations today', icon: 'mdi:water-outline' },
   defecations_today: { name: 'Defecations today', icon: 'mdi:emoticon-poop' },
@@ -41,6 +42,7 @@ const FACT_LOOKS: Record<PetFactKey, FactLook> = {
 /** The unit and device class each quantity is published with. */
 const QUANTITY_CONFIG: Record<PetFactQuantity, Record<string, unknown>> = {
   state: { device_class: 'enum' },
+  problem: { device_class: 'problem' },
   timestamp: TIMESTAMP,
   weight: { device_class: 'weight', unit_of_measurement: 'kg' },
   volume: { device_class: 'volume', unit_of_measurement: 'mL' },
@@ -74,6 +76,7 @@ function published(value: PetFact['value'], quantity: PetFactQuantity) {
   if (typeof value === 'number' && quantity === 'volume') {
     return rounded(value, VOLUME_DECIMALS);
   }
+  if (typeof value === 'boolean') return value ? ON : OFF;
   return isoOf(value);
 }
 
@@ -81,7 +84,7 @@ function factEntity(fact: PetFact): HaEntity {
   const look = FACT_LOOKS[fact.key];
   return {
     key: fact.key,
-    platform: 'sensor',
+    platform: fact.quantity === 'problem' ? 'binary_sensor' : 'sensor',
     name: look.name,
     config: {
       ...QUANTITY_CONFIG[fact.quantity],

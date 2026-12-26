@@ -2,12 +2,13 @@ import { differenceInCalendarDays, parseISO } from 'date-fns';
 import type { WeightTrendPointDTO } from 'shared';
 
 /** How far a weight is from the goal, as the card says it. */
-export type GoalDistance =
-  | { kind: 'at_goal' }
-  | { kind: 'above' | 'below' | 'well_below'; grams: number };
-
-/** Below her goal by more than this share of it, the card suggests asking a vet. */
-const WELL_BELOW_SHARE = 0.05;
+export interface GoalDistance {
+  /** The server's word, which allows for scale noise. */
+  atGoal: boolean;
+  /** Null when both weights show the same. */
+  side: 'above' | 'below' | null;
+  grams: number;
+}
 
 /** The bar spans the goal plus and minus this share of it. */
 const BAR_SPAN_SHARE = 0.15;
@@ -23,18 +24,23 @@ export function goalDistance(
   goalG: number,
   atGoal: boolean,
 ): GoalDistance {
-  if (atGoal) return { kind: 'at_goal' };
   const difference = toShownGrams(weightG) - toShownGrams(goalG);
-  const grams = Math.abs(difference);
-  if (difference >= 0) return { kind: 'above', grams };
-  if (grams > goalG * WELL_BELOW_SHARE) return { kind: 'well_below', grams };
-  return { kind: 'below', grams };
+  let side: GoalDistance['side'] = null;
+  if (difference > 0) side = 'above';
+  if (difference < 0) side = 'below';
+  return { atGoal, side, grams: Math.abs(difference) };
 }
 
-/** Where a weight sits on the bar, from 0 to 100 with the goal at 50; beyond the span it stops at the end. */
-export function barPosition(weightG: number, goalG: number): number {
+/** Where a weight sits on the bar, from 0 to 100 with the goal at 50; `past` when it lies beyond the end it stops at. */
+export function barPosition(
+  weightG: number,
+  goalG: number,
+): { position: number; past: boolean } {
   const share = (weightG - goalG) / (goalG * BAR_SPAN_SHARE);
-  return 50 + 50 * Math.min(1, Math.max(-1, share));
+  return {
+    position: 50 + 50 * Math.min(1, Math.max(-1, share)),
+    past: Math.abs(share) > 1,
+  };
 }
 
 /** A day a pet was weighed on. */
@@ -76,8 +82,7 @@ export type WeightTrend = 'gaining' | 'stable' | 'losing';
 const TREND_GROUP_DAYS = 3;
 /** Days between the middles of the two ends, below which there is no trend to tell. */
 const TREND_SPAN_MIN_DAYS = 7;
-/** Above the 1 % that two litter boxes can disagree by. */
-const TREND_CHANGE_PERCENT = 1.5;
+const TREND_CHANGE_PERCENT = 1;
 
 /** Where the weight went from the first of `days` to the last, oldest first; null when they are too few to tell. */
 export function weightTrend(days: readonly WeighedDay[]): {
@@ -107,6 +112,7 @@ export function weightTrend(days: readonly WeighedDay[]): {
 /** Whether a trend is welcome: it is judged by where the weight stands against the goal. */
 export type TrendTone = 'good' | 'bad' | 'neutral';
 
+/** Without a goal no direction is known to be welcome, so `distance` null is neutral. */
 export function trendTone(
   trend: WeightTrend,
   distance: GoalDistance | null,
@@ -114,9 +120,10 @@ export function trendTone(
 ): TrendTone {
   /* Too fast a loss is never welcome, whatever the goal. */
   if (trend === 'losing' && fastLoss) return 'bad';
-  if (trend === 'stable' || distance?.kind === 'at_goal') return 'neutral';
-  /* Without a goal, gaining reads as well and losing as a thing to watch. */
-  const wanted = distance?.kind === 'above' ? 'losing' : 'gaining';
+  if (trend === 'stable' || !distance?.side || distance.atGoal) {
+    return 'neutral';
+  }
+  const wanted = distance.side === 'above' ? 'losing' : 'gaining';
   return trend === wanted ? 'good' : 'bad';
 }
 
