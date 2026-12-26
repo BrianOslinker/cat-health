@@ -486,13 +486,15 @@ describe('LitterSummarySections', () => {
   it('folds the learning under its title, and keeps today in sight', async () => {
     summary = summaryOf({ ...LEARNING, first_estimate_on: '2027-02-18' });
     await renderPage();
-    const fold = (await screen.findByText('Too soon to compare')).closest(
-      'details',
-    );
+    const fold = (
+      await screen.findByText("Learning Milo's usual pees")
+    ).closest('details');
     assert.ok(fold);
     assert.equal(fold.open, false);
-    assert.ok(within(fold).getByText(/5 of 56 full days so far/));
-    assert.ok(within(fold).getByText(/^First estimate from/));
+    const line = fold.querySelector('summary')?.textContent;
+    assert.match(line ?? '', /5 of 56 days/);
+    assert.ok(within(fold).getByText(/^Once 56 full days are recorded/));
+    assert.ok(within(fold).getByText(/^Ready around/));
     const today = screen.getByText('Today so far: no pee recorded');
     assert.equal(fold.contains(today), false);
   });
@@ -502,7 +504,7 @@ describe('LitterSummarySections', () => {
     await renderPage();
     const title = await screen.findByText('Today is incomplete');
     assert.equal(title.closest('details'), null);
-    assert.equal(screen.getAllByText(/5 of 56 full days so far/).length, 1);
+    assert.equal(screen.getAllByText('5 of 56 days').length, 1);
   });
 
   it('shows a visit that left next to nothing instead of no visit', async () => {
@@ -517,6 +519,25 @@ describe('LitterSummarySections', () => {
     assert.ok(await screen.findByText('very small pee, not counted'));
     assert.equal(screen.queryByText('none recorded'), null);
     assert.ok(screen.getByRole('img', { name: /very small pees 1/ }));
+  });
+
+  const measuredPee = {
+    timestamp: subDays(NOW, 2).toISOString(),
+    counted: true,
+    ml: 30,
+  };
+
+  it('says why a pee is missing from the amounts', async () => {
+    summary = summaryOf({ pees: [measuredPee, { ...measuredPee, ml: null }] });
+    await renderPage();
+    assert.ok(await screen.findByText(/^Not shown: pees/));
+  });
+
+  it('says nothing of missing amounts when there are none', async () => {
+    summary = summaryOf({ pees: [measuredPee] });
+    await renderPage();
+    await screen.findByText('Amount in each pee');
+    assert.equal(screen.queryByText(/^Not shown: pees/), null);
   });
 
   it('says what the line at a change of boxes means', async () => {

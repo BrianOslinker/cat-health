@@ -130,10 +130,9 @@ export function useLitterWording(petName: string) {
     const { verdict, recent_pees, usual_pees_per_day } = summary;
     if (verdict === 'learning') {
       return {
-        title: t('litter_box.learning_title'),
+        title: t('litter_box.learning_title', { pet: petName }),
         text: t('litter_box.learning_text', {
           pet: petName,
-          done: summary.good_days,
           needed: summary.compare_after_days,
         }),
         isOutside: false,

@@ -121,7 +121,14 @@ function Standing({ summary, wording }: SectionProps) {
           <p className="litter-summary-note">{compared.text}</p>
         )}
         {hasBoxes && compared.isQuiet && (
-          <Fold title={compared.title} isQuiet>
+          <Fold
+            title={compared.title}
+            status={t('litter_box.learning_progress', {
+              done: summary.good_days,
+              needed: summary.compare_after_days,
+            })}
+            isQuiet
+          >
             <p className="litter-summary-note">{compared.text}</p>
             {summary.first_estimate_on !== null && (
               <p className="litter-summary-note">
@@ -292,7 +299,9 @@ function AmountCard({
             />
           </div>
         )}
-        <p className="litter-summary-note">{t('litter_box.amount_note')}</p>
+        {summary.pees.some(({ ml }) => ml === null) && (
+          <p className="litter-summary-note">{t('litter_box.amount_note')}</p>
+        )}
         {summary.amount && (
           <DailyAmountFold
             amount={summary.amount}
