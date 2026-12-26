@@ -151,7 +151,7 @@ function foldOf(title: string) {
   assert.ok(fold);
   return fold;
 }
-const vetFold = () => foldOf('Trouble peeing?');
+const vetFold = () => foldOf('Straining to pee? Call a vet');
 const lineOf = (fold: HTMLElement) =>
   fold.querySelector('summary')?.textContent ?? '';
 
@@ -459,12 +459,12 @@ describe('LitterSummarySections', () => {
     assert.equal(vetFold().open, true);
   });
 
-  it('warns of small pees as the card does, and opens the vet notice', async () => {
+  it('warns of small pees as the card does, and leaves the vet row folded', async () => {
     summary = summaryOf({ ...LEARNING, small_pees: [NOW.toISOString()] });
     await renderPage();
     assert.ok(await screen.findByText(/left little or no pee\.$/));
     assert.ok(screen.getByText(/^Watch Milo in the box/));
-    assert.equal(vetFold().open, true);
+    assert.equal(vetFold().open, false);
   });
 
   it('leaves the vet notice folded for small pees of last week', async () => {

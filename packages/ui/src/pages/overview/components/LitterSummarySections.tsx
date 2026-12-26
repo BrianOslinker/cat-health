@@ -53,7 +53,7 @@ const LitterSummarySections: React.FC<{ pet: GetPetResponseDTO }> = ({
             </p>
             {/* It matters most when the app knows least. */}
             <div className="litter-summary-folds">
-              <VetFold isDue={false} />
+              <VetFold />
             </div>
           </>
         )}
@@ -68,16 +68,18 @@ const LitterSummarySections: React.FC<{ pet: GetPetResponseDTO }> = ({
 };
 
 /** The signs that cannot wait, which no litter box can see. */
-function VetFold({ isDue }: { isDue: boolean }) {
+function VetFold({ isOpen = false }: { isOpen?: boolean }) {
   const { t } = useTranslation();
   return (
-    <Fold title={t('litter_box.vet_title')} open={isDue} isQuiet>
-      <p className="litter-summary-vet">
-        {t('litter_box.vet_question')}{' '}
-        <strong>{t('litter_box.vet_action')}</strong>
-      </p>
-      <p className="litter-summary-note">{t('litter_box.vet_detail')}</p>
-    </Fold>
+    <div className="litter-summary-vet">
+      <Fold title={t('litter_box.vet_title')} open={isOpen} isQuiet>
+        <p>
+          {t('litter_box.vet_question')}{' '}
+          <strong>{t('litter_box.vet_action')}</strong>
+        </p>
+        <p className="litter-summary-note">{t('litter_box.vet_detail')}</p>
+      </Fold>
+    </div>
   );
 }
 
@@ -131,7 +133,8 @@ function Standing({ summary, wording }: SectionProps) {
       {!verdict && today && <p className="litter-summary-today">{today}</p>}
       <UnassignedRow summary={summary} wording={wording} />
       <div className="litter-summary-folds">
-        <VetFold isDue={long_pee_gap !== null || small !== null} />
+        {/* Not for a small pee: the warning above says the same. */}
+        <VetFold isOpen={long_pee_gap !== null} />
         {hasBoxes && compared.isQuiet && (
           <Fold
             title={compared.title}

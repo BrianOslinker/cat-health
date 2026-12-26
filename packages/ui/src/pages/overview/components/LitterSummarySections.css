@@ -31,9 +31,17 @@
     }
   }
 
+  /* Stands out from the rows about the app: it is about the cat. */
   .litter-summary-vet {
-    margin: 0 0 var(--space-2xs);
-    font-size: var(--text-sm);
+    .fold h2 {
+      font-weight: var(--font-medium);
+      color: var(--color-text);
+    }
+
+    p:not(.litter-summary-note) {
+      margin: 0 0 var(--space-2xs);
+      font-size: var(--text-sm);
+    }
   }
 
   .litter-summary-today {
