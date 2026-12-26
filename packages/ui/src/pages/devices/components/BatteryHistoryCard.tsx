@@ -5,7 +5,7 @@ import {
   type BatteryHistoryDays,
   type GetBatteryHistoryResponseDTO,
 } from 'shared';
-import { Zap } from 'lucide-react';
+import { TriangleAlert, Zap } from 'lucide-react';
 import {
   ChartLegend,
   type ChartLegendItem,
@@ -71,8 +71,8 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
       }),
     });
 
-  /** What to expect of the battery, or null while there is no telling. */
-  const outlook = ({
+  /** What is wrong with the battery, or null when nothing is. */
+  const trouble = ({
     silentSince,
     daysLeft,
     latest,
@@ -88,12 +88,36 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
         ? t('battery_history.charge_now_silent', { time })
         : t('battery_history.silent', { time });
     }
-    if (isDue) return t('battery_history.charge_now');
-    if (daysLeft === null) return null;
-    const count = Math.round(daysLeft);
-    return count === 0
+    return isDue || (daysLeft !== null && Math.round(daysLeft) === 0)
       ? t('battery_history.charge_now')
-      : t('battery_history.days_left', { count });
+      : null;
+  };
+
+  /** Left out where it cannot be told: without a gauge, or while in trouble. */
+  const timeLeft = (history: GetBatteryHistoryResponseDTO) => {
+    const { daysLeft, latest, reservePercent } = history;
+    if (latest === null || latest.percent === null || trouble(history)) {
+      return null;
+    }
+    return (
+      <Fold
+        title={t('battery_history.time_left')}
+        status={
+          daysLeft === null
+            ? t('battery_history.too_soon')
+            : t('battery_history.days_left', { count: Math.round(daysLeft) })
+        }
+        isQuiet
+      >
+        <p className="battery-history-card-note">
+          {daysLeft === null
+            ? t('battery_history.too_soon_text')
+            : t('battery_history.days_left_until', {
+                percent: formatNumber(reservePercent),
+              })}
+        </p>
+      </Fold>
+    );
   };
 
   const drain = ({ drain }: GetBatteryHistoryResponseDTO) =>
@@ -250,7 +274,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     const levels = levelsOf(data);
     /* While every range would show the same readings there is nothing to pick. */
     const hasRanges = days !== DEFAULT_DAYS || now - from > SHORTEST_RANGE_MS;
-    const expected = outlook(data);
+    const warning = trouble(data);
     const estimate = batteryEstimate(data);
     const end = estimate?.at(-1)?.at ?? now;
     const charges = data.charges.map((at) => Date.parse(at));
@@ -290,15 +314,15 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
       <>
         <p className="battery-history-card-headline">
           <strong>{latestLevel(data)}</strong>
-          {expected && <span>{expected}</span>}
+          {warning && (
+            <span className="battery-history-card-warning">
+              <TriangleAlert size={18} aria-hidden="true" />
+              {warning}
+            </span>
+          )}
         </p>
-        {!expected && (
-          <p className="battery-history-card-note">
-            {t('battery_history.too_soon')}
-          </p>
-        )}
         {data.drain && (
-          <p className="battery-history-card-note">{drain(data)}</p>
+          <p className="battery-history-card-drain">{drain(data)}</p>
         )}
         {hasRanges && rangeControl}
         {levels.length === 0 && voltageChart(data)}
@@ -354,6 +378,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
       <SectionHeader size="compact">{t('battery_history.title')}</SectionHeader>
       <Card>
         <CardContent>{content()}</CardContent>
+        {data && data.points.length > 0 && timeLeft(data)}
         {wakes && (
           <Fold title={t('battery_history.uses')} isQuiet>
             {wakes}
