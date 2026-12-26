@@ -435,16 +435,6 @@ describe('DeviceCard of a litter box', () => {
     );
   });
 
-  it('gives waste no colour of approval', async () => {
-    await renderCard({ type: 'litterbox', signals: [litter(66), waste] });
-
-    const line = within(card())
-      .getByText('Waste')
-      .closest('.device-card-meta-line');
-    assert.ok(line);
-    assert.equal(line.classList.contains('calm'), false);
-  });
-
   it('counts the deposits on the waste line', async () => {
     await renderCard({ type: 'litterbox', signals: [litter(66), waste] });
 

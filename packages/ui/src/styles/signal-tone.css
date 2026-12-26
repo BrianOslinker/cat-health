@@ -2,14 +2,17 @@
  * Shared tone recipe for signal gauges.
  *
  * `--tone-fill` paints bars, segments and pips; `--tone-ink` writes the value
- * beside them. Ink is mixed toward --color-text rather than used raw because
+ * beside them. A calm value is plain text, so that a coloured one always means
+ * something to do.
+ *
+ * Ink is mixed toward --color-text rather than used raw because
  * --color-warning on a light surface fails contrast at small sizes, and the
  * `-light` tokens invert between themes. Same approach as StatusPill.css, and
  * the mix ratios differ per theme for the same reason.
  *
  * Measured at 12px/600 against theme.css (AA needs 4.5:1):
- *   light — calm 5.12 · soon 4.83 · now 6.18
- *   dark  — calm 5.61 · soon 6.20 · now 4.76
+ *   light — soon 4.83 · now 6.18
+ *   dark  — soon 6.20 · now 4.76
  * Re-measure before touching these numbers.
  */
 .tone {
@@ -42,4 +45,8 @@
     var(--tone-accent) var(--tone-ink-share),
     var(--color-text)
   );
+
+  &.calm {
+    --tone-ink: var(--color-text);
+  }
 }
