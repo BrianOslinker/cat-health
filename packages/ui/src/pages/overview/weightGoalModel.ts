@@ -82,8 +82,7 @@ export type WeightTrend = 'gaining' | 'stable' | 'losing';
 const TREND_GROUP_DAYS = 3;
 /** Days between the middles of the two ends, below which there is no trend to tell. */
 const TREND_SPAN_MIN_DAYS = 7;
-/** Above the 1 % that two litter boxes can disagree by. */
-const TREND_CHANGE_PERCENT = 1.5;
+const TREND_CHANGE_PERCENT = 1;
 
 /** Where the weight went from the first of `days` to the last, oldest first; null when they are too few to tell. */
 export function weightTrend(days: readonly WeighedDay[]): {

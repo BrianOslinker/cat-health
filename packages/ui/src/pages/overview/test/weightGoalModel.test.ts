@@ -158,20 +158,28 @@ describe('weightTrend', () => {
     assert.equal(weightTrend(days)?.direction, 'stable');
   });
 
-  it('is steady when two scales that differ by 1 % take turns', () => {
+  it('is steady when two scales that differ by 0.5 % take turns', () => {
     const days = daysOf(
       5000,
       5000,
       5000,
       5000,
-      5050,
-      5050,
-      5050,
-      5050,
-      5050,
-      5050,
+      5025,
+      5025,
+      5025,
+      5025,
+      5025,
+      5025,
     );
     assert.equal(weightTrend(days)?.direction, 'stable');
+  });
+
+  it('calls it a change from 1 %', () => {
+    const of = (last: number) =>
+      daysOf(5000, 5000, 5000, 5000, 5000, 5000, 5000, last, last, last);
+    assert.equal(weightTrend(of(5050))?.direction, 'gaining');
+    assert.equal(weightTrend(of(4950))?.direction, 'losing');
+    assert.equal(weightTrend(of(5045))?.direction, 'stable');
   });
 
   it('follows a change that lasts several days', () => {
