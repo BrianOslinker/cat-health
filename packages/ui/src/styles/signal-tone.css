@@ -2,7 +2,7 @@
  * Shared tone recipe for signal gauges.
  *
  * `--tone-fill` paints bars, segments and pips; `--tone-ink` writes the value
- * beside them. A calm value is plain text, so that a coloured one always means
+ * beside them. A calm value is plain text, so that amber or red always means
  * something to do.
  *
  * Ink is mixed toward --color-text rather than used raw because

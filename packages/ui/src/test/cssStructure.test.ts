@@ -367,3 +367,17 @@ describe('css structure', () => {
     );
   });
 });
+
+describe('signal tones', () => {
+  it('writes a calm value as plain text, after the tinted ink it replaces', () => {
+    const css = readFileSync(
+      path.join(SRC, 'styles', 'signal-tone.css'),
+      'utf8',
+    );
+    const tinted = css.indexOf('--tone-ink: color-mix(');
+    const plain = css.search(
+      /&\.calm \{\s*--tone-ink: var\(--color-text\);\s*\}/,
+    );
+    assert.ok(tinted !== -1 && plain > tinted);
+  });
+});
