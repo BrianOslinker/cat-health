@@ -1473,7 +1473,7 @@
     "days_left_other": "În acest ritm trebuie încărcată în aproximativ {{count}} de zile",
     "charge_now": "Încarc-o acum",
     "charge_now_silent": "Încarc-o acum. Nicio măsurătoare din {{time}}",
-    "too_soon": "Prea devreme pentru a spune câte zile au rămas: e nevoie de câteva zile și de o scădere de 5%",
+    "too_soon": "Zilele rămase apar la circa 5 zile după o încărcare sau mai târziu, dacă bateria se descarcă încet",
     "silent": "Nicio măsurătoare din {{time}}",
     "last_charged": "Ultima încărcare: {{time}}",
     "estimate": "Estimare, până la {{percent}}%",

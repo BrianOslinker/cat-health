@@ -1536,7 +1536,7 @@
     "days_left_other": "Needs charging in about {{count}} days at this pace",
     "charge_now": "Charge it now",
     "charge_now_silent": "Charge it now. No reading since {{time}}",
-    "too_soon": "Too soon to say how many days are left: that takes a few days and a 5% drop",
+    "too_soon": "Days left will show about 5 days after a charge, or later if the battery drains slowly",
     "silent": "No reading since {{time}}",
     "last_charged": "Last charged {{time}}",
     "estimate": "Estimate, down to {{percent}}%",

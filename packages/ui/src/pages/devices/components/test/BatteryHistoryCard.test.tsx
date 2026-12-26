@@ -171,7 +171,7 @@ describe('BatteryHistoryCard', () => {
   it('says when it is too soon for a number of days', async () => {
     show(history({ daysLeft: null }));
 
-    const note = await screen.findByText(/^Too soon to say/);
+    const note = await screen.findByText(/^Days left will show about/);
     assert.equal(note.closest('details'), null);
   });
 
