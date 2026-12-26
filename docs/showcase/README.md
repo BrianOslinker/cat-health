@@ -11,7 +11,7 @@ saved. **Try another scene**, in the dark strip at the top, picks what is going 
 - [Unsteady scale](https://brianoslinker.github.io/cat-health/?scene=scale): the cats are well, and the Bedroom box has a bad connection.
 - [Nothing wrong](https://brianoslinker.github.io/cat-health/?scene=well): how quiet it is on an ordinary day.
 
-It starts from `1731eab`, so your later commits aren't in it. I wrote it with Claude's help. The limits below are my choices, tried on two cats, and no vet has checked
+Your `main` up to `dc1579f` is merged in. Updated 27 December 2026. I wrote it with Claude's help. The limits below are my choices, tried on two cats, and no vet has checked
 them or the wording.
 
 | Idea                                                          | Look at it in the demo                                                                             |
@@ -34,7 +34,10 @@ words, compared with **her own** past.
 - Her last 8 weeks of pees a day are compared with all the days before. A change is raised at 2.75 standard deviations and ends at
   half that, so the message doesn't flicker.
 - Before 56 good days it says it is still learning. A slow change over weeks is what this finds; it can't spot an emergency.
-- So the "call a vet now" note for straining is always there, whatever the numbers say.
+- So the litter box page always has a row "Straining to pee? Call a vet", whatever the numbers say. It opens by itself
+  when she has gone unusually long without a pee.
+- The four cards share one layout, and a tap anywhere on Weight or Litter box opens its page. A household that doesn't log food can hide that
+  button in Settings.
 
 Code: [`peeComparison.ts`](../../packages/api/src/services/litterbox/peeComparison.ts),
 [`litterSummary.ts`](../../packages/api/src/services/litterbox/litterSummary.ts),
@@ -44,11 +47,15 @@ Code: [`peeComparison.ts`](../../packages/api/src/services/litterbox/peeComparis
 
 ![Biscuit's litter box page: several visits that left little or no pee](images/litter-box-biscuit.png)
 
-One page to look at before calling the vet: when she last went, how much, and whether the boxes can be trusted.
+One page to look at before calling the vet: when she last went, how much, and whether the boxes can be trusted. What is fine stays
+folded: "Litter boxes: Working" opens by itself when one is offline or faulty.
 
 - Visits that left almost nothing are drawn as dashed circles and not counted as pees.
 - It marks a long time without a pee: longer than any gap of hers in the last 4 weeks, never under 48 hours, always by 72.
 - A visit without a cat is listed with a button to choose one, because it makes somebody's count too low.
+- **Please check** marks a visit where the cat held still long enough to count, but nothing was weighed.
+- **Daily pee amount** is an experiment, folded away: the average of the last seven full days in mL and mL per kg, beside her own usual. It
+  says "at least" when a pee had no amount or no cat, and never warns.
 
 ## Goal weight and weight loss
 
@@ -58,6 +65,9 @@ One page to look at before calling the vet: when she last went, how much, and wh
   until the weight comes back or you dismiss it, not when the loss merely slows.
 - **Slow loss:** 4 % between two four-week windows up to half a year apart, lasting 14 days. It is worded as "worth mentioning".
 - Two scales are never mixed in the slow comparison. If they differ by 1 %, a cat changing boxes looks like a cat losing weight.
+
+- The arrow beside the weight turns at a change of 1 %, comparing the first and last three weighed days of 15.
+- Home Assistant gets the fast-loss warning as **Fast weight loss**, on for as long as the app shows it.
 
 Code: [`weightStatus.ts`](../../packages/api/src/services/pets/weightStatus.ts),
 [`slowWeightLoss.ts`](../../packages/api/src/services/pets/slowWeightLoss.ts),
@@ -117,13 +127,18 @@ My second box runs on a battery and sleeps between visits, so it talks MQTT inst
 - Settings look the same for both boxes. A change for a sleeping box waits at the broker until its next check-in, says so, and can be
   cancelled. The box answers with the change's id, so the app never takes a matching value for an answer.
 - What needs the box awake is greyed out, with a switch to keep it awake.
+- **Estimated time remaining** counts to 10 %, and says "Too soon to say" until there is enough use to go by.
+- **Clean not noticed?** tells either kind of box that it was scooped. The app then records a scoop too.
+- The cats' weights are kept in step between boxes. One that is more than 3 % off the middle of a cat's last three visits is sent that
+  weight, but not over one set by hand since her last visit. This hasn't had to send anything on my boxes yet.
 - Its Settings can also hold a firmware file until the box wakes up to fetch it, and ask the box to stay awake for a while. The file
   isn't signed, so keep this on a network you trust.
 
 ![A battery box's settings: a change that waits for the next check-in](images/battery-settings.png)
 
 Code: [`boxOrders.ts`](../../packages/api/src/services/litterbox/boxOrders.ts),
-[`wakeTotals.ts`](../../packages/api/src/services/battery/wakeTotals.ts)
+[`wakeTotals.ts`](../../packages/api/src/services/battery/wakeTotals.ts),
+[`catWeightSync.ts`](../../packages/api/src/services/litterbox/catWeightSync.ts)
 
 The messages are described in [`device-signals.md`](../device-signals.md), [`integrations.md`](../integrations.md) and
 [`esphome-device-contract.md`](../esphome-device-contract.md). The firmware is on
@@ -132,18 +147,13 @@ The messages are described in [`device-signals.md`](../device-signals.md), [`int
 
 ## Small fixes that stand alone
 
-These cherry-pick onto `1731eab` without the rest:
+These cherry-pick onto your `main` (`dc1579f`) without the rest:
 
 - [`df88998`](https://github.com/BrianOslinker/cat-health/commit/df889985): read litter box traces past single garbled readings, and
   when something was on the box before the cat.
 - [`61665a7`](https://github.com/BrianOslinker/cat-health/commit/61665a7f): go to the login page when a sign-in in front of the app
   (Cloudflare Access, for example) has expired.
 - [`d40da21`](https://github.com/BrianOslinker/cat-health/commit/d40da219): demo visits end at their starting weight plus the waste.
-
-Two you already have, one way or another:
-
-- Positioning and shrinking a pet photo is [pull request 1](https://github.com/cristianchelu/cat-health/pull/1).
-- A visit's weight goes along when you change its cat. Your `bcac91d` fixes the same thing, more thoroughly.
 
 ## The demo itself
 
