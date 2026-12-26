@@ -200,14 +200,6 @@ describe('the weight page', () => {
     const row = (await screen.findByText('7.24 kg')).closest('li');
     assert.match(row?.textContent ?? '', /Upstairs box/);
     assert.doesNotMatch(row?.textContent ?? '', /Hall box/);
-    assert.ok(screen.getByText(/boxes can differ/));
-  });
-
-  it('says nothing about boxes differing when there is one', async () => {
-    weighIns = [weighIn(0, {}), weighIn(1, {})];
-    await renderPage();
-    await screen.findAllByText('Hall box');
-    assert.equal(screen.queryByText(/boxes can differ/), null);
   });
 
   it('draws the goal line and how far she is from it', async () => {

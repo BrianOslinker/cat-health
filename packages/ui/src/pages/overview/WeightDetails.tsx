@@ -24,7 +24,6 @@ import WeightHistoryChart from './components/WeightHistoryChart';
 import WeightLossNotes from './components/WeightLossNotes';
 import WeightReading from './components/WeightReading';
 import { useWeightWording } from './components/useWeightWording';
-import { boxesOf } from './components/weighInModel';
 import './WeightDetails.css';
 
 const RANGES = [30, 90, 'all'] as const;
@@ -81,9 +80,6 @@ const WeightDetails: React.FC = () => {
       />
     );
   };
-
-  const severalBoxes =
-    boxesOf(weighIns ?? []).filter((box) => box.tone !== null).length > 1;
 
   return (
     <div className="page-weight-details">
@@ -182,11 +178,6 @@ const WeightDetails: React.FC = () => {
           </SectionHeader>
           <Card>
             <CardContent>
-              {severalBoxes && (
-                <p className="weight-details-note">
-                  {t('weight_page.boxes_differ')}
-                </p>
-              )}
               <WeighInList key={`${petId}-${range}`} weighIns={weighIns} />
             </CardContent>
           </Card>

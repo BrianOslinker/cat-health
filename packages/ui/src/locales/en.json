@@ -1752,7 +1752,6 @@
     "goal_line": "Goal {{weight}}",
     "typed_in": "Typed in",
     "weigh_ins": "Weigh-ins",
-    "boxes_differ": "The boxes can differ by about 1%, so check which box took each weight.",
     "show_earlier": "Show earlier days",
     "empty": "No weigh-ins in this time.",
     "error": "Could not load the weigh-ins."
