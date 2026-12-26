@@ -30,6 +30,10 @@ const SENSORS = {
   SCALE_PROBLEM: 'scale_problem',
 } as const;
 
+const RESET_CLEAN = 'reset_clean';
+/** The box waits up to 10 s to be still before it acts on the button. */
+const RESET_WITHIN_MS = 30_000;
+
 const DAILY_VISITS = ' Daily Visits';
 
 /** The device publishes its visit record on this topic under its node. */
@@ -48,6 +52,8 @@ export class LitterboxController
   implements CatWeightHolder
 {
   private readonly visits: LitterboxVisitTracker;
+  /** When the app pressed Reset Clean, until the box has acted on it. */
+  private resetAskedAtMs: number | null = null;
   private readonly onMqttMessage = (event: MqttMessageEvent) =>
     this.handleMqttMessage(event);
 
@@ -94,7 +100,36 @@ export class LitterboxController
 
   protected onEntitiesReceived(): void {}
 
+  protected buttonPressed(objectId: string): void {
+    if (objectId === RESET_CLEAN) this.resetAskedAtMs = Date.now();
+  }
+
+  /** The box ignores the button while it moves, so only its zeros say it was a scoop. */
+  private noticeReset(key: number): void {
+    const askedAtMs = this.resetAskedAtMs;
+    if (askedAtMs === null) return;
+    if (Date.now() - askedAtMs > RESET_WITHIN_MS) {
+      this.resetAskedAtMs = null;
+      return;
+    }
+    const isCounter =
+      key === this.getEntityKey(SENSORS.WASTE_WEIGHT) ||
+      key === this.getEntityKey(SENSORS.VISITS);
+    if (
+      !isCounter ||
+      this.sensorNumber(SENSORS.WASTE_WEIGHT) !== 0 ||
+      this.sensorNumber(SENSORS.VISITS) !== 0
+    ) {
+      return;
+    }
+    this.resetAskedAtMs = null;
+    this.visits.recordToldScoop(new Date(askedAtMs)).catch((error) => {
+      console.error('[Litterbox] scoop told by hand not recorded', error);
+    });
+  }
+
   protected handleSensorUpdate(key: number, state: unknown): void {
+    this.noticeReset(key);
     const activityKey = this.getEntityKey(SENSORS.ACTIVITY);
     if (activityKey !== null && key === activityKey) {
       const isActive = state === true || state === 1;

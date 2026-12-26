@@ -109,6 +109,17 @@ describe('LitterboxVisitTracker', () => {
     await destroyTestDb(ctx);
   });
 
+  it('keeps a visit that starts right after a scoop told by hand', async () => {
+    await tracker.recordToldScoop(new Date(VISIT_ID * 1000 - 5000));
+    const { bytes, frame } = frameFor(weights);
+
+    assert.equal(await tracker.ingestFrame(frame, bytes), 'recorded_visit');
+    assert.deepEqual(
+      (await deviceEvents()).map(({ data }) => data.type),
+      ['litterbox_maintenance', 'litterbox_use'],
+    );
+  });
+
   it('scores the native session when no device record arrives in time', async () => {
     runNativeSession(VISIT_ID * 1000 + 500);
     assert.equal((await deviceEvents()).length, 0);

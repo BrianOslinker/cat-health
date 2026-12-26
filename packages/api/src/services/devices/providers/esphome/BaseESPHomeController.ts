@@ -151,6 +151,8 @@ export abstract class BaseESPHomeController implements DeviceController {
   protected abstract onConnected(): void;
   protected abstract onEntitiesReceived(entities: EspHomeEntity[]): void;
   protected abstract handleSensorUpdate(key: number, state: unknown): void;
+  /** The app has sent a press; whether the device acted on it is not known yet. */
+  protected buttonPressed?(objectId: string): void;
 
   constructor(device: Device, deps: ProviderDeps, tuning: ReconnectConfig) {
     console.log(
@@ -604,10 +606,14 @@ export abstract class BaseESPHomeController implements DeviceController {
       const entities = createEntityChannel(this.client);
       const userActions = createUserActionChannel(this.client);
       this.writeChannel = {
-        submit: (write) =>
-          write.type === 'action'
-            ? userActions.submit(write)
-            : entities.submit(write),
+        submit: async (write) => {
+          if (write.type === 'action') return userActions.submit(write);
+          const acceptance = await entities.submit(write);
+          if (write.type === 'button' && acceptance.status === 'applied') {
+            this.buttonPressed?.(write.objectId);
+          }
+          return acceptance;
+        },
       };
     }
     return this.writeChannel;

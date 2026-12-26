@@ -487,6 +487,51 @@ describe('what is asked of a sleeping litter box', () => {
     await waitFor(() => held(CLEAN) === '');
   });
 
+  const scoops = () =>
+    ctx.db
+      .selectFrom('event')
+      .select(['device_id', 'timestamp', 'caused_by', 'data'])
+      .where('type', '=', 'litterbox_maintenance')
+      .execute();
+
+  it('records a scoop the box took, once, at the time it was asked for', async () => {
+    await clean('scoop');
+    await askedAgo(30 * 60_000);
+    const { id } = heldOrder(CLEAN);
+    wake({ clean_id: id, clean_result: 'applied' });
+    await waitFor(async () => (await scoops()).length > 0);
+    wake({ clean_id: id, clean_result: 'applied', at: now() + 1 });
+    await waitFor(() => held(CLEAN) === '');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const [scoop, ...more] = await scoops();
+    assert.deepEqual(more, []);
+    assert.equal(scoop.device_id, deviceId);
+    assert.equal(scoop.caused_by, 'human');
+    assert.deepEqual(scoop.data, {
+      type: 'litterbox_maintenance',
+      maintenance_type: 'scoop',
+    });
+    const agoMs = Date.now() - scoop.timestamp.getTime();
+    assert.ok(Math.abs(agoMs - 30 * 60_000) < 10_000);
+  });
+
+  it('records no scoop the box did not take, nor a deep clean, which leaves the waste', async () => {
+    for (const [what, clean_result] of [
+      ['scoop', 'changed'],
+      ['scoop', 'refused'],
+      ['deep_clean', 'applied'],
+    ] as const) {
+      await clean(what);
+      const { id } = heldOrder(CLEAN);
+      wake({ clean_id: id, clean_result });
+      await waitFor(async () => (await orders()).clean?.state === clean_result);
+      await waitFor(() => held(CLEAN) === '');
+    }
+
+    assert.deepEqual(await scoops(), []);
+  });
+
   it('takes back a clean', async () => {
     await clean('scoop');
     await clean(null);

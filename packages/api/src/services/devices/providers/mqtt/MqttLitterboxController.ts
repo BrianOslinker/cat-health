@@ -486,7 +486,12 @@ export class MqttLitterboxController
     void this.queueOrderWork(async () => {
       const { db } = this.deps;
       const answered = await recordBoxAnswers(db, this.deviceId, checkIn);
-      if (answered.length > 0) void this.announceOrders(answered);
+      if (answered.length > 0) {
+        void this.announceOrders(answered.map(({ kind }) => kind));
+      }
+      for (const { scoopedAt } of answered) {
+        if (scoopedAt) await this.visits.recordToldScoop(scoopedAt);
+      }
     });
   }
 

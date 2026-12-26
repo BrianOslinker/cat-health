@@ -178,6 +178,18 @@ export class LitterboxVisitTracker {
     this.session.sampleAtMs.push(at.getTime());
   }
 
+  /** A scoop the box did not notice, which its owner told it of. */
+  recordToldScoop(at: Date): Promise<number> {
+    return this.serialized(() =>
+      recordDeviceEvent(this.deps, {
+        deviceId: this.deviceId,
+        timestamp: at,
+        caused_by: 'human',
+        data: { type: 'litterbox_maintenance', maintenance_type: 'scoop' },
+      }),
+    );
+  }
+
   dispose(): void {
     this.cancelPending();
     this.session = null;
@@ -589,8 +601,12 @@ export class LitterboxVisitTracker {
       .where('timestamp', '>=', new Date(at.getTime() - CLOCK_SLACK_MS))
       .where('timestamp', '<=', new Date(at.getTime() + CLOCK_SLACK_MS))
       .execute();
-    const candidates = inWindow.filter((event) =>
-      clock_valid ? !holdsOtherRecord(event, recordId) : !holdsRecord(event),
+    const candidates = inWindow.filter(
+      (event) =>
+        !isTold(event) &&
+        (clock_valid
+          ? !holdsOtherRecord(event, recordId)
+          : !holdsRecord(event)),
     );
     const distance = (event: { timestamp: Date }) =>
       Math.abs(event.timestamp.getTime() - at.getTime());
@@ -822,6 +838,17 @@ function timeCertainty({
   clock_valid,
 }: DecodedLitterboxVisitFrame['trailer']): TimeCertainty {
   return clock_valid ? {} : { time_uncertain: true };
+}
+
+/** Maintenance without samples was told by hand: no record of the box's is it. */
+function isTold({
+  data,
+  raw_data,
+}: {
+  data: EventData;
+  raw_data: Buffer | null;
+}): boolean {
+  return data.type === 'litterbox_maintenance' && raw_data === null;
 }
 
 /** Whether an event holds a device record, its trace or only its verdict. */
