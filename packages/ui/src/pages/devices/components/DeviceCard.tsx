@@ -238,9 +238,14 @@ const MetaSignalLine: React.FC<{ id: string; entry: RankedSignal }> = ({
   const label = t(signalLabelKey(entry));
   /* Colour is for what is known: a reading there is none of is not fine. */
   const shownTone = signal.value.kind === 'none' ? 'stale' : tone;
+  /* Waste in the box is a plain fact: green would call it good. */
+  const isPlain =
+    signal.key === DEVICE_SIGNAL_KEYS.WASTE_SINCE_SCOOP && shownTone === 'calm';
 
   return (
-    <div className={cn('device-card-meta-line', 'tone', shownTone)}>
+    <div
+      className={cn('device-card-meta-line', !isPlain && ['tone', shownTone])}
+    >
       <span className="device-card-meta-icon" aria-hidden="true">
         {getSignalIcon(signal.icon)}
       </span>
