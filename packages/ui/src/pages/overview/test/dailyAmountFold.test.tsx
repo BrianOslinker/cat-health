@@ -39,7 +39,7 @@ const show = (overrides: Partial<LitterAmountDTO> = {}) =>
   );
 
 describe('DailyAmountFold', () => {
-  it('starts folded and says it is experimental', async () => {
+  it('starts folded and says a figure is experimental', async () => {
     await show();
     assert.equal(document.querySelector('details')?.open, false);
     assert.ok(screen.getByText('Experimental'));
@@ -47,10 +47,12 @@ describe('DailyAmountFold', () => {
 
   it('says how many full days it has and when it is ready', async () => {
     await show({ full_days: 2, ml_per_day: null, ready_on: '2026-07-05' });
+    const line = document.querySelector('summary')?.textContent;
+    assert.match(line ?? '', /2 of 7 days/);
+    assert.equal(screen.queryByText('Experimental'), null);
+    assert.ok(screen.getByText(/^Once 7 full days .* how much Luna pees/));
     assert.ok(
-      screen.getByText(
-        '2 of 7 full days recorded. Ready on day 2026-07-05 if no days are missed.',
-      ),
+      screen.getByText('Ready around day 2026-07-05 if no days are missed.'),
     );
     assert.equal(screen.queryByText(/mL/), null);
   });

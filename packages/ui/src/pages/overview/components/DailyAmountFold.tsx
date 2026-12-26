@@ -32,17 +32,34 @@ const DailyAmountFold: React.FC<DailyAmountFoldProps> = ({
     <div className="daily-amount-fold">
       <Fold
         title={t('litter_box.daily_title')}
-        status={<StatusPill>{t('litter_box.daily_experimental')}</StatusPill>}
+        status={
+          amount.ml_per_day === null ? (
+            t('litter_box.learning_progress', {
+              done: amount.full_days,
+              needed: amount.days_needed,
+            })
+          ) : (
+            <StatusPill>{t('litter_box.daily_experimental')}</StatusPill>
+          )
+        }
         isQuiet
       >
         {amount.ml_per_day === null ? (
-          <p className="litter-summary-note">
-            {t('litter_box.daily_waiting', {
-              count: amount.full_days,
-              needed: amount.days_needed,
-              date: formatDay(amount.ready_on ?? ''),
-            })}
-          </p>
+          <>
+            <p className="litter-summary-note">
+              {t('litter_box.daily_waiting', {
+                needed: amount.days_needed,
+                pet: petName,
+              })}
+            </p>
+            {amount.ready_on !== null && (
+              <p className="litter-summary-note">
+                {t('litter_box.learning_due', {
+                  date: formatDay(amount.ready_on),
+                })}
+              </p>
+            )}
+          </>
         ) : (
           <Average
             amount={amount}
