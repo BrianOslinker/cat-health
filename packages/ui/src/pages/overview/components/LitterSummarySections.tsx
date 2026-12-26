@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
 import { fromZonedTime } from 'date-fns-tz';
 import type { GetPetResponseDTO, LitterSummaryResponseDTO } from 'shared';
 
@@ -16,11 +15,13 @@ import { useLitterDayColumns } from '../useLitterDayColumns';
 import { useLitterWording } from '../useLitterWording';
 import DailyAmountFold from './DailyAmountFold';
 import FountainNote from './FountainNote';
-import LitterBoxList, { LitterBoxListRow } from './LitterBoxList';
+import LitterBoxList, {
+  LitterBoxListRow,
+  LitterBoxStatusPill,
+} from './LitterBoxList';
 import LitterDayGrid from './LitterDayGrid';
 import LitterLastVisits from './LitterLastVisits';
 import LitterVerdictBlock from './LitterVerdictBlock';
-import LitterVetNotice from './LitterVetNotice';
 import LitterWarning from './LitterWarning';
 import PeeAmountChart from './PeeAmountChart';
 import './LitterSummarySections.css';
@@ -28,7 +29,6 @@ import './LitterSummarySections.css';
 const PAGE_DAYS = 14;
 /** The amount scale grows by this much, so its ticks stay round. */
 const SCALE_STEP_ML = 40;
-const VET_ANCHOR = 'vet';
 const DAY_MS = 86_400_000;
 
 type Wording = ReturnType<typeof useLitterWording>;
@@ -38,51 +38,27 @@ const LitterSummarySections: React.FC<{ pet: GetPetResponseDTO }> = ({
   pet,
 }) => {
   const { t } = useTranslation();
-  const { hash } = useLocation();
   const { data: summary, error } = useLitterSummary(pet.id);
   const wording = useLitterWording(pet.name);
-  const vetRef = React.useRef<HTMLElement>(null);
-  const isVetAsked = hash === `#${VET_ANCHOR}`;
-  const isVetDue =
-    summary !== undefined &&
-    (summary.long_pee_gap !== null ||
-      wording.smallPeeWarning(summary) !== null);
-  const isSettled = summary !== undefined || error !== null;
-
-  React.useEffect(() => {
-    if (isSettled && isVetAsked) {
-      vetRef.current?.scrollIntoView({ block: 'center' });
-    }
-  }, [isVetAsked, isSettled]);
 
   return (
     <div className="litter-summary-sections">
-      <Card isLoading={!isSettled}>
+      <Card isLoading={!summary && !error}>
         {summary ? (
           <Standing summary={summary} wording={wording} />
         ) : (
-          <p className="litter-summary-note">
-            {error ? t('litter_box.error') : t('litter_box.loading')}
-          </p>
+          <>
+            <p className="litter-summary-note">
+              {error ? t('litter_box.error') : t('litter_box.loading')}
+            </p>
+            {/* It matters most when the app knows least. */}
+            <div className="litter-summary-folds">
+              <VetFold isDue={false} />
+            </div>
+          </>
         )}
       </Card>
-      <div className="litter-summary-column">
-        <LitterVetNotice
-          id={VET_ANCHOR}
-          ref={vetRef}
-          isOpen={isVetAsked || isVetDue}
-          brief={{
-            question: t('litter_box.vet_line'),
-            action: t('litter_box.vet_action_brief'),
-          }}
-          full={{
-            question: t('litter_box.vet_question'),
-            action: t('litter_box.vet_action'),
-            detail: t('litter_box.vet_detail'),
-          }}
-        />
-        {summary && <DaysCard summary={summary} wording={wording} />}
-      </div>
+      {summary && <DaysCard summary={summary} wording={wording} />}
       {summary && (
         <AmountCard summary={summary} wording={wording} petName={pet.name} />
       )}
@@ -90,6 +66,20 @@ const LitterSummarySections: React.FC<{ pet: GetPetResponseDTO }> = ({
     </div>
   );
 };
+
+/** The signs that cannot wait, which no litter box can see. */
+function VetFold({ isDue }: { isDue: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Fold title={t('litter_box.vet_title')} open={isDue} isQuiet>
+      <p className="litter-summary-vet">
+        {t('litter_box.vet_question')}{' '}
+        <strong>{t('litter_box.vet_action')}</strong>
+      </p>
+      <p className="litter-summary-note">{t('litter_box.vet_detail')}</p>
+    </Fold>
+  );
+}
 
 interface SectionProps {
   summary: LitterSummaryResponseDTO;
@@ -102,24 +92,46 @@ function Standing({ summary, wording }: SectionProps) {
   const compared = wording.comparison(summary);
   const small = wording.smallPeeWarning(summary);
   const today = wording.today(summary);
-  const hasBoxes = summary.boxes.length > 0;
+  const { boxes, long_pee_gap } = summary;
+  const hasBoxes = boxes.length > 0;
+  const boxesStatus = wording.boxesStatus(boxes);
+  const isRateLeftOut = hasBoxes && long_pee_gap !== null && !compared.isQuiet;
 
   return (
     <>
-      <div className="litter-summary-verdict">
-        {verdict && (
-          <LitterVerdictBlock
-            heading={verdict.title}
-            level={2}
-            text={verdict.text}
-            today={today}
-            isOutside={verdict.isOutside}
-          />
-        )}
-        {small && <LitterWarning {...small} />}
-        {hasBoxes && summary.long_pee_gap && !compared.isQuiet && (
-          <p className="litter-summary-note">{compared.text}</p>
-        )}
+      {(verdict || small) && (
+        <div className="litter-summary-verdict">
+          {verdict && (
+            <LitterVerdictBlock
+              heading={verdict.title}
+              level={2}
+              text={verdict.text}
+              today={today}
+              isOutside={verdict.isOutside}
+            />
+          )}
+          {small && <LitterWarning {...small} />}
+          {isRateLeftOut && (
+            <p className="litter-summary-note">{compared.text}</p>
+          )}
+        </div>
+      )}
+      <LitterLastVisits
+        pee={{
+          label: t('litter_box.last_pee'),
+          elapsed: wording.elapsed(summary.last_pee),
+          detail: wording.at(summary.last_pee),
+        }}
+        poop={{
+          label: t('litter_box.last_poop'),
+          elapsed: wording.elapsed(summary.last_poop),
+          detail: wording.at(summary.last_poop),
+        }}
+      />
+      {!verdict && today && <p className="litter-summary-today">{today}</p>}
+      <UnassignedRow summary={summary} wording={wording} />
+      <div className="litter-summary-folds">
+        <VetFold isDue={long_pee_gap !== null || small !== null} />
         {hasBoxes && compared.isQuiet && (
           <Fold
             title={compared.title}
@@ -139,30 +151,24 @@ function Standing({ summary, wording }: SectionProps) {
             )}
           </Fold>
         )}
-        {!verdict && today && <p className="litter-summary-today">{today}</p>}
+        {hasBoxes && (
+          <Fold
+            title={t('litter_box.boxes_title', { count: boxes.length })}
+            status={<LitterBoxStatusPill {...boxesStatus} />}
+            open={!boxesStatus.isFine}
+            isQuiet
+          >
+            <LitterBoxList
+              boxes={boxes.map((box) => ({
+                key: box.device_id,
+                name: box.name,
+                detail: wording.boxDetail(box),
+                status: wording.boxStatus(box),
+              }))}
+            />
+          </Fold>
+        )}
       </div>
-      <LitterLastVisits
-        pee={{
-          label: t('litter_box.last_pee'),
-          elapsed: wording.elapsed(summary.last_pee),
-          detail: wording.at(summary.last_pee),
-        }}
-        poop={{
-          label: t('litter_box.last_poop'),
-          elapsed: wording.elapsed(summary.last_poop),
-          detail: wording.at(summary.last_poop),
-        }}
-      />
-      <LitterBoxList
-        boxes={summary.boxes.map((box) => ({
-          key: box.device_id,
-          name: box.name,
-          detail: wording.boxDetail(box),
-          status: wording.boxStatus(box),
-        }))}
-      >
-        <UnassignedRow summary={summary} wording={wording} />
-      </LitterBoxList>
     </>
   );
 }
@@ -176,24 +182,26 @@ function UnassignedRow({ summary, wording }: SectionProps) {
   return (
     <>
       {latest && (
-        <LitterBoxListRow
-          name={t('litter_box.unassigned', {
-            count: summary.unassigned.length,
-          })}
-          detail={t('litter_box.unassigned_detail', {
-            time: wording.formatMoment(latest.timestamp),
-            box: latest.device_name ?? t('litter_box.unassigned_unknown_box'),
-          })}
-          action={
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() => setOpenedId(latest.event_id)}
-            >
-              {t('litter_box.choose_cat')}
-            </Button>
-          }
-        />
+        <ul className="litter-box-list">
+          <LitterBoxListRow
+            name={t('litter_box.unassigned', {
+              count: summary.unassigned.length,
+            })}
+            detail={t('litter_box.unassigned_detail', {
+              time: wording.formatMoment(latest.timestamp),
+              box: latest.device_name ?? t('litter_box.unassigned_unknown_box'),
+            })}
+            action={
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => setOpenedId(latest.event_id)}
+              >
+                {t('litter_box.choose_cat')}
+              </Button>
+            }
+          />
+        </ul>
       )}
       <EventDetailsModal
         isOpen={openedId !== null && opened !== undefined}

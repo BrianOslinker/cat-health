@@ -59,8 +59,6 @@ const LitterBoxCard: React.FC<LitterBoxCardProps> = ({
         openDetails: t('litter_box.open_details'),
         loading: t('litter_box.loading'),
         error: t('litter_box.error'),
-        vetLine: t('litter_box.vet_line'),
-        vetAction: t('litter_box.vet_action_brief'),
       }}
     />
   );

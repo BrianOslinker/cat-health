@@ -1,6 +1,4 @@
 import * as React from 'react';
-import { Link } from 'react-router';
-import { ChevronRight } from 'lucide-react';
 import { LitterboxIcon } from '@/components/icons/LitterboxIcon';
 import { Card } from '@/components/ui/Card';
 import type { LitterVerdict, LitterWarningWords } from '../useLitterWording';
@@ -33,14 +31,11 @@ export interface LitterBoxCardViewProps {
     openDetails: string;
     loading: string;
     error: string;
-    vetLine: string;
-    vetAction: string;
   };
 }
 
 const DETAILS_PATH = '/overview/litterbox';
 
-/** The vet line stands in every state: it matters most when the app knows least. */
 const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
   state,
   labels,
@@ -78,12 +73,6 @@ const LitterBoxCardView: React.FC<LitterBoxCardViewProps> = ({
         </div>
       </div>
     )}
-    <Link className="litter-box-card-vet" to={`${DETAILS_PATH}#vet`}>
-      <span>
-        {labels.vetLine} <strong>{labels.vetAction}</strong>
-      </span>
-      <ChevronRight size={18} aria-hidden="true" />
-    </Link>
   </Card>
 );
 
