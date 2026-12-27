@@ -30,7 +30,7 @@ export type NumberFieldRenderer = (
   field: LitterboxRuleField,
   label: string,
   unit: 'g' | 's',
-  placeholder?: string,
+  extra?: { placeholder?: string; help?: string },
 ) => React.ReactNode;
 
 interface LitterboxRulesFormProps<V extends BoxValues | PetValues, R> {
@@ -105,7 +105,7 @@ export function LitterboxRulesForm<V extends BoxValues | PetValues, R>({
   };
 
   const texts: Partial<Record<LitterboxRuleField, string>> = draft.values;
-  const number: NumberFieldRenderer = (field, label, unit, placeholder) => (
+  const number: NumberFieldRenderer = (field, label, unit, extra) => (
     <ControlTile
       label={label}
       type={{
@@ -115,7 +115,8 @@ export function LitterboxRulesForm<V extends BoxValues | PetValues, R>({
         max: LITTERBOX_FIELD_LIMITS[field].maximum,
       }}
       value={texts[field] ?? ''}
-      placeholder={placeholder}
+      placeholder={extra?.placeholder}
+      help={extra?.help}
       error={errorText(field)}
       disabled={isSaving}
       onChange={(next) => patch({ [field]: String(next) } as Partial<V>)}

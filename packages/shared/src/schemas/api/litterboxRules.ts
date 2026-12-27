@@ -6,6 +6,18 @@ const MERGE_GAP_S = { minimum: 0, maximum: 10 } as const;
 const STILL_S = { minimum: 1, maximum: 60 } as const;
 const MAX_MOVEMENT_G = { minimum: 0.5, maximum: 100 } as const;
 
+/** From this much on, a visit counts as having left waste. */
+export const LITTERBOX_WASTE_LEFT_G = 10;
+
+/**
+ * Slow sway is measured over the middle `window` of a squat, `edge` in from
+ * both ends: the cat still settling, or already getting up.
+ */
+export const SWAY_SPAN_S = { window: 6, edge: 0.3 } as const;
+
+/** Squats shorter than this are judged by their length alone. */
+export const SHORTEST_SWAY_SQUAT_S = SWAY_SPAN_S.window + 2 * SWAY_SPAN_S.edge;
+
 export const CatWeightMethodSchema = Type.Union([
   Type.Literal('steadiest'),
   Type.Literal('average'),

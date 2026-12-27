@@ -318,7 +318,7 @@ describe('LitterboxRulesPage', () => {
     await router.navigate('/settings/devices/5/litterbox-rules');
 
     await user.click(await screen.findByRole('link', { name: /Light cat/ }));
-    await screen.findByRole('radiogroup', { name: 'Judge each squat by' });
+    await screen.findByRole('radiogroup', { name: 'Method' });
     await user.click(screen.getAllByRole('button', { name: 'Visit rules' })[0]);
     await screen.findByRole('region', { name: 'This box' });
     await user.click(button('Cancel'));

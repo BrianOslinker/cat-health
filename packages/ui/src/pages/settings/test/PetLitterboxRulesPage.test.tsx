@@ -150,13 +150,96 @@ describe('PetLitterboxRulesPage', () => {
     assert.equal(field('Longest pee').value, '10');
   });
 
+  it('leaves the longest pee out where sway decides, and keeps its value', async () => {
+    const user = userEvent.setup();
+    await renderPage({ rules: { ...DURATION, longest_pee_s: 12 } });
+
+    await user.click(rule(/^Length \+ sway/));
+    assert.equal(screen.queryByLabelText('Longest pee'), null);
+    await user.click(button('Save Changes'));
+
+    await waitFor(() => assert.equal(requests.length, 1));
+    assert.deepEqual(requests[0].data, {
+      ...DURATION,
+      longest_pee_s: 12,
+      with_sway: true,
+    });
+  });
+
+  it('asks for a longest pee short enough to matter beside sway', async () => {
+    const user = userEvent.setup();
+    await renderPage({
+      rules: { ...DURATION, longest_pee_s: 6, with_sway: true },
+    });
+
+    await retype(user, field('Longest pee'), '12');
+
+    assert.equal(field('Longest pee').value, '12');
+  });
+
+  it('shows the longest pee beside sway when another time clashes with it', async () => {
+    const user = userEvent.setup();
+    await renderPage({
+      rules: {
+        ...DURATION,
+        with_sway: true,
+        min_still_s: 20,
+        min_still_with_waste_s: 5,
+      },
+    });
+    assert.equal(screen.queryByLabelText('Longest pee'), null);
+
+    await retype(user, field('Minimum still if waste left'), '15');
+
+    assert.ok(field('Longest pee'));
+    assert.equal(
+      screen.getByRole('alert').textContent,
+      "Can't be shorter than the minimum still if waste left",
+    );
+  });
+
+  it('advises against the sway method for other cats before it is chosen', async () => {
+    await renderPage();
+
+    assert.equal(rule(/^Length \+ sway/).checked, false);
+    assert.ok(screen.getByText(/Fitted to one cat, so not advised for others/));
+  });
+
+  it('describes each time to a screen reader too', async () => {
+    await renderPage({ rules: DURATION });
+
+    const described = (label: string) =>
+      document.getElementById(
+        field(label).getAttribute('aria-describedby') ?? '',
+      )?.textContent;
+    assert.equal(described('Longest pee'), 'A longer squat is a poop.');
+    assert.equal(
+      described('Minimum still'),
+      'Shorter still moments are ignored.',
+    );
+    assert.equal(
+      described('Minimum still if waste left'),
+      'Used instead when 10 g or more is left.',
+    );
+  });
+
+  it("names the boxes' wobble limit, if they agree", async () => {
+    await renderPage();
+
+    assert.ok(screen.getByText(/^Less than 4 g of wobble is steady\./));
+  });
+
+  it('gives no wobble limit where the boxes differ', async () => {
+    await renderPage({ boxes: [BOX, { ...BOX, wobble_threshold_g: 6 }] });
+
+    assert.ok(screen.getByText(/^Each box has its own wobble limit/));
+  });
+
   it('previews and saves for this pet, sway kept as a kind of duration', async () => {
     const user = userEvent.setup();
     const { router } = await renderPage();
 
-    assert.equal(screen.queryByText(/\(an SVM\)/), null);
     await user.click(rule(/^Length \+ sway/));
-    assert.ok(screen.getByText(/\(an SVM\)/));
     await user.click(button('Preview changes'));
     assert.ok(await screen.findByText('No past visits would change'));
     await user.click(button('Save Changes'));
@@ -213,7 +296,9 @@ describe('PetLitterboxRulesPage', () => {
 
     await retype(user, field('Minimum still if waste left'), '6.5');
 
-    const times = within(screen.getByRole('region', { name: 'Times' }));
+    const times = within(
+      screen.getByRole('region', { name: 'What counts as a squat' }),
+    );
     assert.equal(
       times.getByRole('alert').textContent,
       "Can't be longer than the minimum still",

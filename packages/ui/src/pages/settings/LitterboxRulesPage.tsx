@@ -103,7 +103,7 @@ const BoxRulesForm: React.FC<BoxRulesFormProps> = ({
                 'max_movement_g',
                 t('litterbox_rules.max_movement_label'),
                 'g',
-                t('litterbox_rules.max_movement_placeholder'),
+                { placeholder: t('litterbox_rules.max_movement_placeholder') },
               )}
               <ControlTile
                 label={t('litterbox_rules.cat_weight_label')}
