@@ -1,4 +1,4 @@
-import { readFile, unlink, writeFile } from 'node:fs/promises';
+import { readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import { Type, type Static } from '@fastify/type-provider-typebox';
 import type { Kysely } from 'kysely';
 import { boxKind, isValidMqttNode, parseWithSchema } from 'shared';
@@ -157,7 +157,11 @@ export async function moveToMqtt(
   try {
     await writeFile(saveTo, JSON.stringify(saved), { flag: 'wx', mode: 0o600 });
   } catch (error) {
-    if (errorCode(error) !== 'EEXIST') throw error;
+    if (errorCode(error) !== 'EEXIST') {
+      // Half a file would look like the way back at the next try.
+      await rm(saveTo, { force: true });
+      throw error;
+    }
     throw new MoveRefused(
       `A connection is saved already in ${saveTo}. Look at why before removing it: it is the only way back.`,
     );
@@ -193,7 +197,10 @@ async function readSaved(path: string): Promise<SavedConnection> {
   return saved;
 }
 
-/** Undoes `moveToMqtt`, but for what was changed in the app since. */
+/**
+ * Undoes `moveToMqtt`, but for what was changed in the app since. The box is
+ * back even when the saved connection, with its key, could not be deleted.
+ */
 export async function moveBack(
   db: Kysely<Database>,
   {
@@ -203,7 +210,7 @@ export async function moveBack(
   }: MoveOptions & {
     savedIn: string;
   },
-): Promise<void> {
+): Promise<{ isKeyLeft: boolean }> {
   await refuseWhileAppRuns(db, isAppStopped);
   const { box, kind } = await findBox(db, deviceId);
   if (kind !== 'connected') {
@@ -258,5 +265,10 @@ export async function moveBack(
       ...appSettingsIn(box.config),
     },
   });
-  await unlink(savedIn);
+  return {
+    isKeyLeft: await unlink(savedIn).then(
+      () => false,
+      () => true,
+    ),
+  };
 }

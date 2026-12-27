@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -70,7 +70,7 @@ describe('moving a litter box between its two connections', () => {
     }
     return all;
   };
-  const isRefused = async (work: () => Promise<void>, why: RegExp) => {
+  const isRefused = async (work: () => Promise<unknown>, why: RegExp) => {
     const before = await row();
     const hadFile = existsSync(file);
     await assert.rejects(work, (error) => {
@@ -286,6 +286,24 @@ describe('moving a litter box between its two connections', () => {
       await recordAppAlive(ctx.db, new Date(Date.now() - 11 * 60_000));
       await toMqtt();
     });
+  });
+
+  it('says so when it is back but the key could not be deleted', async () => {
+    const folder = join(ctx.tmpDir, 'locked');
+    await mkdir(folder);
+    const locked = join(folder, 'moved-box.json');
+    await moveToMqtt(ctx.db, { deviceId, saveTo: locked });
+    await chmod(folder, 0o500);
+    try {
+      const { isKeyLeft } = await moveBack(ctx.db, {
+        deviceId,
+        savedIn: locked,
+      });
+      assert.equal(isKeyLeft, true);
+      assert.equal((await row()).provider_account_id, direct);
+    } finally {
+      await chmod(folder, 0o700);
+    }
   });
 
   it('leaves no saved connection behind when the database fails', async () => {

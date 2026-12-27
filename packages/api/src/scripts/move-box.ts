@@ -43,10 +43,15 @@ const readBox = () =>
 
 try {
   const before = await readBox();
+  let isKeyLeft = false;
   if (to === 'mqtt') {
     await moveToMqtt(db, { deviceId, saveTo: file, isAppStopped });
   } else {
-    await moveBack(db, { deviceId, savedIn: file, isAppStopped });
+    ({ isKeyLeft } = await moveBack(db, {
+      deviceId,
+      savedIn: file,
+      isAppStopped,
+    }));
   }
   const after = await readBox();
   console.log(
@@ -54,6 +59,9 @@ try {
   );
   if (to === 'mqtt') {
     console.log(`The old connection is in ${file}. It holds the box's key.`);
+  }
+  if (isKeyLeft) {
+    console.log(`Delete ${file} by hand: it holds the box's key.`);
   }
 } catch (error) {
   if (!(error instanceof MoveRefused)) throw error;
