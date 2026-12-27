@@ -145,7 +145,7 @@ describe('PetLitterboxRulesPage', () => {
     assert.equal(rule(/^Wobble/).checked, true);
     assert.equal(screen.queryByLabelText('Longest pee'), null);
 
-    await user.click(rule(/^Duration/));
+    await user.click(rule(/^Length(?! \+)/));
 
     assert.equal(field('Longest pee').value, '10');
   });
@@ -154,7 +154,7 @@ describe('PetLitterboxRulesPage', () => {
     const user = userEvent.setup();
     const { router } = await renderPage();
 
-    await user.click(rule(/^With sway/));
+    await user.click(rule(/^Length \+ sway/));
     await user.click(button('Preview changes'));
     assert.ok(await screen.findByText('No past visits would change'));
     await user.click(button('Save Changes'));
@@ -172,9 +172,9 @@ describe('PetLitterboxRulesPage', () => {
   it('shows a saved sway rule, and drops the sway for plain duration', async () => {
     const user = userEvent.setup();
     await renderPage({ rules: { ...DURATION, with_sway: true } });
-    assert.equal(rule(/^With sway/).checked, true);
+    assert.equal(rule(/^Length \+ sway/).checked, true);
 
-    await user.click(rule(/^Duration/));
+    await user.click(rule(/^Length(?! \+)/));
     await user.click(button('Save Changes'));
 
     await waitFor(() => assert.equal(requests.length, 1));
@@ -252,7 +252,7 @@ describe('the rule on the pet page', () => {
       link()?.getAttribute('href'),
       '/settings/pets/1/litterbox-rules',
     );
-    assert.match(link()?.textContent ?? '', /Duration/);
+    assert.match(link()?.textContent ?? '', /Length$/);
   });
 
   it('is left out where no box judges visits', async () => {
