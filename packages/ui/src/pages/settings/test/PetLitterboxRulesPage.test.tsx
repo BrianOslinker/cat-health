@@ -154,7 +154,9 @@ describe('PetLitterboxRulesPage', () => {
     const user = userEvent.setup();
     const { router } = await renderPage();
 
+    assert.equal(screen.queryByText(/\(an SVM\)/), null);
     await user.click(rule(/^Length \+ sway/));
+    assert.ok(screen.getByText(/\(an SVM\)/));
     await user.click(button('Preview changes'));
     assert.ok(await screen.findByText('No past visits would change'));
     await user.click(button('Save Changes'));

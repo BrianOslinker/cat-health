@@ -22,6 +22,7 @@
     }
   }
 
+  .rules-choice-note,
   .rules-rescore p {
     margin: var(--space-xs) 0 0;
     font-size: var(--text-sm);

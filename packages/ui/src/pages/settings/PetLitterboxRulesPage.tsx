@@ -72,7 +72,9 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
     >
       {({ number, isSaving }) => (
         <>
-          <p className="rules-note">{t('litterbox_rules.pet_note')}</p>
+          <p className="rules-note">
+            {t('litterbox_rules.pet_note', { name: pet.name })}
+          </p>
 
           <section role="radiogroup" aria-label={t('litterbox_rules.judge_by')}>
             <SectionHeader size="compact">
@@ -103,6 +105,11 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
                 </CardListItem>
               ))}
             </CardList>
+            {rule === 'duration_sway' && (
+              <p className="rules-choice-note">
+                {t('litterbox_rules.sway_note')}
+              </p>
+            )}
           </section>
 
           <section aria-label={t('litterbox_rules.times')}>
