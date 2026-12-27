@@ -285,24 +285,32 @@ async function rescoreVisit(
 }
 
 /**
- * Judges a device's past visits again by the rules saved now, oldest first:
- * each visit's cat weights come from the ones before it. Reads and writes only
+ * Judges past visits to one device, or to several, again by the rules saved now.
+ * Oldest first whatever the device: each visit's cat weights come from the ones
+ * before it, in any box. Reads and writes only
  * through `db` and opens no transaction: a caller passes one, to have the
- * re-score land whole or to roll it all back.
+ * re-score land whole or to roll it all back. With `petId`, only the visits now
+ * put down to that pet.
  */
 export async function reidentifyLitterboxVisits(
   db: Kysely<Database>,
-  deviceId: number,
+  deviceId: number | readonly number[],
   after: Date,
+  petId?: number,
 ): Promise<RescoreResult> {
-  const rules = await getLitterboxRules(db, deviceId);
+  const deviceIds = typeof deviceId === 'number' ? [deviceId] : deviceId;
+  const rulesByDevice = new Map<number | null, LitterboxRulesDTO>();
+  for (const id of deviceIds) {
+    rulesByDevice.set(id, await getLitterboxRules(db, id));
+  }
   const visits = await db
     .selectFrom('event')
     .selectAll()
-    .where('device_id', '=', deviceId)
+    .where('device_id', 'in', deviceIds)
     .where('parent_event_id', 'is', null)
     .where('type', '=', 'litterbox_use')
     .where('timestamp', '>', after)
+    .$if(petId !== undefined, (qb) => qb.where('pet_id', '=', petId!))
     .orderBy('timestamp', 'asc')
     .execute();
 
@@ -317,7 +325,11 @@ export async function reidentifyLitterboxVisits(
   };
 
   for (const row of visits) {
-    const outcome = await rescoreVisit(db, row, rules);
+    const outcome = await rescoreVisit(
+      db,
+      row,
+      rulesByDevice.get(row.device_id)!,
+    );
     if (outcome.kind === 'skipped') {
       result.skipped += 1;
     } else if (outcome.kind === 'reviewed') {

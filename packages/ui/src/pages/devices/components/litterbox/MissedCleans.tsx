@@ -38,7 +38,7 @@ interface MissedCleanProps {
   blockedBy?: string;
 }
 
-/** One kind of clean to tell a sleeping box about, and what came of it. */
+/** One kind of clean to tell a box about, and what came of it. */
 const MissedClean: React.FC<MissedCleanProps> = ({
   deviceId,
   orders,
@@ -54,6 +54,10 @@ const MissedClean: React.FC<MissedCleanProps> = ({
   const order = orders.clean?.what === what ? orders.clean : null;
   const waits = isWaiting(order?.state);
   const words = WORDS[what];
+  const explanation =
+    what === 'scoop' && orders.isAlwaysOn
+      ? 'box_orders.scoop_explanation_now'
+      : words.explanation;
 
   const status = () => {
     if (tell.error) {
@@ -106,7 +110,7 @@ const MissedClean: React.FC<MissedCleanProps> = ({
       <ConfirmDialog
         open={isAsking}
         title={t(words.question)}
-        description={t(words.explanation)}
+        description={t(explanation)}
         confirmLabel={t(words.confirm)}
         onConfirm={() => {
           setIsAsking(false);
@@ -118,11 +122,29 @@ const MissedClean: React.FC<MissedCleanProps> = ({
   );
 };
 
-/** Tells a box that sleeps about a clean it did not notice. */
-export const MissedCleans: React.FC<{ deviceId: number }> = ({ deviceId }) => {
+interface MissedCleansProps {
+  deviceId: number;
+  /** What stands in the way of a scoop, for a box that would do it now. */
+  scoopBlockedBy?: 'fault' | 'cat' | null;
+}
+
+/** Tells a box on a broker about a clean it did not notice. */
+export const MissedCleans: React.FC<MissedCleansProps> = ({
+  deviceId,
+  scoopBlockedBy,
+}) => {
   const { t } = useTranslation();
   const { data: orders } = useBoxOrders(deviceId);
   if (!orders) return null;
+
+  const blockedBy = () => {
+    if (scoopBlockedBy) {
+      return t(`devices.litterbox_page.scoop_blocked_${scoopBlockedBy}`);
+    }
+    return orders.isAtZero
+      ? t('devices.litterbox_page.already_zero')
+      : undefined;
+  };
 
   return (
     <Fold title={t('devices.litterbox_page.corrections')} isQuiet>
@@ -132,11 +154,7 @@ export const MissedCleans: React.FC<{ deviceId: number }> = ({ deviceId }) => {
           deviceId={deviceId}
           orders={orders}
           what="scoop"
-          blockedBy={
-            orders.isAtZero
-              ? t('devices.litterbox_page.already_zero')
-              : undefined
-          }
+          blockedBy={blockedBy()}
         />
         <MissedClean deviceId={deviceId} orders={orders} what="deep_clean" />
       </div>

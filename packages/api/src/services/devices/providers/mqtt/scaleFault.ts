@@ -62,5 +62,6 @@ export class ScaleFaultWatch {
   }
 }
 
-const sensorsIn = (mask: number): number[] =>
+/** The sensors named in `missing_cells_mask`. */
+export const sensorsIn = (mask: number): number[] =>
   SENSORS.filter((sensor) => (mask >> (sensor - 1)) & 1);

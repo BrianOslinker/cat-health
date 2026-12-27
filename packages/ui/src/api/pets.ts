@@ -29,6 +29,10 @@ import type {
   GetWeighInsResponseDTO,
   LitterSummaryResponseDTO,
   PutDietaryNeedsRequest,
+  LitterboxPetRules,
+  LitterboxRulesPreviewDTO,
+  PetLitterboxRulesDTO,
+  ReidentifyLitterboxVisitsResponseDTO,
 } from 'shared';
 
 import apiClient from './apiClient';
@@ -347,6 +351,43 @@ export async function getLitterSummary(petId: number, timezone: string) {
   const { data } = await apiClient.get<LitterSummaryResponseDTO>(
     `/pets/${petId}/litter-summary`,
     { params: { timezone } },
+  );
+  return data;
+}
+
+export async function getPetLitterboxRules(petId: number) {
+  const { data } = await apiClient.get<PetLitterboxRulesDTO>(
+    `/pets/${petId}/litterbox-rules`,
+  );
+  return data;
+}
+
+export async function savePetLitterboxRules(
+  petId: number,
+  rules: LitterboxPetRules,
+) {
+  const { data } = await apiClient.put<PetLitterboxRulesDTO>(
+    `/pets/${petId}/litterbox-rules`,
+    rules,
+  );
+  return data;
+}
+
+export async function previewPetLitterboxRules(
+  petId: number,
+  rules: LitterboxPetRules,
+) {
+  const { data } = await apiClient.post<LitterboxRulesPreviewDTO>(
+    `/pets/${petId}/litterbox-rules/preview`,
+    rules,
+  );
+  return data;
+}
+
+export async function rescorePetLitterboxVisits(petId: number) {
+  const { data } = await apiClient.post<ReidentifyLitterboxVisitsResponseDTO>(
+    `/pets/${petId}/litterbox-visits/reidentify`,
+    {},
   );
   return data;
 }

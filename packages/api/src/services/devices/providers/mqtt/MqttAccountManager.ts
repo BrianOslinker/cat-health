@@ -41,6 +41,11 @@ import {
 } from './mqttCommands.ts';
 import { HeldCommandGate } from './HeldCommandGate.ts';
 import { HeardBoxes } from './heardBoxes.ts';
+import {
+  ConnectedLitterboxController,
+  staysConnected,
+} from './ConnectedLitterboxController.ts';
+import type { MqttBoxController } from './MqttBoxController.ts';
 import { MqttLitterboxController } from './MqttLitterboxController.ts';
 import { ScaleFaultWatch } from './scaleFault.ts';
 import { StayAwake } from './stayAwake.ts';
@@ -56,7 +61,7 @@ const RETAINED_WAIT_MS = 1_000;
  * account's topic prefix and republishes what devices send on the EventBus as
  * `mqtt.message`, publishes for the app under the prefix's hub node, and
  * carries out the device commands sent there when it accepts them. Its
- * devices are the battery litter boxes that check in under the prefix.
+ * devices are the litter boxes that check in under the prefix.
  */
 export class MqttAccountManager implements AccountManager {
   readonly accountId: number;
@@ -68,7 +73,7 @@ export class MqttAccountManager implements AccountManager {
   private lastFailure: unknown = null;
   private readonly connectedListeners = new Set<() => void>();
   private transport: MqttTransport | undefined;
-  private readonly controllers = new Map<number, MqttLitterboxController>();
+  private readonly controllers = new Map<number, MqttBoxController>();
   private readonly heardBoxes: HeardBoxes;
   /** What is known of each box's scale, by its node. */
   private readonly scales = new Map<string, ScaleFaultWatch>();
@@ -424,7 +429,12 @@ export class MqttAccountManager implements AccountManager {
       externalId: node,
       name: node,
       type: 'litterbox',
-      config: { node },
+      config: {
+        node,
+        ...(this.heardBoxes.get(node)?.checkIn?.checkIn.power === 'mains'
+          ? { power: 'mains' }
+          : {}),
+      },
     }));
   }
 
@@ -437,16 +447,7 @@ export class MqttAccountManager implements AccountManager {
         `Unsupported device type for MQTT provider: ${device.type}`,
       );
     }
-    const node = boxNodeOf(device.config);
-    const scale = this.scales.get(node) ?? new ScaleFaultWatch();
-    this.scales.set(node, scale);
-    const controller = new MqttLitterboxController(device, this.deps, {
-      topicRoot: `${topicPrefixOf(this.config)}/${node}`,
-      heard: this.heardBoxes.get(node),
-      scale,
-      stayAwake: this.stayAwakeOf(node),
-      broker: this,
-    });
+    const controller = this.createBoxController(device);
     this.controllers.set(device.id, controller);
     controller.connect().catch((error) => {
       this.deps.logger.error(
@@ -455,6 +456,25 @@ export class MqttAccountManager implements AccountManager {
       );
     });
     return controller;
+  }
+
+  private createBoxController(device: Device): MqttBoxController {
+    const node = boxNodeOf(device.config);
+    const options = {
+      topicRoot: `${topicPrefixOf(this.config)}/${node}`,
+      heard: this.heardBoxes.get(node),
+      broker: this,
+    };
+    if (staysConnected(device)) {
+      return new ConnectedLitterboxController(device, this.deps, options);
+    }
+    const scale = this.scales.get(node) ?? new ScaleFaultWatch();
+    this.scales.set(node, scale);
+    return new MqttLitterboxController(device, this.deps, {
+      ...options,
+      scale,
+      stayAwake: this.stayAwakeOf(node),
+    });
   }
 
   runningController(deviceId: number): DeviceController | undefined {

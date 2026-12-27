@@ -19,6 +19,7 @@ import {
 } from 'shared';
 
 import LitterboxRulesPage from '../LitterboxRulesPage.tsx';
+import PetLitterboxRulesPage from '../PetLitterboxRulesPage.tsx';
 import DeviceDetails from '../../devices/DeviceDetails.tsx';
 import apiClient from '@/api/apiClient';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
@@ -91,6 +92,9 @@ apiClient.defaults.adapter = async (config) => {
     if (rescoreFails) throw new Error('re-score failed');
     return respond({});
   }
+  if (url === '/pets/1/litterbox-rules') {
+    return respond({ rules: DEFAULT_LITTERBOX_PET_RULES, boxes: [RULES.box] });
+  }
   if (method === 'PUT') return respond(data);
   return respond(RULES);
 };
@@ -158,6 +162,10 @@ async function renderAt(path: string, seed: Seed = {}) {
         path: '/settings/devices/:id/litterbox-rules',
         element: <LitterboxRulesPage />,
       },
+      {
+        path: '/settings/pets/:id/litterbox-rules',
+        element: <PetLitterboxRulesPage />,
+      },
       { path: '/devices/:id', element: <DeviceDetails /> },
       { path: '/settings/devices', element: <p>device list</p> },
     ],
@@ -201,13 +209,24 @@ async function retype(
 }
 
 describe('LitterboxRulesPage', () => {
-  it('shows the saved box values and one group per cat', async () => {
+  it('shows the saved box values, and each cat as a link to its rule', async () => {
     await renderRulesPage();
 
-    assert.equal(field('This box', 'Minimum still').value, '7');
+    assert.equal(
+      field('Standard squat times', 'Still for at least').value,
+      '7',
+    );
     assert.equal(field('This box', 'Most movement').value, '');
-    assert.equal(field('Light cat', 'Minimum still').placeholder, '7');
-    assert.ok(group('Heavy cat').getByRole('radio', { name: 'Wobble' }));
+    const links = group('Visit classification').getAllByRole<HTMLAnchorElement>(
+      'link',
+    );
+    assert.deepEqual(
+      links.map((link) => [link.textContent, link.getAttribute('href')]),
+      [
+        ['Light catWobble', '/settings/pets/1/litterbox-rules'],
+        ['Heavy catWobble', '/settings/pets/2/litterbox-rules'],
+      ],
+    );
     assert.equal(saveButton().disabled, true);
   });
 
@@ -216,20 +235,18 @@ describe('LitterboxRulesPage', () => {
 
     assert.ok(
       group('This box').getByText(
-        "Wobble is how much the weight moves while the cat is still: a steady cat is peeing, a moving one is pooping. Still moments shorter than the minimum don't count, and two that are closer together than the merge gap count as one.",
+        'Wobble is how much the weight moves while the cat holds still. For a cat judged by wobble, below the limit is a pee, above it a poop. Still moments closer together than the merge gap count as one.',
       ),
     );
-    const catNote = screen.getByText(
-      "Cat rules apply to every litter box. An empty time uses this box's value.",
-    );
-    assert.equal(
-      catNote.nextElementSibling,
-      screen.getByRole('region', { name: 'Light cat' }),
+    assert.ok(
+      group('Visit classification').getByText(
+        "Set for each cat, for every litter box. An empty time there uses this box's standard time.",
+      ),
     );
     assert.equal(field('This box', 'Most movement').placeholder, 'No limit');
     assert.ok(
       screen.getByText(
-        'Visits you reviewed stay as they are, and waste weights never change.',
+        'Off: only new visits use these settings. Visits you reviewed stay as they are, and waste weights never change.',
       ),
     );
   });
@@ -246,48 +263,12 @@ describe('LitterboxRulesPage', () => {
     );
   });
 
-  it('forgets unreadable text in a field the new rules hide', async () => {
-    const duration = {
-      ...RULES,
-      pets: [{ ...RULES.pets[0], rule: 'duration' as const }, RULES.pets[1]],
-    };
-    const { client } = await renderRulesPage({ rules: duration });
-    const input = field('Light cat', 'Longest pee');
-    Object.defineProperty(input, 'validity', {
-      get: () => ({ badInput: true }),
-    });
-    fireEvent.input(input, { target: { value: '' } });
-    assert.equal(saveButton().disabled, true);
-
-    client.setQueryData(['litterboxRules', 5], RULES);
-
-    await waitFor(() =>
-      assert.equal(group('Light cat').queryByLabelText('Longest pee'), null),
-    );
-    assert.equal(button('Preview changes').disabled, false);
-    /* Nothing is left that differs from what is saved. */
-    assert.equal(saveButton().disabled, true);
-  });
-
-  it('reveals "Longest pee" when a cat is set to Duration', async () => {
-    const user = userEvent.setup();
-    await renderRulesPage();
-    assert.equal(group('Light cat').queryByLabelText('Longest pee'), null);
-
-    await user.click(
-      group('Light cat').getByRole('radio', { name: 'Duration' }),
-    );
-
-    assert.equal(field('Light cat', 'Longest pee').value, '10');
-    assert.equal(group('Heavy cat').queryByLabelText('Longest pee'), null);
-  });
-
   it('previews the unsaved values and lists what would change', async () => {
     const user = userEvent.setup();
     await renderRulesPage();
 
     await retype(user, field('This box', 'Merge gap'), '3');
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
 
     assert.ok(await screen.findByText('1 of 190 visits would change'));
     assert.ok(screen.getByText('Little or nothing left → Pee'));
@@ -298,7 +279,7 @@ describe('LitterboxRulesPage', () => {
       {
         method: 'POST',
         url: '/devices/5/litterbox-rules/preview',
-        data: { ...RULES, box: { ...RULES.box, merge_gap_s: 3 } },
+        data: { box: { ...RULES.box, merge_gap_s: 3 }, pets: [] },
       },
     ]);
   });
@@ -314,7 +295,7 @@ describe('LitterboxRulesPage', () => {
       })),
     };
 
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
 
     assert.ok(await screen.findByText('53 of 190 visits would change'));
     assert.equal(
@@ -327,13 +308,29 @@ describe('LitterboxRulesPage', () => {
   it('removes the preview results once a value changes', async () => {
     const user = userEvent.setup();
     await renderRulesPage();
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
     await screen.findByText('1 of 190 visits would change');
 
     await retype(user, field('This box', 'Merge gap'), '2');
 
     assert.equal(screen.queryByText('1 of 190 visits would change'), null);
     assert.equal(screen.queryByText('Little or nothing left → Pee'), null);
+  });
+
+  it('leaves for the box after a visit to a cat, at the first Back', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderAt('/settings/devices');
+    await router.navigate('/settings/devices/5/litterbox-rules');
+
+    await user.click(await screen.findByRole('link', { name: /Light cat/ }));
+    await screen.findByRole('radiogroup', { name: 'Method' });
+    await user.click(screen.getAllByRole('button', { name: 'Visit rules' })[0]);
+    await screen.findByRole('region', { name: 'This box' });
+    await user.click(button('Cancel'));
+
+    await waitFor(() =>
+      assert.equal(router.state.location.pathname, '/settings/devices'),
+    );
   });
 
   it('saves with one PUT and no re-score', async () => {
@@ -397,7 +394,7 @@ describe('LitterboxRulesPage', () => {
     const user = userEvent.setup();
     const { client } = await renderRulesPage();
     await retype(user, field('This box', 'Merge gap'), '3');
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
     await screen.findByText('1 of 190 visits would change');
 
     client.setQueryData(
@@ -409,10 +406,10 @@ describe('LitterboxRulesPage', () => {
       pets: [RULES.pets[0], { ...RULES.pets[1], pet_id: 3 }],
     });
 
-    await screen.findByRole('region', { name: 'New cat' });
-    assert.equal(screen.queryByRole('region', { name: 'Heavy cat' }), null);
+    await screen.findByRole('link', { name: /New cat/ });
+    assert.equal(screen.queryByRole('link', { name: /Heavy cat/ }), null);
     assert.equal(field('This box', 'Merge gap').value, '3');
-    assert.equal(field('This box', 'Wobble threshold').value, '6');
+    assert.equal(field('This box', 'Wobble limit').value, '6');
     assert.equal(screen.queryByText('1 of 190 visits would change'), null);
     assert.equal(saveButton().disabled, false);
   });
@@ -435,7 +432,7 @@ describe('LitterboxRulesPage', () => {
     const user = userEvent.setup();
     await renderRulesPage();
     const release = hold('/preview');
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
     await waitFor(() => assert.equal(requests.length, 1));
 
     await retype(user, field('This box', 'Merge gap'), '2');
@@ -457,14 +454,14 @@ describe('LitterboxRulesPage', () => {
       group('This box').getByRole('alert').textContent,
       'Enter a number from 0.5 to 100',
     );
-    assert.equal(button('Preview changes').disabled, true);
+    assert.equal(button('Try on past visits').disabled, true);
     assert.equal(saveButton().disabled, true);
 
     badInput = false;
     fireEvent.input(input, { target: { value: '' } });
 
     assert.equal(group('This box').queryByRole('alert'), null);
-    assert.equal(button('Preview changes').disabled, false);
+    assert.equal(button('Try on past visits').disabled, false);
   });
 
   it('keeps unreadable text marked when the saved value changes underneath', async () => {
@@ -505,7 +502,7 @@ describe('LitterboxRulesPage', () => {
         max_movement_g: null,
         cat_weight_method: 'steadiest',
       },
-      pets: RULES.pets,
+      pets: [],
     });
   });
 
@@ -531,34 +528,28 @@ describe('LitterboxRulesPage', () => {
     assert.equal(router.state.location.pathname, '/settings/devices');
   });
 
-  it("keeps a closed profile's group once its error is fixed", async () => {
+  it("refuses a box value that a cat's own times don't fit, and lists that cat", async () => {
     const user = userEvent.setup();
     await renderRulesPage({
       pets: [PETS[0], { ...PETS[1], closed_at: '2026-01-01' }],
       rules: {
         ...RULES,
-        pets: [RULES.pets[0], { ...RULES.pets[1], min_still_with_waste_s: 9 }],
+        pets: [RULES.pets[0], { ...RULES.pets[1], min_still_s: 6 }],
       },
     });
-    const input = field('Heavy cat', 'Minimum still if waste left');
+    assert.equal(screen.queryByRole('link', { name: /Heavy cat/ }), null);
 
-    await retype(user, input, '4');
-
-    assert.equal(field('Heavy cat', 'Minimum still if waste left'), input);
-    assert.equal(input.value, '4');
-  });
-
-  it('marks a waste minimum above the plain minimum and blocks both actions', async () => {
-    const user = userEvent.setup();
-    await renderRulesPage();
-
-    await retype(user, field('Heavy cat', 'Minimum still if waste left'), '9');
+    await retype(
+      user,
+      field('Standard squat times', 'If 10 g or more is left'),
+      '6.5',
+    );
 
     assert.equal(
-      group('Heavy cat').getByRole('alert').textContent,
-      "Can't be longer than the minimum still",
+      group('Standard squat times').getByRole('alert').textContent,
+      "Doesn't fit Heavy cat's own times",
     );
-    assert.equal(button('Preview changes').disabled, true);
+    assert.ok(screen.getByRole('link', { name: /Heavy cat/ }));
     assert.equal(saveButton().disabled, true);
   });
 
@@ -574,12 +565,12 @@ describe('LitterboxRulesPage', () => {
     assert.equal(saveButton().disabled, true);
 
     await retype(user, field('This box', 'Most movement'), '');
-    await retype(user, field('This box', 'Wobble threshold'), '');
+    await retype(user, field('This box', 'Wobble limit'), '');
     assert.equal(
       group('This box').getByRole('alert').textContent,
       'Enter a number from 0.5 to 100',
     );
-    assert.equal(button('Preview changes').disabled, true);
+    assert.equal(button('Try on past visits').disabled, true);
   });
 });
 

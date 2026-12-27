@@ -16,6 +16,7 @@ import {
   type StillTimes,
 } from '../devices/providers/esphome/StateAnalyzer.ts';
 import { averageCatWeight } from './averageCatWeight.ts';
+import { slowSway } from './slowSway.ts';
 
 /** Goes up whenever a code change can alter a verdict under the same rules. */
 export const LITTERBOX_RULES_VERSION = 1;
@@ -73,7 +74,7 @@ export function analyzeVisit(input: {
   const judged = judgedAs(result.detectedCatIndex);
   const { eliminationType, label } =
     judged?.rules.rule === 'duration'
-      ? judgeByDuration(result, judged.rules.longest_pee_s, sampleRateHz)
+      ? judgeByDuration(result, judged.rules, weightsG, sampleRateHz)
       : judgeByWobble(result, box);
 
   return {
@@ -122,22 +123,37 @@ function judgeByWobble(result: StateResult, box: LitterboxBoxRules): Judgement {
 }
 
 /**
+ * Above 0 is a poop: the longer the squat, the less slow sway makes it one. At
+ * 10 s the limit is a sway of 0.87. A linear SVM (C = 1) fitted on 21 pees and
+ * 37 poops of one cat, most of them labelled by the 10 s rule, not by a person.
+ */
+const swayScore = (stillS: number, sway: number) =>
+  -8.74232 + 3.8702 * Math.log(stillS) + 1.20504 * Math.log(sway);
+
+/**
  * The longest still period decides, for a cat that moves as much in a pee as in
- * a poop. Ported from the firmware's `classify_by_duration`.
+ * a poop. Ported from the firmware's `classify_by_duration`. `with_sway` lets
+ * its slow sway decide too, where the squat is long enough to measure that.
  */
 function judgeByDuration(
   result: StateResult,
-  longestPeeS: number,
+  rules: LitterboxPetRules,
+  weightsG: number[],
   hz: number,
 ): Judgement {
-  const longest = result.periods
+  const samples = (p: StatePeriod) => p.end - p.start;
+  const [longest] = result.periods
     .filter((p) => p.state === 'eliminating')
-    .reduce((max, p) => Math.max(max, p.end - p.start), 0);
-  if ((result.wasteG ?? 0) <= 0 || longest === 0) {
+    .sort((a, b) => samples(b) - samples(a));
+  if ((result.wasteG ?? 0) <= 0 || !longest) {
     return { eliminationType: 'no_elimination', label: () => undefined };
   }
-  const type =
-    longest <= Math.round(longestPeeS * hz) ? 'urination' : 'defecation';
+  const sway = rules.with_sway ? slowSway(weightsG, longest, hz) : null;
+  const isPoop =
+    sway === null
+      ? samples(longest) > Math.round(rules.longest_pee_s * hz)
+      : swayScore(samples(longest) / hz, sway) > 0;
+  const type = isPoop ? 'defecation' : 'urination';
   return { eliminationType: type, label: () => type };
 }
 

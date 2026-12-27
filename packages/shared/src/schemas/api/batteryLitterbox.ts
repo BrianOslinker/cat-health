@@ -3,14 +3,16 @@ import {
   type TSchema,
   Type,
 } from '@fastify/type-provider-typebox';
+import { parseWithSchema } from '../runtimeSchema.ts';
 import { isValidMqttTopicPrefix, MQTT_HUB_NODE } from './mqtt.ts';
 
 const orNull = <S extends TSchema>(schema: S) =>
   Type.Union([schema, Type.Null()]);
 
 /**
- * What a litter box that sleeps says each time it wakes, as JSON on
- * `<prefix>/<node>/stats`, retained. The box sends more than this, and fields
+ * What a litter box says of itself, as JSON on `<prefix>/<node>/stats`,
+ * retained: each time it wakes, or every few minutes for one that never sleeps.
+ * The box sends more than this, and fields
  * it adds later are ignored.
  */
 export const BoxCheckInSchema = Type.Object({
@@ -93,6 +95,20 @@ export const BoxCheckInSchema = Type.Object({
   set_result: Type.Optional(orNull(Type.String())),
   clean_id: Type.Optional(orNull(Type.String())),
   clean_result: Type.Optional(orNull(Type.String())),
+  /** `mains` for a box that never sleeps; a battery box leaves it out. */
+  power: Type.Optional(Type.String()),
+  /** What only a box on mains power says. Its scale gives no usable readings. */
+  scale_problem: Type.Optional(orNull(Type.Boolean())),
+  /** Where the box stands: `normal`, `lifted`, `off` or `empty`. */
+  box_state: Type.Optional(orNull(Type.String())),
+  /** How far the empty scale has moved from its zero. */
+  zero_drift_g: Type.Optional(orNull(Type.Number())),
+  /** Unix seconds. */
+  calibrated_at: Type.Optional(orNull(Type.Number())),
+  uptime_s: Type.Optional(orNull(Type.Number())),
+  reset_reason: Type.Optional(orNull(Type.String())),
+  /** Whether it serves a page to calibrate its scale on. */
+  cal_page: Type.Optional(orNull(Type.Boolean())),
 });
 export type BoxCheckIn = Static<typeof BoxCheckInSchema>;
 
@@ -100,8 +116,32 @@ export type BoxCheckIn = Static<typeof BoxCheckInSchema>;
 export const MqttLitterboxConfigSchema = Type.Object({
   /** The topic level under the account's prefix the box publishes on. */
   node: Type.String({ minLength: 1 }),
+  /** Set for a box that never sleeps; one without it runs on a battery. */
+  power: Type.Optional(Type.Literal('mains')),
+  /** Grams of waste that mean the box needs emptying. */
+  wasteThresholdG: Type.Optional(Type.Number({ minimum: 1 })),
 });
 export type MqttLitterboxConfig = Static<typeof MqttLitterboxConfigSchema>;
+
+/**
+ * How the app reaches one of our own litter boxes: over ESPHome's connection,
+ * over a broker when the box wakes, or over a broker all the time.
+ */
+export type BoxKind = 'direct' | 'sleeping' | 'connected';
+
+/** Null for a box that is not one of ours. */
+export function boxKind({
+  provider,
+  config,
+}: {
+  provider: string;
+  config: unknown;
+}): BoxKind | null {
+  if (provider === 'esphome') return 'direct';
+  if (provider !== 'mqtt') return null;
+  const power = parseWithSchema(MqttLitterboxConfigSchema, config)?.power;
+  return power === 'mains' ? 'connected' : 'sleeping';
+}
 
 /** One plain topic level, under the rules of a prefix, and not the app's own. */
 export function isValidMqttNode(node: string): boolean {

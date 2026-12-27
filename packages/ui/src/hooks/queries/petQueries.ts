@@ -33,6 +33,10 @@ import {
   reopenPetProfile,
   uploadPetAvatar,
   deletePetAvatar,
+  getPetLitterboxRules,
+  savePetLitterboxRules,
+  previewPetLitterboxRules,
+  rescorePetLitterboxVisits,
 } from '@/api/pets';
 import type {
   PostPetRequestDTO,
@@ -42,8 +46,10 @@ import type {
   PutPetPresenceRequestDTO,
   GetPetResponseDTO,
   PutDietaryNeedsRequest,
+  LitterboxPetRules,
 } from 'shared';
 import { dateRangeToTimeRange, type DateRange } from '@/lib/utils';
+import { invalidateRescoredVisits } from './invalidateRescoredVisits';
 import { useRegionalPreferences } from '@/hooks/context/useRegionalPreferences';
 
 export function usePets() {
@@ -381,5 +387,40 @@ export function useSavePetDietaryNeeds(petId: number) {
       queryClient.invalidateQueries({ queryKey: ['waterTrends', petId] });
       queryClient.invalidateQueries({ queryKey: ['weightStatus'] });
     },
+  });
+}
+
+export function usePetLitterboxRules(petId: number) {
+  return useQuery({
+    queryKey: ['petLitterboxRules', petId],
+    queryFn: () => getPetLitterboxRules(petId),
+  });
+}
+
+export function useSavePetLitterboxRules(petId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (rules: LitterboxPetRules) =>
+      savePetLitterboxRules(petId, rules),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['petLitterboxRules', petId], saved);
+      void queryClient.invalidateQueries({ queryKey: ['litterboxRules'] });
+    },
+  });
+}
+
+export function usePreviewPetLitterboxRules(petId: number) {
+  return useMutation({
+    mutationFn: (rules: LitterboxPetRules) =>
+      previewPetLitterboxRules(petId, rules),
+  });
+}
+
+/** Re-scores the pet's past visits, in every box, by its saved rules. */
+export function useRescorePetLitterboxVisits(petId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => rescorePetLitterboxVisits(petId),
+    onSettled: () => invalidateRescoredVisits(queryClient),
   });
 }

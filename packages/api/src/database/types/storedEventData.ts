@@ -183,6 +183,7 @@ const StoredLitterboxBoxRulesSchema = Type.Object({
 const StoredLitterboxPetRulesSchema = Type.Object({
   rule: Type.Union([Type.Literal('wobble'), Type.Literal('duration')]),
   longest_pee_s: Type.Number(),
+  with_sway: Type.Optional(Type.Boolean()),
   min_still_s: Type.Union([Type.Number(), Type.Null()]),
   min_still_with_waste_s: Type.Union([Type.Number(), Type.Null()]),
 });

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  boxKind,
   DEVICE_SIGNAL_KEYS,
   type DeviceSignal,
   type EntityDTO,
@@ -16,6 +17,7 @@ import {
 } from '@/components/ui/LabelValueRows';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
+import { useBoxOrders } from '@/hooks/queries/boxOrdersQueries';
 import { useScaleRepair } from '@/hooks/queries/scaleRepairQueries';
 import {
   type DeviceEntities,
@@ -57,7 +59,7 @@ interface LitterboxPageProps extends DeviceEntities {
   device: GetDeviceResponseDTO;
 }
 
-/** A litter box, connected or asleep on a battery: both read the same way. */
+/** A litter box, connected or asleep on a battery: all read the same way. */
 export const LitterboxPage: React.FC<LitterboxPageProps> = ({
   device,
   entities = [],
@@ -79,8 +81,14 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
   );
   const scaleTrouble = fault ?? unsteady;
   const readings = { entities, sensors };
-  const catInside = !NOT_INSIDE.has(readingNamed(readings, 'State Machine'));
-  const hasBattery = device.provider === 'mqtt';
+  const kind = boxKind(device);
+  const hasBattery = kind === 'sleeping';
+  const isConnected = kind === 'connected';
+  // Only this box says over MQTT, as it happens, whether a cat is inside.
+  const { data: orders } = useBoxOrders(device.id, isConnected);
+  const catInside = isConnected
+    ? orders?.live?.cat_inside === true
+    : !NOT_INSIDE.has(readingNamed(readings, 'State Machine'));
 
   const { groups, rest } = groupLitterboxEntities(
     beyondSignals(beyondCards(entities.filter(isReading)), signals),
@@ -181,6 +189,12 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
             blockedBy={scoopBlockedBy()}
           />
           {hasBattery && <MissedCleans deviceId={device.id} />}
+          {isConnected && (
+            <MissedCleans
+              deviceId={device.id}
+              scoopBlockedBy={scoopBlockedBy()}
+            />
+          )}
         </LitterCard>
         <LastVisitCard deviceId={device.id} />
       </div>

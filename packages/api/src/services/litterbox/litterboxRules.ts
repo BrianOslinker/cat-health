@@ -6,6 +6,7 @@ import {
   LitterboxBoxRulesSchema,
   LitterboxPetRulesSchema,
   parseWithSchema,
+  type LitterboxPetRules,
   type LitterboxRulesDTO,
 } from 'shared';
 
@@ -94,12 +95,20 @@ export async function saveLitterboxRules(
     .execute();
 
   for (const { pet_id, ...petRules } of rules.pets) {
-    await db
-      .insertInto('litterbox_pet_rules')
-      .values({ pet_id, rules: petRules })
-      .onConflict((oc) => oc.column('pet_id').doUpdateSet({ rules: petRules }))
-      .execute();
+    await savePetRules(db, pet_id, petRules);
   }
+}
+
+export async function savePetRules(
+  db: Kysely<Database>,
+  petId: number,
+  rules: LitterboxPetRules,
+): Promise<void> {
+  await db
+    .insertInto('litterbox_pet_rules')
+    .values({ pet_id: petId, rules })
+    .onConflict((oc) => oc.column('pet_id').doUpdateSet({ rules }))
+    .execute();
 }
 
 /**

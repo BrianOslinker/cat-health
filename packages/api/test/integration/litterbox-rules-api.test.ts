@@ -201,6 +201,27 @@ describe('litter box rules API', () => {
     });
   });
 
+  it('refuses box values the saved rules of a pet left out do not fit', async () => {
+    await put(
+      rules(
+        [{ pet_id: lightId, ...DEFAULT_LITTERBOX_PET_RULES, min_still_s: 9 }],
+        {
+          min_still_s: 10,
+        },
+      ),
+    );
+
+    const res = await put(
+      rules([], { min_still_s: 10, min_still_with_waste_s: 9.5 }),
+    );
+
+    assert.equal(res.statusCode, 400);
+    assert.match(
+      res.json<{ message: string }>().message,
+      new RegExp(`pet ${lightId}\\b`),
+    );
+  });
+
   it('saves without reconnecting the device', async (t) => {
     const reconcile = t.mock.method(
       integrationManager,

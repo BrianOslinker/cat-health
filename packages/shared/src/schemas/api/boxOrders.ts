@@ -64,6 +64,10 @@ export const BoxLiveReadingSchema = Type.Object({
   kg: Type.Union([Type.Number(), Type.Null()]),
   /** The litter in it; null unless the box is at rest with its lid on. */
   litter_kg: Type.Union([Type.Number(), Type.Null()]),
+  /** Said only by a box that never sleeps. */
+  cat_inside: Type.Optional(Type.Boolean()),
+  /** As `box_state` in its check-in. */
+  box_state: Type.Optional(Type.String()),
 });
 export type BoxLiveReading = Static<typeof BoxLiveReadingSchema>;
 
@@ -77,7 +81,7 @@ export const BoxOrdersSchema = Type.Object({
     /** All that stood on the scale at the last check-in. */
     scale_kg: Type.Union([Type.Number(), Type.Null()]),
   }),
-  /** What the box says while the app keeps it awake; null otherwise. */
+  /** What the box says now: always, or while the app keeps it awake. */
   live: Type.Union([BoxLiveReadingSchema, Type.Null()]),
   /** The box counts no waste and no visits, so there is no scoop to tell of. */
   isAtZero: Type.Boolean(),
@@ -101,6 +105,11 @@ export const BoxOrdersSchema = Type.Object({
   nextCheckIn: Type.Union([Timestamp, Type.Null()]),
   /** The box is asleep past the time it was due. */
   isLate: Type.Boolean(),
+  /** A box that never sleeps: it is there now, or it is offline. */
+  isAlwaysOn: Type.Boolean(),
+  hasCalibrationPage: Type.Boolean(),
+  /** The pages the box serves itself, or null while they can't be reached. */
+  webPage: Type.Union([Type.String(), Type.Null()]),
 });
 export type BoxOrdersDTO = Static<typeof BoxOrdersSchema>;
 

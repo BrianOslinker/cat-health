@@ -32,6 +32,9 @@ const NOTHING_ASKED: BoxOrdersDTO = {
   clean: null,
   nextCheckIn: '2100-01-01T12:30:00.000Z',
   isLate: false,
+  isAlwaysOn: false,
+  hasCalibrationPage: true,
+  webPage: null,
 };
 const ASKED_AT = '2100-01-01T12:00:00.000Z';
 const FULL_WAITS: BoxOrdersDTO = {

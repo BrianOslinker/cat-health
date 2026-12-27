@@ -1,13 +1,11 @@
 import {
+  LITTERBOX_WASTE_LEFT_G,
   periodInteriorWeights,
   type LitterboxUseEliminationType,
 } from 'shared';
 
 /** Urination vs defecation split from eliminating-period variance (server-only). */
 export const URINATION_VARIANCE_THRESHOLD_G = 4;
-
-/** From this much on, the visit counts as having left waste. */
-const WASTE_LEFT_G = 10;
 
 /**
  * A garbled reading sits further than `GLITCH_G` from the mean of its two
@@ -456,7 +454,7 @@ export class StateAnalyzer {
 
     // The shorter time applies with waste, whichever of the two it is.
     const minStillS =
-      wasteG !== null && wasteG >= WASTE_LEFT_G
+      wasteG !== null && wasteG >= LITTERBOX_WASTE_LEFT_G
         ? Math.min(stillTimes.minStillS, stillTimes.minStillWithWasteS)
         : stillTimes.minStillS;
     const minEliminationDuration = Math.round(minStillS * this.hz);

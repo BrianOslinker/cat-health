@@ -209,6 +209,12 @@ describe('devicePollMs', () => {
     assert.equal(devicePollMs([reporting('firmware')]), 30_000);
   });
 
+  it('reads a box that stays connected over MQTT again', () => {
+    const box = (config: object) => [{ provider: 'mqtt', config }];
+    assert.equal(devicePollMs(box({ node: 'a', power: 'mains' })), 30_000);
+    assert.equal(devicePollMs(box({ node: 'a' })), false);
+  });
+
   it('leaves other devices to be read when the page asks', () => {
     assert.equal(devicePollMs([reporting('water_level')]), false);
   });

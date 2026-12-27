@@ -66,6 +66,7 @@ import type {
   LitterboxRulesDTO,
   ProviderAccountDTO,
 } from 'shared';
+import { withoutKnownBoxes } from '../services/devices/knownBoxes.ts';
 import {
   keepStoredSecrets,
   withoutRemovedSecrets,
@@ -870,8 +871,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw new Error('Account manager not found');
       }
 
-      const devices = await manager.discoverDevices();
-      return devices;
+      return withoutKnownBoxes(db, id, await manager.discoverDevices());
     },
   );
 
@@ -1114,7 +1114,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params;
-      const { after } = request.query;
+      const { after, pet_id: petId } = request.query;
 
       const device = await db
         .selectFrom('device')
@@ -1127,7 +1127,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       // All or nothing: half a re-score would leave history judged two ways.
       return db
         .transaction()
-        .execute((trx) => reidentifyLitterboxVisits(trx, id, afterDate));
+        .execute((trx) => reidentifyLitterboxVisits(trx, id, afterDate, petId));
     },
   );
 
@@ -1158,7 +1158,14 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       message,
     });
 
-    const problem = litterboxRulesProblem(rules);
+    // Pets left out keep their saved rules, which must fit the new box too.
+    const saved = (await getLitterboxRules(db, null)).pets.filter(
+      ({ pet_id }) => !rules.pets.some((pet) => pet.pet_id === pet_id),
+    );
+    const problem = litterboxRulesProblem({
+      box: rules.box,
+      pets: [...rules.pets, ...saved],
+    });
     if (problem) {
       const owner = problem.pet_id === null ? 'box' : `pet ${problem.pet_id}`;
       return refusal(

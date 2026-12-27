@@ -54,9 +54,10 @@ import type {
   PatchDeviceSettingsRequestDTO,
   RunDeviceActionRequestDTO,
   RunProcedureStepRequestDTO,
-  LitterboxRulesDTO,
+  LitterboxBoxRules,
 } from 'shared';
 import { accountHealthPollMs } from '@/lib/accountHealth';
+import { invalidateRescoredVisits } from './invalidateRescoredVisits';
 
 export function useDevices() {
   return useQuery({
@@ -571,18 +572,18 @@ export function useLitterboxRules(deviceId: number) {
 export function useSaveLitterboxRules(deviceId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (rules: LitterboxRulesDTO) =>
-      saveLitterboxRules(deviceId, rules),
+    mutationFn: (box: LitterboxBoxRules) => saveLitterboxRules(deviceId, box),
     onSuccess: (saved) => {
       queryClient.setQueryData(['litterboxRules', deviceId], saved);
+      void queryClient.invalidateQueries({ queryKey: ['petLitterboxRules'] });
     },
   });
 }
 
 export function usePreviewLitterboxRules(deviceId: number) {
   return useMutation({
-    mutationFn: (rules: LitterboxRulesDTO) =>
-      previewLitterboxRules(deviceId, rules),
+    mutationFn: (box: LitterboxBoxRules) =>
+      previewLitterboxRules(deviceId, box),
   });
 }
 
@@ -592,20 +593,6 @@ export function useRescoreLitterboxVisits(deviceId: number) {
   return useMutation({
     mutationFn: () =>
       reidentifyLitterboxVisits(deviceId, new Date(0).toISOString()),
-    onSettled: () => {
-      for (const queryKey of [
-        ['device', deviceId],
-        ['devices'],
-        ['deviceEvents'],
-        ['deviceAnnotationEvents'],
-        ['petEvents'],
-        ['event'],
-        ['litterboxTrends'],
-        ['weightTrends'],
-        ['weightStatus'],
-      ]) {
-        void queryClient.invalidateQueries({ queryKey });
-      }
-    },
+    onSettled: () => invalidateRescoredVisits(queryClient),
   });
 }

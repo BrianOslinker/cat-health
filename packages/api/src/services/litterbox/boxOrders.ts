@@ -241,7 +241,9 @@ export async function getBoxOrders(
   deviceId: number,
   checkIn: BoxCheckIn,
   readAtMs: number | null,
-): Promise<Omit<BoxOrdersDTO, 'live' | 'nextCheckIn' | 'isLate'>> {
+): Promise<
+  Pick<BoxOrdersDTO, 'current' | 'isAtZero' | 'cats' | 'settings' | 'clean'>
+> {
   const [settings, clean] = await Promise.all([
     orderRow(db, deviceId, 'settings'),
     orderRow(db, deviceId, 'clean'),

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GetDeviceResponseDTO } from 'shared';
+import { boxKind, type GetDeviceResponseDTO } from 'shared';
 import { DeviceSettingsForm } from '@/components/devices/controls/DeviceSettingsForm';
 import {
   CardList,
@@ -15,6 +15,7 @@ import { DeviceFirmwareCard } from '@/pages/settings/components/DeviceFirmwareCa
 import { DeviceGeneralForm } from './DeviceGeneralForm';
 import FeederSettingsTab from './FeederSettingsTab';
 import { CatWeightSettings } from './litterbox/CatWeightSettings';
+import { ConnectedBoxSetup } from './litterbox/ConnectedBoxSetup';
 import { LitterSettings } from './litterbox/LitterSettings';
 import { ScaleSetup } from './litterbox/ScaleSetup';
 import { SleepingBoxSettings } from './litterbox/SleepingBoxSettings';
@@ -109,10 +110,11 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
     );
   }
 
-  const isConnectedBox = device.provider === 'esphome';
+  const kind = boxKind(device);
+  const isConnected = kind === 'connected';
   return (
     <div className="device-settings-tab">
-      {isConnectedBox ? (
+      {kind === 'direct' ? (
         <>
           <LitterSettings device={reported} />
           <CatWeightSettings device={reported} />
@@ -120,7 +122,7 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
       ) : (
         own()
       )}
-      {capabilities?.supports_stay_awake && (
+      {(isConnected || capabilities?.supports_stay_awake) && (
         <SleepingBoxSettings deviceId={device.id} />
       )}
       {capabilities?.supports_visit_rules && (
@@ -133,13 +135,14 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
           </CardListItem>
         </CardList>
       )}
-      {isConnectedBox && (
+      {kind === 'direct' && (
         <ScaleSetup device={reported} onDirtyChange={setOwnDirty} />
       )}
-      {capabilities?.supports_stay_awake && (
+      {!isConnected && capabilities?.supports_stay_awake && (
         <SleepingBoxSetup deviceId={device.id} />
       )}
-      {capabilities?.supports_firmware && (
+      {isConnected && <ConnectedBoxSetup deviceId={device.id} />}
+      {!isConnected && capabilities?.supports_firmware && (
         <DeviceFirmwareCard deviceId={device.id} />
       )}
       <section>

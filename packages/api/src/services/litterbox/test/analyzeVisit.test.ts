@@ -117,6 +117,70 @@ describe('analyzeVisit type', () => {
     assert.equal(visit.eliminationType, 'no_elimination');
   });
 
+  describe('with sway', () => {
+    const swayCat = (rules = {}): CatCandidate => ({
+      ...LIGHT_CAT,
+      rules: { ...DURATION_CAT_RULES, with_sway: true, ...rules },
+    });
+    /** A still stretch with a slow (0.25 Hz) and a fast (2 Hz) wave. */
+    const swaying = (
+      stillS: number,
+      [slowG, fastG]: [number, number],
+      { wasteG = 30, catG = LIGHT_CAT.weightG } = {},
+    ) => [
+      ...Array.from({ length: 5 * HZ }, () => 0),
+      ...movingCat(10, catG),
+      ...Array.from({ length: stillS * HZ }, (_, i) => {
+        const turn = (2 * Math.PI * i) / HZ;
+        return (
+          catG + slowG * Math.sin(0.25 * turn) + fastG * Math.sin(2 * turn)
+        );
+      }),
+      ...movingCat(10, catG),
+      ...Array.from({ length: 5 * HZ }, (_, i) => wasteG + 0.3 * Math.sin(i)),
+    ];
+    const SLOW: [number, number] = [8, 2];
+    const FAST: [number, number] = [0.5, 8];
+    const type = (weightsG: number[], cat = swayCat()) =>
+      judge(weightsG, { cats: [HEAVY_CAT, cat] }).eliminationType;
+
+    it('decides a squat near the longest pee by its sway', () => {
+      assert.equal(type(swaying(9.5, SLOW)), 'defecation');
+      assert.equal(type(swaying(11, FAST)), 'urination');
+    });
+
+    it('leaves the plain duration rule as it was', () => {
+      assert.equal(type(swaying(9.5, SLOW), LIGHT_CAT), 'urination');
+      assert.equal(type(swaying(11, FAST), LIGHT_CAT), 'defecation');
+    });
+
+    it('uses the longest pee where a squat is too short for sway', () => {
+      assert.equal(type(swaying(5, SLOW)), 'urination');
+      assert.equal(
+        type(swaying(5, SLOW), swayCat({ longest_pee_s: 4 })),
+        'defecation',
+      );
+    });
+
+    it('finds no elimination when nothing was left, whatever the sway', () => {
+      for (const waves of [SLOW, FAST]) {
+        assert.equal(
+          type(swaying(16, waves, { wasteG: -1 })),
+          'no_elimination',
+        );
+      }
+    });
+
+    it('is only for the cat its weight matches', () => {
+      const visit = judge(swaying(25, FAST, { catG: HEAVY_CAT.weightG }), {
+        cats: [HEAVY_CAT, swayCat()],
+      });
+      assert.equal(visit.petId, HEAVY_CAT.petId);
+      assert.equal(visit.analysis.pet?.rule, 'wobble');
+      assert.equal(judge(swaying(16, SLOW)).petId, LIGHT_CAT.petId);
+    });
+  });
+
   it('judges the other cat by wobble', () => {
     const calm = judge(heavyVisit([{ stillS: 25, wobbleG: 2 }], 5));
     const restless = judge(heavyVisit([{ stillS: 25, wobbleG: 7 }], 5));

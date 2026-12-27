@@ -72,6 +72,8 @@ interface PetFormProps {
   isDeleting?: boolean;
   isChangingProfile?: boolean;
   error?: string | null;
+  /** Rows that lead to the pet's other settings, below the form. */
+  links?: React.ReactNode;
 }
 
 function valuesOf(pet: GetPetResponseDTO | undefined): PetFormValues {
@@ -93,6 +95,7 @@ const PetForm: React.FC<PetFormProps> = ({
   onCloseProfile,
   onReopenProfile,
   onDelete,
+  links,
   isSubmitting = false,
   isDeleting = false,
   isChangingProfile = false,
@@ -340,6 +343,8 @@ const PetForm: React.FC<PetFormProps> = ({
             </FormCardBody>
           </FormCard>
         </FormShell>
+
+        {links}
 
         {pet && onDelete && onCloseProfile && onReopenProfile && (
           <PetLifecycleSection

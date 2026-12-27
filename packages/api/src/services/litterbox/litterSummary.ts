@@ -1,6 +1,7 @@
 import { addDays, format, parseISO, subDays } from 'date-fns';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import type { Kysely } from 'kysely';
+import { boxKind } from 'shared';
 
 import type { Database } from '../../database/index.ts';
 import { parseStoredEventData } from '../../database/types/storedEventData.ts';
@@ -202,7 +203,7 @@ export async function loadLitterSummary(
         scaleFault,
         scaleUnsteady: online && unsteady.has(device.id),
         lastSeen: device.last_seen === null ? null : new Date(device.last_seen),
-        sleeps: device.provider === 'mqtt',
+        sleeps: boxKind(device) === 'sleeping',
       };
     }),
   );
@@ -316,6 +317,7 @@ async function loadBoxHistory(db: Kysely<Database>) {
         'device.last_seen',
         'device.created_at',
         'device.enabled',
+        'device.config',
         'provider_account.enabled as account_enabled',
         'provider_account.provider',
       ])

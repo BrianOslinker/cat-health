@@ -6,6 +6,18 @@ const MERGE_GAP_S = { minimum: 0, maximum: 10 } as const;
 const STILL_S = { minimum: 1, maximum: 60 } as const;
 const MAX_MOVEMENT_G = { minimum: 0.5, maximum: 100 } as const;
 
+/** From this much on, a visit counts as having left waste. */
+export const LITTERBOX_WASTE_LEFT_G = 10;
+
+/**
+ * Slow sway is measured over the middle `window` of a squat, `edge` in from
+ * both ends: the cat still settling, or already getting up.
+ */
+export const SWAY_SPAN_S = { window: 6, edge: 0.3 } as const;
+
+/** Squats shorter than this are judged by their length alone. */
+export const SHORTEST_SWAY_SQUAT_S = SWAY_SPAN_S.window + 2 * SWAY_SPAN_S.edge;
+
 export const CatWeightMethodSchema = Type.Union([
   Type.Literal('steadiest'),
   Type.Literal('average'),
@@ -51,6 +63,12 @@ const petRulesSchema = (stillS?: Limits) =>
   Type.Object({
     rule: Type.Union([Type.Literal('wobble'), Type.Literal('duration')]),
     longest_pee_s: Type.Number(stillS),
+    /**
+     * With the duration rule: the cat's slow sway decides too, and
+     * `longest_pee_s` only where a squat is too short to measure it. A field of
+     * its own, so an app from before it still reads the row as "duration".
+     */
+    with_sway: Type.Optional(Type.Boolean()),
     /** Null inherits the box's value. */
     min_still_s: Type.Union([Type.Number(stillS), Type.Null()]),
     /** Null inherits the box's value. */
@@ -95,6 +113,13 @@ export const LitterboxRulesDTOSchema = Type.Object({
 });
 export type LitterboxRulesDTO = Static<typeof LitterboxRulesDTOSchema>;
 
+/** One pet's rules, with those of every box that judges by them. */
+export const PetLitterboxRulesDTOSchema = Type.Object({
+  rules: LitterboxPetRulesSchema,
+  boxes: Type.Array(LitterboxBoxRulesSchema),
+});
+export type PetLitterboxRulesDTO = Static<typeof PetLitterboxRulesDTOSchema>;
+
 export type LitterboxRulesProblem = {
   field: 'min_still_with_waste_s' | 'longest_pee_s';
   pet_id: number | null;
@@ -114,17 +139,25 @@ export function litterboxRulesProblem(
   }
 
   for (const pet of rules.pets) {
-    const minStill = pet.min_still_s ?? box.min_still_s;
-    const minStillWithWaste =
-      pet.min_still_with_waste_s ?? box.min_still_with_waste_s;
-    if (minStillWithWaste > minStill) {
-      return { field: 'min_still_with_waste_s', pet_id: pet.pet_id };
-    }
-    if (pet.rule === 'duration' && pet.longest_pee_s < minStillWithWaste) {
-      return { field: 'longest_pee_s', pet_id: pet.pet_id };
-    }
+    const field = petRulesProblem(pet, box);
+    if (field !== null) return { field, pet_id: pet.pet_id };
   }
 
+  return null;
+}
+
+/** The first of a pet's fields that `box` contradicts, or null. */
+export function petRulesProblem(
+  pet: LitterboxPetRules,
+  box: LitterboxBoxRules,
+): LitterboxRulesProblem['field'] | null {
+  const minStill = pet.min_still_s ?? box.min_still_s;
+  const minStillWithWaste =
+    pet.min_still_with_waste_s ?? box.min_still_with_waste_s;
+  if (minStillWithWaste > minStill) return 'min_still_with_waste_s';
+  if (pet.rule === 'duration' && pet.longest_pee_s < minStillWithWaste) {
+    return 'longest_pee_s';
+  }
   return null;
 }
 

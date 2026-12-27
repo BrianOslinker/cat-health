@@ -4,6 +4,8 @@ import { cleanup, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createDefaultSettingsResponse,
+  DEFAULT_LITTERBOX_BOX_RULES,
+  DEFAULT_LITTERBOX_PET_RULES,
   type GetEventListItemDTO,
   type LitterboxUseEventDataDTO,
 } from 'shared';
@@ -111,6 +113,27 @@ describe('a litter box record on the timeline', () => {
     await renderRow(HELD_STILL);
     assert.ok(screen.getByText('Please check'));
     assert.ok(screen.getByText('Little or nothing left'));
+  });
+
+  it('asks for a check on a close call between pee and poop', async () => {
+    await renderRow({
+      ...HELD_STILL,
+      data: {
+        ...VISIT,
+        segments: [{ state: 'eliminating', start: 0, end: 90 }],
+        analysis: {
+          rules_version: 1,
+          box: DEFAULT_LITTERBOX_BOX_RULES,
+          pet: {
+            ...DEFAULT_LITTERBOX_PET_RULES,
+            rule: 'duration',
+            with_sway: true,
+          },
+        },
+      },
+    });
+    assert.ok(screen.getByText('Please check'));
+    assert.ok(screen.getByText('Pee'));
   });
 
   it('stops asking once the visit is checked', async () => {

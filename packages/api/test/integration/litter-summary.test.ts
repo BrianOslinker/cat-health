@@ -404,6 +404,30 @@ describe('pet litter summary', () => {
     );
   });
 
+  it('says of an MQTT box that it sleeps only when it has no mains power', async () => {
+    const { id } = await insertProviderAccount(ctx.db, { provider: 'mqtt' });
+    for (const [node, config] of [
+      ['battery', { node: 'battery' }],
+      ['mains', { node: 'mains', power: 'mains' }],
+    ] as const) {
+      await insertDevice(ctx.db, {
+        provider_account_id: id,
+        external_id: node,
+        name: node,
+        config,
+      });
+    }
+
+    const { boxes } = await summary();
+    assert.deepEqual(
+      boxes.map(({ name, sleeps }) => [name, sleeps]),
+      [
+        ['battery', true],
+        ['mains', false],
+      ],
+    );
+  });
+
   it('says which scale is unsteady without calling today incomplete', async () => {
     await addBox('Still', 40);
     const moving = await addBox('Moving', 30);
