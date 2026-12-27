@@ -236,17 +236,23 @@ export class MqttLitterboxController
   stayAwake(): StayAwakeDTO {
     const phase = this.options.stayAwake.phase();
     const { contact } = this;
-    const online = this.getStatus() === 'online';
-    const project = this.lastCheckIn()?.project ?? '';
-    const isReachable = online && contact?.awake && HOST_NAME.test(project);
     const dueMs = contact && !contact.awake ? nextCheckInMs(contact) : 0;
     return {
       state: phase.kind,
       until:
         phase.kind === 'awake' ? new Date(phase.untilMs).toISOString() : null,
       nextCheckIn: dueMs > Date.now() ? new Date(dueMs).toISOString() : null,
-      webPage: isReachable ? `http://${project}.local/` : null,
+      webPage: this.webPage(),
     };
+  }
+
+  private webPage(): string | null {
+    const project = this.lastCheckIn()?.project ?? '';
+    const isReachable =
+      this.getStatus() === 'online' &&
+      this.contact?.awake &&
+      HOST_NAME.test(project);
+    return isReachable ? `http://${project}.local/` : null;
   }
 
   setStayAwake(on: boolean): Promise<void> {
@@ -270,6 +276,7 @@ export class MqttLitterboxController
       live: this.liveReading(),
       nextCheckIn: isDue ? new Date(dueMs).toISOString() : null,
       isLate: dueMs !== null && Date.now() > dueMs + LATE_MS,
+      webPage: this.webPage(),
     };
   }
 
