@@ -1626,7 +1626,7 @@
     "method": "Metodă",
     "rule_help_wobble": "Liniștită: urinează. Se foiește: defechează.",
     "rule_help_duration": "Scurt înseamnă urină, lung înseamnă fecale.",
-    "rule_help_duration_sway": "Cântărește durata și cât din mișcare este lentă, nu rapidă. Experimental: reglat pentru o pisică deosebit de dificilă, deci nerecomandat pentru altele.",
+    "rule_help_duration_sway": "Cântărește durata și cât din mișcare este lentă, nu rapidă. Experimental: reglat pentru o pisică deosebit de dificilă, deci probabil nu o vrei pentru a ta.",
     "sway_note": "Cazurile la limită sunt marcate „{{mark}}”.",
     "squat": "Ce se ia în calcul",
     "squat_note": "Lasă necompletat pentru a folosi timpul standard.",

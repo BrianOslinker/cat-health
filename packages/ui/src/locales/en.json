@@ -1687,7 +1687,7 @@
     "method": "Method",
     "rule_help_wobble": "Steady is a pee, moving is a poop.",
     "rule_help_duration": "Short is a pee, long is a poop.",
-    "rule_help_duration_sway": "Weighs the length and how much of the movement is slow rather than fast. Experimental: tuned for one particularly difficult cat, so not advised for others.",
+    "rule_help_duration_sway": "Weighs the length and how much of the movement is slow rather than fast. Experimental: tuned for one particularly difficult cat, so you probably don't want this for yours.",
     "sway_note": "Close calls are marked \"{{mark}}\".",
     "squat": "What counts as a squat",
     "squat_note": "Leave empty to use the standard time.",
