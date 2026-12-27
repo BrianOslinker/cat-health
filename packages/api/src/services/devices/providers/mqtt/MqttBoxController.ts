@@ -380,7 +380,7 @@ export abstract class MqttBoxController
   }
 
   /** What a kind of box stores of its check-ins. */
-  protected keepCheckIn(_heard: HeardCheckIn): void {}
+  protected abstract keepCheckIn(heard: HeardCheckIn): void;
 
   private handleVisitRecord(event: MqttMessageEvent): void {
     const decoded = decodeLitterboxVisitFrame(event.payload);
@@ -447,7 +447,7 @@ export abstract class MqttBoxController
   }
 
   /** Reports the box offline when `contact` runs out, `minWaitMs` from now at the soonest. */
-  private watch(contact: BoxContact, minWaitMs: number): void {
+  protected watch(contact: BoxContact, minWaitMs: number): void {
     clearTimeout(this.overdue);
     const lost = () =>
       this.deps.presence.reportOffline(this.deviceId, {
