@@ -123,9 +123,9 @@ function judgeByWobble(result: StateResult, box: LitterboxBoxRules): Judgement {
 }
 
 /**
- * Above 0 is a poop. A line between one cat's 21 pees and 37 poops, as far from
- * both as it goes (a linear SVM): the longer the squat, the less slow sway makes
- * it a poop. At 10 s the limit is a sway of 0.87. Fitted on one cat.
+ * Above 0 is a poop: the longer the squat, the less slow sway makes it one. At
+ * 10 s the limit is a sway of 0.87. A linear SVM (C = 1) fitted on 21 pees and
+ * 37 poops of one cat, most of them labelled by the 10 s rule, not by a person.
  */
 const swayScore = (stillS: number, sway: number) =>
   -8.74232 + 3.8702 * Math.log(stillS) + 1.20504 * Math.log(sway);
