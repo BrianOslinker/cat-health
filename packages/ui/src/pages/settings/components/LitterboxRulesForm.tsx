@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UseMutationResult } from '@tanstack/react-query';
-import type { LitterboxRulesPreviewDTO } from 'shared';
+import { LITTERBOX_WASTE_LEFT_G, type LitterboxRulesPreviewDTO } from 'shared';
 import { apiErrorMessage } from '@/api/apiClient';
 import { ControlTile } from '@/components/devices/controls/ControlTile';
 import { Button } from '@/components/ui/Button';
 import { DiscardUnsavedDialog } from '@/components/ui/DiscardUnsavedDialog';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Switch } from '@/components/ui/Switch';
 import { FormError, FormShell, FormTile } from '@/components/ui/form';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
@@ -25,10 +26,18 @@ import './LitterboxRulesForm.css';
 
 const PREVIEW_ROWS = 50;
 
+const FIELD_LABEL_KEYS = {
+  wobble_threshold_g: 'litterbox_rules.wobble_threshold_label',
+  merge_gap_s: 'litterbox_rules.merge_gap_label',
+  min_still_s: 'litterbox_rules.min_still_label',
+  min_still_with_waste_s: 'litterbox_rules.min_still_with_waste_label',
+  max_movement_g: 'litterbox_rules.max_movement_label',
+  longest_pee_s: 'litterbox_rules.longest_pee_label',
+} as const satisfies Record<LitterboxRuleField, string>;
+
 /** Draws one of the form's number fields. */
 export type NumberFieldRenderer = (
   field: LitterboxRuleField,
-  label: string,
   unit: 'g' | 's',
   extra?: { placeholder?: string; help?: string },
 ) => React.ReactNode;
@@ -87,6 +96,17 @@ export function LitterboxRulesForm<V extends BoxValues | PetValues, R>({
   const petName = (petId: number | null) =>
     pets.find((pet) => pet.id === petId)?.name ?? t(causeLabelKey('unknown'));
 
+  const fieldLabel = (field: LitterboxRuleField) =>
+    t(FIELD_LABEL_KEYS[field], { grams: formatNumber(LITTERBOX_WASTE_LEFT_G) });
+
+  const fieldHelp = (field: LitterboxRuleField) => {
+    if (field === 'min_still_s') return t('litterbox_rules.min_still_help');
+    if (field === 'min_still_with_waste_s') {
+      return t('litterbox_rules.min_still_with_waste_help');
+    }
+    return undefined;
+  };
+
   const errorText = (field: LitterboxRuleField) => {
     const error = errors.get(field);
     if (!error) return undefined;
@@ -101,13 +121,18 @@ export function LitterboxRulesForm<V extends BoxValues | PetValues, R>({
         name: petName(error.pet_id),
       });
     }
+    if (error.kind === 'inherited_too_long') {
+      return t('litterbox_rules.error_inherited_too_long', {
+        maximum: formatNumber(error.maximum),
+      });
+    }
     return t(`litterbox_rules.error_${error.kind}`);
   };
 
   const texts: Partial<Record<LitterboxRuleField, string>> = draft.values;
-  const number: NumberFieldRenderer = (field, label, unit, extra) => (
+  const number: NumberFieldRenderer = (field, unit, extra) => (
     <ControlTile
-      label={label}
+      label={fieldLabel(field)}
       type={{
         kind: 'number',
         unit,
@@ -116,7 +141,7 @@ export function LitterboxRulesForm<V extends BoxValues | PetValues, R>({
       }}
       value={texts[field] ?? ''}
       placeholder={extra?.placeholder}
-      help={extra?.help}
+      help={extra?.help ?? fieldHelp(field)}
       error={errorText(field)}
       disabled={isSaving}
       onChange={(next) => patch({ [field]: String(next) } as Partial<V>)}
@@ -223,44 +248,61 @@ export function LitterboxRulesForm<V extends BoxValues | PetValues, R>({
       >
         {children({ number, isSaving })}
 
-        <div className="rules-preview">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={!rules || preview.isPending || isSaving}
-            aria-busy={preview.isPending || undefined}
-            onClick={() => {
-              if (rules) preview.mutate(rules);
-            }}
-          >
-            {t('litterbox_rules.preview')}
-          </Button>
-          <FormError
-            message={
-              preview.isError
-                ? apiErrorMessage(
-                    preview.error,
-                    t('litterbox_rules.preview_error'),
-                  )
-                : null
-            }
-          />
-          {previewView()}
-        </div>
-
-        <div className="rules-rescore">
-          <FormTile label={rescoreLabel} htmlFor={rescoreId}>
-            <Switch
-              id={rescoreId}
-              checked={alsoRescore}
-              onCheckedChange={setAlsoRescore}
-              disabled={isSaving}
-              aria-describedby={`${rescoreId}-help`}
+        <section
+          className="rules-past-visits"
+          aria-label={t('litterbox_rules.past_visits')}
+        >
+          <SectionHeader size="compact">
+            {t('litterbox_rules.past_visits')}
+          </SectionHeader>
+          <div className="rules-preview">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={!rules || preview.isPending || isSaving}
+              aria-busy={preview.isPending || undefined}
+              onClick={() => {
+                if (rules) preview.mutate(rules);
+              }}
+            >
+              {t('litterbox_rules.preview')}
+            </Button>
+            <FormError
+              message={
+                preview.isError
+                  ? apiErrorMessage(
+                      preview.error,
+                      t('litterbox_rules.preview_error'),
+                    )
+                  : null
+              }
             />
-          </FormTile>
-          <p id={`${rescoreId}-help`}>{t('litterbox_rules.rescore_help')}</p>
-        </div>
+            {previewView()}
+          </div>
+
+          <div className="rules-rescore">
+            <FormTile label={rescoreLabel} htmlFor={rescoreId}>
+              <Switch
+                id={rescoreId}
+                checked={alsoRescore}
+                onCheckedChange={setAlsoRescore}
+                disabled={isSaving}
+                aria-describedby={`${rescoreId}-help`}
+              />
+            </FormTile>
+            <p id={`${rescoreId}-help`}>{t('litterbox_rules.rescore_help')}</p>
+          </div>
+        </section>
+
+        {/* Each field announces its own error; on a phone only a mark shows there. */}
+        {errors.size > 0 && (
+          <div className="rules-errors">
+            {[...errors.keys()].map((field) => (
+              <p key={field}>{`${fieldLabel(field)}: ${errorText(field)}`}</p>
+            ))}
+          </div>
+        )}
       </FormShell>
 
       <DiscardUnsavedDialog

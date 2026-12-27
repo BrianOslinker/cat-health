@@ -11,6 +11,20 @@
     color: var(--color-text-light);
   }
 
+  .rules-past-visits {
+    --section-header-margin: 0;
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .rules-errors p {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-error);
+  }
+
   .rules-preview {
     display: flex;
     flex-direction: column;

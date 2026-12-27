@@ -212,9 +212,14 @@ describe('LitterboxRulesPage', () => {
   it('shows the saved box values, and each cat as a link to its rule', async () => {
     await renderRulesPage();
 
-    assert.equal(field('This box', 'Minimum still').value, '7');
+    assert.equal(
+      field('Standard squat times', 'Still for at least').value,
+      '7',
+    );
     assert.equal(field('This box', 'Most movement').value, '');
-    const links = group('Pee or poop').getAllByRole<HTMLAnchorElement>('link');
+    const links = group('Visit classification').getAllByRole<HTMLAnchorElement>(
+      'link',
+    );
     assert.deepEqual(
       links.map((link) => [link.textContent, link.getAttribute('href')]),
       [
@@ -230,18 +235,18 @@ describe('LitterboxRulesPage', () => {
 
     assert.ok(
       group('This box').getByText(
-        "Wobble is how much the weight moves while the cat is still: a steady cat is peeing, a moving one is pooping. Still moments shorter than the minimum don't count, and two that are closer together than the merge gap count as one.",
+        'Wobble is how much the weight moves while the cat holds still. For a cat judged by wobble, below the limit is a pee, above it a poop. Still moments closer together than the merge gap count as one.',
       ),
     );
     assert.ok(
-      group('Pee or poop').getByText(
-        "Set for each cat, for every litter box. An empty time there uses this box's value.",
+      group('Visit classification').getByText(
+        "Set for each cat, for every litter box. An empty time there uses this box's standard time.",
       ),
     );
     assert.equal(field('This box', 'Most movement').placeholder, 'No limit');
     assert.ok(
       screen.getByText(
-        'Visits you reviewed stay as they are, and waste weights never change.',
+        'Off: only new visits use these settings. Visits you reviewed stay as they are, and waste weights never change.',
       ),
     );
   });
@@ -263,7 +268,7 @@ describe('LitterboxRulesPage', () => {
     await renderRulesPage();
 
     await retype(user, field('This box', 'Merge gap'), '3');
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
 
     assert.ok(await screen.findByText('1 of 190 visits would change'));
     assert.ok(screen.getByText('Little or nothing left → Pee'));
@@ -290,7 +295,7 @@ describe('LitterboxRulesPage', () => {
       })),
     };
 
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
 
     assert.ok(await screen.findByText('53 of 190 visits would change'));
     assert.equal(
@@ -303,7 +308,7 @@ describe('LitterboxRulesPage', () => {
   it('removes the preview results once a value changes', async () => {
     const user = userEvent.setup();
     await renderRulesPage();
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
     await screen.findByText('1 of 190 visits would change');
 
     await retype(user, field('This box', 'Merge gap'), '2');
@@ -389,7 +394,7 @@ describe('LitterboxRulesPage', () => {
     const user = userEvent.setup();
     const { client } = await renderRulesPage();
     await retype(user, field('This box', 'Merge gap'), '3');
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
     await screen.findByText('1 of 190 visits would change');
 
     client.setQueryData(
@@ -404,7 +409,7 @@ describe('LitterboxRulesPage', () => {
     await screen.findByRole('link', { name: /New cat/ });
     assert.equal(screen.queryByRole('link', { name: /Heavy cat/ }), null);
     assert.equal(field('This box', 'Merge gap').value, '3');
-    assert.equal(field('This box', 'Wobble threshold').value, '6');
+    assert.equal(field('This box', 'Wobble limit').value, '6');
     assert.equal(screen.queryByText('1 of 190 visits would change'), null);
     assert.equal(saveButton().disabled, false);
   });
@@ -427,7 +432,7 @@ describe('LitterboxRulesPage', () => {
     const user = userEvent.setup();
     await renderRulesPage();
     const release = hold('/preview');
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
     await waitFor(() => assert.equal(requests.length, 1));
 
     await retype(user, field('This box', 'Merge gap'), '2');
@@ -449,14 +454,14 @@ describe('LitterboxRulesPage', () => {
       group('This box').getByRole('alert').textContent,
       'Enter a number from 0.5 to 100',
     );
-    assert.equal(button('Preview changes').disabled, true);
+    assert.equal(button('Try on past visits').disabled, true);
     assert.equal(saveButton().disabled, true);
 
     badInput = false;
     fireEvent.input(input, { target: { value: '' } });
 
     assert.equal(group('This box').queryByRole('alert'), null);
-    assert.equal(button('Preview changes').disabled, false);
+    assert.equal(button('Try on past visits').disabled, false);
   });
 
   it('keeps unreadable text marked when the saved value changes underneath', async () => {
@@ -534,10 +539,14 @@ describe('LitterboxRulesPage', () => {
     });
     assert.equal(screen.queryByRole('link', { name: /Heavy cat/ }), null);
 
-    await retype(user, field('This box', 'Minimum still if waste left'), '6.5');
+    await retype(
+      user,
+      field('Standard squat times', 'If 10 g or more is left'),
+      '6.5',
+    );
 
     assert.equal(
-      group('This box').getByRole('alert').textContent,
+      group('Standard squat times').getByRole('alert').textContent,
       "Doesn't fit Heavy cat's own times",
     );
     assert.ok(screen.getByRole('link', { name: /Heavy cat/ }));
@@ -556,12 +565,12 @@ describe('LitterboxRulesPage', () => {
     assert.equal(saveButton().disabled, true);
 
     await retype(user, field('This box', 'Most movement'), '');
-    await retype(user, field('This box', 'Wobble threshold'), '');
+    await retype(user, field('This box', 'Wobble limit'), '');
     assert.equal(
       group('This box').getByRole('alert').textContent,
       'Enter a number from 0.5 to 100',
     );
-    assert.equal(button('Preview changes').disabled, true);
+    assert.equal(button('Try on past visits').disabled, true);
   });
 });
 

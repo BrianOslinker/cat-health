@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -189,20 +183,31 @@ describe('PetLitterboxRulesPage', () => {
     });
     assert.equal(screen.queryByLabelText('Longest pee'), null);
 
-    await retype(user, field('Minimum still if waste left'), '15');
+    await retype(user, field('If 10 g or more is left'), '15');
 
     assert.ok(field('Longest pee'));
     assert.equal(
       screen.getByRole('alert').textContent,
-      "Can't be shorter than the minimum still if waste left",
+      "Can't be shorter than the shortest time that counts as a squat",
     );
   });
 
-  it('advises against the sway method for other cats before it is chosen', async () => {
+  it('advises against the sway method for other cats until it is chosen', async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    assert.ok(screen.getByText(/Not advised for other cats/));
+
+    await user.click(rule(/^Length \+ sway/));
+
+    assert.equal(screen.queryByText(/Not advised for other cats/), null);
+    assert.ok(screen.getByText(/based on one cat's visits/));
+  });
+
+  it('says nothing of the litter boxes and their limits', async () => {
     await renderPage();
 
-    assert.equal(rule(/^Length \+ sway/).checked, false);
-    assert.ok(screen.getByText(/Fitted to one cat, so not advised for others/));
+    assert.equal(screen.queryByText(/boxes|box's|wobble,/), null);
+    assert.ok(screen.getByText('Leave empty to use the standard time.'));
   });
 
   it('describes each time to a screen reader too', async () => {
@@ -214,25 +219,26 @@ describe('PetLitterboxRulesPage', () => {
       )?.textContent;
     assert.equal(described('Longest pee'), 'A longer squat is a poop.');
     assert.equal(
-      described('Minimum still'),
-      'Shorter still moments are ignored.',
+      described('Still for at least'),
+      "Anything shorter isn't recorded as a pee or poop.",
     );
     assert.equal(
-      described('Minimum still if waste left'),
-      'Used instead when 10 g or more is left.',
+      described('If 10 g or more is left'),
+      'Then a shorter time is enough.',
     );
   });
 
-  it("names the boxes' wobble limit, if they agree", async () => {
+  it("says what to enter where a box's time no longer fits", async () => {
+    const user = userEvent.setup();
     await renderPage();
 
-    assert.ok(screen.getByText(/^Less than 4 g of wobble is steady\./));
-  });
+    await retype(user, field('Still for at least'), '4');
 
-  it('gives no wobble limit where the boxes differ', async () => {
-    await renderPage({ boxes: [BOX, { ...BOX, wobble_threshold_g: 6 }] });
-
-    assert.ok(screen.getByText(/^Each box has its own wobble limit/));
+    assert.ok(
+      screen.getByText(
+        'If 10 g or more is left: The standard time is longer. Enter 4 s or less',
+      ),
+    );
   });
 
   it('previews and saves for this pet, sway kept as a kind of duration', async () => {
@@ -240,7 +246,7 @@ describe('PetLitterboxRulesPage', () => {
     const { router } = await renderPage();
 
     await user.click(rule(/^Length \+ sway/));
-    await user.click(button('Preview changes'));
+    await user.click(button('Try on past visits'));
     assert.ok(await screen.findByText('No past visits would change'));
     await user.click(button('Save Changes'));
 
@@ -284,8 +290,8 @@ describe('PetLitterboxRulesPage', () => {
   it('shows what an empty time stands for, if the boxes agree', async () => {
     await renderPage({ boxes: [BOX, { ...BOX, min_still_s: 8 }] });
 
-    assert.equal(field('Minimum still if waste left').placeholder, '5');
-    assert.equal(field('Minimum still').placeholder, "Box's value");
+    assert.equal(field('If 10 g or more is left').placeholder, '5');
+    assert.equal(field('Still for at least').placeholder, 'Standard');
   });
 
   it('refuses a time that does not fit every box', async () => {
@@ -294,16 +300,13 @@ describe('PetLitterboxRulesPage', () => {
       boxes: [BOX, { ...BOX, min_still_s: 6, min_still_with_waste_s: 5 }],
     });
 
-    await retype(user, field('Minimum still if waste left'), '6.5');
+    await retype(user, field('If 10 g or more is left'), '6.5');
 
-    const times = within(
-      screen.getByRole('region', { name: 'What counts as a squat' }),
-    );
     assert.equal(
-      times.getByRole('alert').textContent,
-      "Can't be longer than the minimum still",
+      screen.getByRole('alert').textContent,
+      'Can\'t be longer than "Still for at least"',
     );
-    assert.equal(button('Preview changes').disabled, true);
+    assert.equal(button('Try on past visits').disabled, true);
     assert.equal(button('Save Changes').disabled, true);
   });
 
@@ -314,7 +317,7 @@ describe('PetLitterboxRulesPage', () => {
       get: () => ({ badInput: true }),
     });
     fireEvent.input(input, { target: { value: '' } });
-    assert.equal(button('Preview changes').disabled, true);
+    assert.equal(button('Try on past visits').disabled, true);
 
     client.setQueryData(['petLitterboxRules', 1], {
       ...answer,
@@ -324,13 +327,14 @@ describe('PetLitterboxRulesPage', () => {
     await waitFor(() =>
       assert.equal(screen.queryByLabelText('Longest pee'), null),
     );
-    assert.equal(button('Preview changes').disabled, false);
+    assert.equal(button('Try on past visits').disabled, false);
     assert.equal(button('Save Changes').disabled, true);
   });
 });
 
 describe('the rule on the pet page', () => {
-  const link = () => screen.queryByRole('link', { name: /Pee or poop/ });
+  const link = () =>
+    screen.queryByRole('link', { name: /Visit classification/ });
 
   it('is named, and leads to its page', async () => {
     await renderAt('/settings/pets/1', { rules: DURATION });

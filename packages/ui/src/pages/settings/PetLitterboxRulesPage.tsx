@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import {
-  LITTERBOX_WASTE_LEFT_G,
   SHORTEST_SWAY_SQUAT_S,
   type GetPetResponseDTO,
   type PetLitterboxRulesDTO,
@@ -24,7 +23,6 @@ import {
   useRescorePetLitterboxVisits,
   useSavePetLitterboxRules,
 } from '@/hooks/queries/petQueries';
-import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
 import { LitterboxRulesForm } from './components/LitterboxRulesForm';
 import {
@@ -50,7 +48,6 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
   onLeave,
 }) => {
   const { t } = useTranslation();
-  const { formatNumber } = useFormatters();
   const save = useSavePetLitterboxRules(pet.id);
   const preview = usePreviewPetLitterboxRules(pet.id);
   const rescore = useRescorePetLitterboxVisits(pet.id);
@@ -71,22 +68,19 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
     rule === 'duration' ||
     (rule === 'duration_sway' && (keepsPee || peeMattersBesideSway));
 
-  /** The boxes' value for a field, or null where they differ. */
-  const shared = (
-    field: 'min_still_s' | 'min_still_with_waste_s' | 'wobble_threshold_g',
-  ) => {
-    const [first, ...others] = new Set(saved.boxes.map((box) => box[field]));
-    return first !== undefined && others.length === 0 ? first : null;
-  };
   /** What an empty time stands for: a number only where every box agrees. */
-  const inherited = (field: 'min_still_s' | 'min_still_with_waste_s') =>
-    shared(field)?.toString() ?? t('litterbox_rules.box_value');
+  const inherited = (field: 'min_still_s' | 'min_still_with_waste_s') => {
+    const [first, ...others] = new Set(saved.boxes.map((box) => box[field]));
+    return first !== undefined && others.length === 0
+      ? String(first)
+      : t('litterbox_rules.standard_time');
+  };
 
-  const wobbleNote = () => {
-    const limitG = shared('wobble_threshold_g');
-    return limitG === null
-      ? t('litterbox_rules.wobble_note_differs')
-      : t('litterbox_rules.wobble_note', { grams: formatNumber(limitG) });
+  const methodHelp = (choice: RuleChoice) => {
+    const help = t(`litterbox_rules.rule_help_${choice}`);
+    return choice === 'duration_sway' && rule !== choice
+      ? `${help} ${t('litterbox_rules.sway_other_cats')}`
+      : help;
   };
 
   return (
@@ -132,29 +126,28 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
                   <CardListContent
                     className="rules-choice"
                     title={t(`litterbox_rules.rule_option_${choice}`)}
-                    description={t(`litterbox_rules.rule_help_${choice}`)}
+                    description={methodHelp(choice)}
                   />
                 </CardListItem>
               ))}
             </CardList>
-            {rule === 'wobble' && (
-              <p className="rules-choice-note">{wobbleNote()}</p>
+            {rule === 'duration_sway' && (
+              <p className="rules-choice-note">
+                {t('litterbox_rules.sway_note', {
+                  mark: t('overview.please_check'),
+                })}
+              </p>
             )}
           </section>
 
           {showsPee && (
             <ResponsiveTileGrid>
-              {number(
-                'longest_pee_s',
-                t('litterbox_rules.longest_pee_label'),
-                's',
-                {
-                  help:
-                    rule === 'duration'
-                      ? t('litterbox_rules.longest_pee_help')
-                      : t('litterbox_rules.longest_pee_help_sway'),
-                },
-              )}
+              {number('longest_pee_s', 's', {
+                help:
+                  rule === 'duration'
+                    ? t('litterbox_rules.longest_pee_help')
+                    : t('litterbox_rules.longest_pee_help_sway'),
+              })}
             </ResponsiveTileGrid>
           )}
 
@@ -163,26 +156,12 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
               {t('litterbox_rules.squat')}
             </SectionHeader>
             <ResponsiveTileGrid>
-              {number(
-                'min_still_s',
-                t('litterbox_rules.min_still_label'),
-                's',
-                {
-                  placeholder: inherited('min_still_s'),
-                  help: t('litterbox_rules.min_still_help'),
-                },
-              )}
-              {number(
-                'min_still_with_waste_s',
-                t('litterbox_rules.min_still_with_waste_label'),
-                's',
-                {
-                  placeholder: inherited('min_still_with_waste_s'),
-                  help: t('litterbox_rules.min_still_with_waste_help', {
-                    grams: formatNumber(LITTERBOX_WASTE_LEFT_G),
-                  }),
-                },
-              )}
+              {number('min_still_s', 's', {
+                placeholder: inherited('min_still_s'),
+              })}
+              {number('min_still_with_waste_s', 's', {
+                placeholder: inherited('min_still_with_waste_s'),
+              })}
             </ResponsiveTileGrid>
             <p className="rules-choice-note">
               {t('litterbox_rules.squat_note')}
