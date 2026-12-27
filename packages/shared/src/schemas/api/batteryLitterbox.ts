@@ -107,6 +107,8 @@ export const BoxCheckInSchema = Type.Object({
   calibrated_at: Type.Optional(orNull(Type.Number())),
   uptime_s: Type.Optional(orNull(Type.Number())),
   reset_reason: Type.Optional(orNull(Type.String())),
+  /** Whether it serves a page to calibrate its scale on. */
+  cal_page: Type.Optional(orNull(Type.Boolean())),
 });
 export type BoxCheckIn = Static<typeof BoxCheckInSchema>;
 

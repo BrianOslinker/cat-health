@@ -2,9 +2,9 @@ import {
   boxKind,
   MqttLitterboxConfigSchema,
   parseWithSchema,
-  type BoxOrdersDTO,
   type DeviceSignal,
   type DeviceStatus,
+  type EntityDTO,
 } from 'shared';
 import { takesOrders } from '../../../litterbox/boxOrders.ts';
 import { scaleFaultSignal } from '../../../litterbox/scaleFaultSignal.ts';
@@ -16,6 +16,7 @@ import {
   checkInSignals,
   levelSignals,
   MqttBoxController,
+  type BoxWays,
   type MqttBoxOptions,
 } from './MqttBoxController.ts';
 import { sensorsIn } from './scaleFault.ts';
@@ -102,8 +103,13 @@ export class ConnectedLitterboxController extends MqttBoxController {
     return checkInTimeMs(checkIn, receivedAtMs) ?? receivedAtMs;
   }
 
-  protected expected(): Pick<BoxOrdersDTO, 'nextCheckIn' | 'isLate'> {
-    return { nextCheckIn: null, isLate: false };
+  protected ways(): BoxWays {
+    return {
+      isAlwaysOn: true,
+      hasCalibrationPage: this.lastCheckIn()?.cal_page === true,
+      nextCheckIn: null,
+      isLate: false,
+    };
   }
 
   /** It takes a new weight at once, which must not be in the middle of a visit. */
@@ -125,6 +131,34 @@ export class ConnectedLitterboxController extends MqttBoxController {
       ...levelSignals(checkIn, this.wasteThresholdG),
       ...checkInSignals(checkIn),
     ];
+  }
+
+  /** Its readings under the names its firmware has for them when direct. */
+  getState(): { entities: EntityDTO[] } {
+    const checkIn = this.lastCheckIn();
+    if (!checkIn) return { entities: [] };
+    const readings: [
+      string,
+      string | number | null | undefined,
+      Partial<EntityDTO>?,
+    ][] = [
+      ['Box State', this.liveReading()?.box_state ?? checkIn.box_state],
+      ['Zero Drift', checkIn.zero_drift_g, { unit: 'g', accuracyDecimals: 1 }],
+      [
+        'Calibration Last Performed',
+        checkIn.calibrated_at,
+        { deviceClass: 'timestamp' },
+      ],
+      ['Uptime', checkIn.uptime_s, { unit: 's' }],
+      ['Reset Reason', checkIn.reset_reason],
+    ];
+    return {
+      entities: readings.flatMap(([name, value, more]) =>
+        value == null
+          ? []
+          : [{ id: name, name, type: 'sensor', value, ...more }],
+      ),
+    };
   }
 
   protected keepCheckIn(): void {}

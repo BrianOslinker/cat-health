@@ -105,6 +105,9 @@ export const BoxOrdersSchema = Type.Object({
   nextCheckIn: Type.Union([Timestamp, Type.Null()]),
   /** The box is asleep past the time it was due. */
   isLate: Type.Boolean(),
+  /** A box that never sleeps: it is there now, or it is offline. */
+  isAlwaysOn: Type.Boolean(),
+  hasCalibrationPage: Type.Boolean(),
   /** The pages the box serves itself, or null while they can't be reached. */
   webPage: Type.Union([Type.String(), Type.Null()]),
 });

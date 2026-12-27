@@ -1,6 +1,5 @@
 import type {
   BoxCheckIn,
-  BoxOrdersDTO,
   DeviceSignal,
   DeviceStatus,
   StayAwakeDTO,
@@ -40,6 +39,7 @@ import {
   checkInSignals,
   levelSignals,
   MqttBoxController,
+  type BoxWays,
   type MqttBoxOptions,
 } from './MqttBoxController.ts';
 import type { ScaleFaultWatch } from './scaleFault.ts';
@@ -146,11 +146,13 @@ export class MqttLitterboxController
     return this.noticeReading()?.atMs ?? null;
   }
 
-  protected expected(): Pick<BoxOrdersDTO, 'nextCheckIn' | 'isLate'> {
+  protected ways(): BoxWays {
     const { contact } = this;
     const dueMs = contact && !contact.awake ? nextCheckInMs(contact) : null;
     const isDue = dueMs !== null && dueMs > Date.now();
     return {
+      isAlwaysOn: false,
+      hasCalibrationPage: true,
       nextCheckIn: isDue ? new Date(dueMs).toISOString() : null,
       isLate: dueMs !== null && Date.now() > dueMs + LATE_MS,
     };

@@ -336,16 +336,55 @@ describe('litter box that stays connected over MQTT', () => {
       const orders = async () => {
         const all = await (await box()).boxOrders();
         assert.ok(all);
-        return [all.nextCheckIn, all.isLate, all.webPage];
+        return [all.isAlwaysOn, all.nextCheckIn, all.isLate, all.webPage];
       };
-      assert.deepEqual(await orders(), [
-        null,
-        false,
-        'http://litterbox.local/',
-      ]);
+      const page = 'http://litterbox.local/';
+      assert.deepEqual(await orders(), [true, null, false, page]);
 
       await say('status', 'offline');
-      assert.deepEqual(await orders(), [null, false, null]);
+      assert.deepEqual(await orders(), [true, null, false, null]);
+    });
+
+    it('has a calibration page only once it says so', async () => {
+      await startApp();
+      const hasPage = async () =>
+        (await (await box()).boxOrders())?.hasCalibrationPage;
+      await say('stats', checkIn());
+      assert.equal(await hasPage(), false);
+      await say('stats', checkIn({ cal_page: true }));
+      assert.equal(await hasPage(), true);
+    });
+
+    it('gives its readings the names a direct box has for them', async () => {
+      await startApp();
+      const readings = async () =>
+        (await box())
+          .getState()
+          .entities.map(({ name, value, unit }) => [name, value, unit]);
+      await say('stats', checkIn());
+      assert.deepEqual(await readings(), []);
+
+      await say(
+        'stats',
+        checkIn({
+          box_state: 'normal',
+          zero_drift_g: -3.5,
+          calibrated_at: 1_797_000_000,
+          uptime_s: 7200,
+          reset_reason: 'Power On',
+        }),
+      );
+      assert.deepEqual(await readings(), [
+        ['Box State', 'normal', undefined],
+        ['Zero Drift', -3.5, 'g'],
+        ['Calibration Last Performed', 1_797_000_000, undefined],
+        ['Uptime', 7200, 's'],
+        ['Reset Reason', 'Power On', undefined],
+      ]);
+
+      // Newer than the check-in.
+      await say('live', live({ box_state: 'lifted' }));
+      assert.equal((await readings())[0][1], 'lifted');
     });
 
     it('has the rows of a direct box, and none of a battery box', async () => {
@@ -505,6 +544,8 @@ describe('litter box that stays connected over MQTT', () => {
     );
     broker.publish('cathealth/new/stats', checkIn({ project: 'new' }), true);
     broker.publish('cathealth/direct/stats', checkIn(), true);
+    // Sent last, so by the time it is heard the others are too.
+    await say('status', 'online', true);
     const { id: esphome } = await insertProviderAccount(ctx.db);
     await insertDevice(ctx.db, {
       provider_account_id: esphome,
@@ -516,6 +557,7 @@ describe('litter box that stays connected over MQTT', () => {
       url: `/api/devices/accounts/${accountId}/discover`,
     });
     await app.close();
+    assert.equal(res.statusCode, 200, res.body);
     const configs = new Map(
       res
         .json<GetDiscoveredDevicesResponseDTO>()

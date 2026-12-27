@@ -82,6 +82,12 @@ const FIRST_CHECK_IN_WAIT_MS = 60_000;
 /** An ESPHome node name, which is also the box's name on the home network. */
 const HOST_NAME = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i;
 
+/** When a box is there for what is asked of it. */
+export type BoxWays = Pick<
+  BoxOrdersDTO,
+  'isAlwaysOn' | 'hasCalibrationPage' | 'nextCheckIn' | 'isLate'
+>;
+
 export interface MqttBoxOptions {
   /** `<prefix>/<node>`, the root of everything the box publishes. */
   topicRoot: string;
@@ -151,8 +157,8 @@ export abstract class MqttBoxController
   protected abstract isThere(contact: BoxContact): boolean;
   /** The last check-in by which the box had read what waited for it. */
   protected abstract ordersReadAtMs(): number | null;
-  /** When the box is next expected, for one that isn't always there. */
-  protected abstract expected(): Pick<BoxOrdersDTO, 'nextCheckIn' | 'isLate'>;
+  /** What the pages need to know of this kind of box. */
+  protected abstract ways(): BoxWays;
 
   async connect(): Promise<void> {
     this.deps.eventBus.unsubscribe('mqtt.message', this.onMqttMessage);
@@ -211,7 +217,7 @@ export abstract class MqttBoxController
         this.ordersReadAtMs(),
       )),
       live: this.liveReading(),
-      ...this.expected(),
+      ...this.ways(),
       webPage: this.webPage(),
     };
   }
