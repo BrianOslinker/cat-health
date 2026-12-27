@@ -37,6 +37,7 @@ const CLOSE_CALL_S = { from: 8, to: 13 };
 /**
  * A visit judged by length and sway whose true answer would tell most about
  * that rule: length alone says otherwise, or the squat was neither short nor
+ * long.
  */
 function isCloseCall(
   {

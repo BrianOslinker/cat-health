@@ -23,7 +23,7 @@ import {
 import { usePets } from '@/hooks/queries/petQueries';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
 import { deviceSettingsPath } from '@/lib/deviceDetailsTabs';
-import { backState } from '@/lib/navigationBack';
+import { popBackState } from '@/lib/navigationBack';
 import { offerablePets } from '@/lib/pets';
 import { LitterboxRulesForm } from './components/LitterboxRulesForm';
 import {
@@ -145,7 +145,7 @@ const BoxRulesForm: React.FC<BoxRulesFormProps> = ({
                   <CardListItem
                     key={id}
                     to={`/settings/pets/${id}/litterbox-rules`}
-                    state={backState(pathname, t('litterbox_rules.title'))}
+                    state={popBackState(pathname, t('litterbox_rules.title'))}
                   >
                     <CardListContent
                       title={name}

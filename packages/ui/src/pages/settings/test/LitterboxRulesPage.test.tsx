@@ -19,6 +19,7 @@ import {
 } from 'shared';
 
 import LitterboxRulesPage from '../LitterboxRulesPage.tsx';
+import PetLitterboxRulesPage from '../PetLitterboxRulesPage.tsx';
 import DeviceDetails from '../../devices/DeviceDetails.tsx';
 import apiClient from '@/api/apiClient';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
@@ -91,6 +92,9 @@ apiClient.defaults.adapter = async (config) => {
     if (rescoreFails) throw new Error('re-score failed');
     return respond({});
   }
+  if (url === '/pets/1/litterbox-rules') {
+    return respond({ rules: DEFAULT_LITTERBOX_PET_RULES, boxes: [RULES.box] });
+  }
   if (method === 'PUT') return respond(data);
   return respond(RULES);
 };
@@ -157,6 +161,10 @@ async function renderAt(path: string, seed: Seed = {}) {
       {
         path: '/settings/devices/:id/litterbox-rules',
         element: <LitterboxRulesPage />,
+      },
+      {
+        path: '/settings/pets/:id/litterbox-rules',
+        element: <PetLitterboxRulesPage />,
       },
       { path: '/devices/:id', element: <DeviceDetails /> },
       { path: '/settings/devices', element: <p>device list</p> },
@@ -302,6 +310,22 @@ describe('LitterboxRulesPage', () => {
 
     assert.equal(screen.queryByText('1 of 190 visits would change'), null);
     assert.equal(screen.queryByText('Little or nothing left → Pee'), null);
+  });
+
+  it('leaves for the box after a visit to a cat, at the first Back', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderAt('/settings/devices');
+    await router.navigate('/settings/devices/5/litterbox-rules');
+
+    await user.click(await screen.findByRole('link', { name: /Light cat/ }));
+    await screen.findByRole('radiogroup', { name: 'Judge each squat by' });
+    await user.click(screen.getAllByRole('button', { name: 'Visit rules' })[0]);
+    await screen.findByRole('region', { name: 'This box' });
+    await user.click(button('Cancel'));
+
+    await waitFor(() =>
+      assert.equal(router.state.location.pathname, '/settings/devices'),
+    );
   });
 
   it('saves with one PUT and no re-score', async () => {

@@ -9,6 +9,7 @@ import { parseBackState, type BackTarget } from '@/lib/navigationBack.ts';
  * Prefers `location.state.back` from a non-canonical inbound link: when present,
  * leave navigates to that named path (replace) so the label stays honest even
  * if history would pop somewhere else — e.g. escaping a wizard via a hint link.
+ * With `pop` that path is the previous entry, so leave pops back to it.
  * Without named state, pops in-app history when available, else replaces onto
  * the page's canonical parent.
  */
@@ -19,7 +20,7 @@ export function useBackNavigation(fallback: BackTarget): BackTarget & {
   const location = useLocation();
   const fromState = parseBackState(location.state);
   const target = fromState ?? fallback;
-  const namedTo = fromState?.to;
+  const namedTo = fromState?.pop ? undefined : fromState?.to;
 
   const go = React.useCallback(() => {
     if (namedTo !== undefined) {
@@ -30,8 +31,8 @@ export function useBackNavigation(fallback: BackTarget): BackTarget & {
       void navigate(-1);
       return;
     }
-    void navigate(fallback.to, { replace: true });
-  }, [fallback.to, location.key, namedTo, navigate]);
+    void navigate(target.to, { replace: true });
+  }, [target.to, location.key, namedTo, navigate]);
 
   return { to: target.to, label: target.label, go };
 }
