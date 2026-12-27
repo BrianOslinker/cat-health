@@ -1582,7 +1582,8 @@
     "clean_changed": "Not done, because the box counted a visit or a scoop first. Check the readings before trying again.",
     "clean_refused": "The box didn't accept this.",
     "waiting_offline": "The box is offline. It takes this when it is back.",
-    "scoop_explanation_now": "The box sets waste and visits to zero and takes the current weight as the new litter level, once nothing moves."
+    "scoop_explanation_now": "The box sets waste and visits to zero and takes the current weight as the new litter level, once nothing moves.",
+    "not_taken_now": "The box hasn't taken it yet. It tries again by itself."
   },
   "box_setup": {
     "open": "Open",

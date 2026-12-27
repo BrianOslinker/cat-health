@@ -1521,7 +1521,8 @@
     "clean_changed": "Nu s-a făcut, fiindcă litiera a înregistrat între timp o vizită sau o curățare. Verifică valorile înainte să încerci din nou.",
     "clean_refused": "Litiera nu a acceptat.",
     "waiting_offline": "Litiera este deconectată. Preia când revine.",
-    "scoop_explanation_now": "Litiera pune deșeurile și vizitele la zero și ia greutatea curentă ca nou nivel de nisip, imediat ce nu se mai mișcă nimic."
+    "scoop_explanation_now": "Litiera pune deșeurile și vizitele la zero și ia greutatea curentă ca nou nivel de nisip, imediat ce nu se mai mișcă nimic.",
+    "not_taken_now": "Litiera nu a preluat încă. Încearcă din nou singură."
   },
   "box_setup": {
     "open": "Deschide",

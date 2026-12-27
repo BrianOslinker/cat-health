@@ -306,10 +306,10 @@ describe('litter box that stays connected over MQTT', () => {
     });
 
     it('does not stay online for ever when the broker has lost everything', async () => {
-      await setDevice({ status: 'online', last_seen: Date.now() - 2 * HOUR });
+      await setDevice({ status: 'online', last_seen: Date.now() - MINUTE });
       holdClock();
       await startApp();
-      mock.timers.tick(2 * HOUR);
+      mock.timers.tick(30 * MINUTE);
       const { status } = await integrationManager
         .getPresence()
         .getSnapshot(deviceId);
@@ -478,11 +478,15 @@ describe('litter box that stays connected over MQTT', () => {
         (await (await box()).boxOrders())?.settings?.state;
 
       mock.timers.tick(5 * MINUTE);
-      await say('stats', checkIn());
       await say('live', live({ cat_inside: true }));
+      await say('stats', checkIn());
       assert.equal(await state(), 'waiting');
 
       await say('live', live());
+      assert.equal(await state(), 'waiting');
+
+      mock.timers.tick(5 * MINUTE);
+      await say('stats', checkIn());
       assert.equal(await state(), 'not_taken');
     });
 

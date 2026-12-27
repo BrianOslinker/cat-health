@@ -11,7 +11,7 @@ import { scaleFaultSignal } from '../../../litterbox/scaleFaultSignal.ts';
 import type { MqttMessageEvent } from '../../EventBus.ts';
 import type { Device, HeldCatWeight, ProviderDeps } from '../../types.ts';
 import { checkInTimeMs, offlineAtMs, type BoxContact } from './boxContact.ts';
-import { readAwake, type HeardBox } from './heardBoxes.ts';
+import { readAwake, type HeardBox, type HeardCheckIn } from './heardBoxes.ts';
 import {
   checkInSignals,
   levelSignals,
@@ -34,7 +34,10 @@ export const staysConnected = (device: Device): boolean =>
  * check-ins keep coming: the broker may hold `online` from a box long gone.
  */
 export class ConnectedLitterboxController extends MqttBoxController {
+  protected readonly firstHeartbeatS = HEARTBEAT_S;
   private readonly wasteThresholdG: number | undefined;
+  /** The last check-in by which it could have taken an order. */
+  private couldTakeAtMs: number | null = null;
 
   constructor(device: Device, deps: ProviderDeps, options: MqttBoxOptions) {
     super(device, deps, options);
@@ -96,11 +99,17 @@ export class ConnectedLitterboxController extends MqttBoxController {
    * Right after it connects, the box checks in before it has read what waits
    * for it. With a cat inside it holds back what it has read.
    */
+  protected hearCheckIn(heard: HeardCheckIn): void {
+    super.hearCheckIn(heard);
+    if (heard.replayed || this.liveCheckIns < 2) return;
+    if (this.liveReading()?.cat_inside) return;
+    this.couldTakeAtMs =
+      checkInTimeMs(heard.checkIn, heard.receivedAtMs) ?? heard.receivedAtMs;
+  }
+
   protected ordersReadAtMs(): number | null {
-    if (!this.heard || this.liveCheckIns < 2) return null;
-    if (this.liveReading()?.cat_inside) return null;
-    const { checkIn, receivedAtMs } = this.heard;
-    return checkInTimeMs(checkIn, receivedAtMs) ?? receivedAtMs;
+    if (this.liveCheckIns < 2 || this.liveReading()?.cat_inside) return null;
+    return this.couldTakeAtMs;
   }
 
   protected ways(): BoxWays {

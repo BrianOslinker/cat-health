@@ -15,7 +15,11 @@ export function useWaitText() {
   ): string => {
     if (isAlwaysOn && !webPage) return t('box_orders.waiting_offline');
     if (isLate) return t('box_orders.late');
-    if (state === 'not_taken') return t('box_orders.not_taken');
+    if (state === 'not_taken') {
+      return isAlwaysOn
+        ? t('box_orders.not_taken_now')
+        : t('box_orders.not_taken');
+    }
     return nextCheckIn
       ? t('box_orders.due', { time: formatTime(new Date(nextCheckIn)) })
       : t('box_orders.waiting');

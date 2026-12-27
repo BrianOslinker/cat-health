@@ -76,7 +76,7 @@ const ORDER_TOPICS: Record<BoxOrderKind, string> = {
 /** How long the broker may take to confirm a notice. */
 const NOTICE_WAIT_MS = 2_000;
 /** The interval a box is judged by until its check-in names its own. */
-const DEFAULT_HEARTBEAT_S = 3600;
+const SLEEPING_HEARTBEAT_S = 3600;
 /** How long the broker has to replay a check-in before the stored one counts. */
 const FIRST_CHECK_IN_WAIT_MS = 60_000;
 /** An ESPHome node name, which is also the box's name on the home network. */
@@ -123,6 +123,7 @@ export abstract class MqttBoxController
    * none. Undefined until either has said anything.
    */
   protected awake: boolean | undefined;
+  protected readonly firstHeartbeatS: number = SLEEPING_HEARTBEAT_S;
   /** Live check-ins heard since the box last ended a connection. */
   protected liveCheckIns = 0;
   private overdue: NodeJS.Timeout | undefined;
@@ -448,7 +449,7 @@ export abstract class MqttBoxController
    * judged by, and a status stored as online would stand for ever.
    */
   private awaitFirstCheckIn(): void {
-    const stored = this.storedContact(DEFAULT_HEARTBEAT_S);
+    const stored = this.storedContact(this.firstHeartbeatS);
     if (stored) this.watch(stored, FIRST_CHECK_IN_WAIT_MS);
   }
 

@@ -177,6 +177,11 @@ describe('a litter box that stays connected over MQTT', () => {
       assert.ok(screen.getByText('Not available until the cat is out.'));
     });
 
+    it('asks no box that is connected directly for orders', async () => {
+      await showPage(box({ provider: 'esphome', config: { host: 'a' } }));
+      assert.deepEqual(asked('box-orders'), []);
+    });
+
     it('cannot be told of a scoop while the scale has a fault', async () => {
       await showPage(box({ signals: [FAULT] }));
       assert.ok(scoop().hasAttribute('disabled'));
@@ -257,6 +262,21 @@ describe('a litter box that stays connected over MQTT', () => {
       );
       screen.getByText(/need the box to be online/);
       assert.equal(screen.queryByText(/awake/i), null);
+    });
+
+    it('do not speak of a check-in when the box has not taken one', async () => {
+      orders = {
+        ...ONLINE,
+        settings: {
+          state: 'not_taken',
+          at: ASKED_AT,
+          values: { litter_full_kg: 4.6 },
+        },
+      };
+      await showSettings();
+      within(row('Full litter weight')).getByText(
+        "Changing to 4.6 kg. The box hasn't taken it yet. It tries again by itself.",
+      );
     });
 
     it('say what weighing the litter waits for', async () => {
