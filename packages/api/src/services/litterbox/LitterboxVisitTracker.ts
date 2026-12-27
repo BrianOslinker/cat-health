@@ -279,12 +279,15 @@ export class LitterboxVisitTracker {
     }
 
     const existing = await this.findEventNear(startTime, trailer);
-    const rawData = async () =>
+    const rawData = async (saved: LitterboxRawDataV2Context = {}) =>
       Buffer.from(
         encodeLitterboxRawData({
           version: 3,
           startTimeMs: startTime.getTime(),
-          context: await this.getContextData(startTime, justEnded(trailer)),
+          context: {
+            ...(await this.getContextData(startTime, justEnded(trailer))),
+            ...saved,
+          },
           frame: frameBytes,
         }),
       );
@@ -354,7 +357,9 @@ export class LitterboxVisitTracker {
         .updateTable('event')
         .set({
           data: { ...existing.data, device_verdict: deviceVerdict },
-          ...(incomplete ? {} : { raw_data: await rawData() }),
+          ...(incomplete
+            ? {}
+            : { raw_data: await rawData(savedFigures(existing.raw_data)) }),
         })
         .where('id', '=', existing.id)
         .execute();
@@ -832,6 +837,14 @@ export class LitterboxVisitTracker {
  */
 function frameStartMs(trailer: DecodedLitterboxVisitFrame['trailer']): number {
   return (trailer.ended - trailer.duration) * 1000;
+}
+
+/** What the box said when a visit was scored, which nobody can ask it later. */
+function savedFigures(rawData: Buffer | null): LitterboxRawDataV2Context {
+  const saved = rawData && decodeLitterboxRawData(rawData);
+  if (saved?.version !== 2) return {};
+  const { wasteWeight, litterRemaining, visitsSinceScoop } = saved.context;
+  return { wasteWeight, litterRemaining, visitsSinceScoop };
 }
 
 function justEnded({

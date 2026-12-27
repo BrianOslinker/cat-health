@@ -597,6 +597,19 @@ describe('LitterboxVisitTracker', () => {
     );
   });
 
+  it('keeps the figures saved with the visit a late record attaches to', async () => {
+    runNativeSession(VISIT_ID * 1000 + 500);
+    await sleep(FRAME_WAIT_MS * 3);
+    const { bytes, frame } = frameFor(weights);
+    await tracker.ingestFrame(frame, bytes);
+
+    const [{ raw_data }] = await deviceEvents();
+    const saved = decodeLitterboxRawData(raw_data);
+    assert.equal(saved?.version, 3);
+    assert.equal(saved?.context.wasteWeight, 55);
+    assert.equal(saved?.context.visitsSinceScoop, 2);
+  });
+
   it('attaches a late record to the nearest of two close visits', async () => {
     runNativeSession(VISIT_ID * 1000 - 29_000);
     await sleep(FRAME_WAIT_MS * 3);
