@@ -31,9 +31,9 @@ const canHover = (): boolean =>
   window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 /**
- * A glyph in a tile's control row that says one thing. A tile is too small
- * for a sentence under its row, so what needs saying waits behind a mark: a
- * question for help, an exclamation for an error. The tip opens on hover
+ * A glyph in a tile's control row that says one thing, for a tile with no room
+ * for a line under its row (`help` in `FormTile`): a question for help, an
+ * exclamation for an error. The tip opens on hover
  * where there is a pointer to hover with, and on press everywhere; either
  * way it is the same words, with the action in reach.
  */

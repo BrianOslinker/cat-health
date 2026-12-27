@@ -1,11 +1,11 @@
+import { SWAY_SPAN_S } from 'shared';
+
 /**
  * How much a squatting cat sways slowly, against how much it wobbles faster: the
  * spectrum of the middle 6 s of the squat, below 0.45 Hz over 0.8-4 Hz.
  * The bands and lengths belong to the line in `analyzeVisit.ts`, which was
  * fitted on this measure: change them only together.
  */
-const WINDOW_S = 6;
-const EDGE_S = 0.3; // the cat still settling, or already getting up
 const SLOW_BELOW_HZ = 0.45;
 const FAST_HZ = { from: 0.8, to: 4 };
 const TAPERS = 3;
@@ -17,9 +17,9 @@ export function slowSway(
   hz: number,
 ): number | null {
   if (hz < 2 * FAST_HZ.to) return null;
-  const edge = Math.round(EDGE_S * hz);
+  const edge = Math.round(SWAY_SPAN_S.edge * hz);
   const squat = weightsG.slice(period.start + edge, period.end - edge);
-  const size = Math.round(WINDOW_S * hz);
+  const size = Math.round(SWAY_SPAN_S.window * hz);
   if (squat.length < size) return null;
   const from = Math.floor((squat.length - size) / 2);
 

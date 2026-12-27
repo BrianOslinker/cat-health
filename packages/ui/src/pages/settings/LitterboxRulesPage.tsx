@@ -87,24 +87,11 @@ const BoxRulesForm: React.FC<BoxRulesFormProps> = ({
               {t('litterbox_rules.this_box')}
             </SectionHeader>
             <ResponsiveTileGrid>
-              {number(
-                'wobble_threshold_g',
-                t('litterbox_rules.wobble_threshold_label'),
-                'g',
-              )}
-              {number('merge_gap_s', t('litterbox_rules.merge_gap_label'), 's')}
-              {number('min_still_s', t('litterbox_rules.min_still_label'), 's')}
-              {number(
-                'min_still_with_waste_s',
-                t('litterbox_rules.min_still_with_waste_label'),
-                's',
-              )}
-              {number(
-                'max_movement_g',
-                t('litterbox_rules.max_movement_label'),
-                'g',
-                t('litterbox_rules.max_movement_placeholder'),
-              )}
+              {number('wobble_threshold_g', 'g')}
+              {number('merge_gap_s', 's')}
+              {number('max_movement_g', 'g', {
+                placeholder: t('litterbox_rules.max_movement_placeholder'),
+              })}
               <ControlTile
                 label={t('litterbox_rules.cat_weight_label')}
                 type={{
@@ -130,6 +117,19 @@ const BoxRulesForm: React.FC<BoxRulesFormProps> = ({
                 }
               />
             </ResponsiveTileGrid>
+          </section>
+
+          <section aria-label={t('litterbox_rules.standard_times')}>
+            <SectionHeader size="compact">
+              {t('litterbox_rules.standard_times')}
+            </SectionHeader>
+            <ResponsiveTileGrid>
+              {number('min_still_s', 's')}
+              {number('min_still_with_waste_s', 's')}
+            </ResponsiveTileGrid>
+            <p className="rules-choice-note">
+              {t('litterbox_rules.squat_note_box')}
+            </p>
           </section>
 
           {petRows.length > 0 && (

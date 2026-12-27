@@ -1,7 +1,11 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import type { GetPetResponseDTO, PetLitterboxRulesDTO } from 'shared';
+import {
+  SHORTEST_SWAY_SQUAT_S,
+  type GetPetResponseDTO,
+  type PetLitterboxRulesDTO,
+} from 'shared';
 import { ResponsiveTileGrid } from '@/components/layout/ResponsiveTileGrid';
 import { Button } from '@/components/ui/Button';
 import {
@@ -48,21 +52,41 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
   const preview = usePreviewPetLitterboxRules(pet.id);
   const rescore = useRescorePetLitterboxVisits(pet.id);
   const form = useLitterboxRulesDraft(petValues(saved.rules));
-  const { rule } = form.draft.values;
+  const { rule, longest_pee_s } = form.draft.values;
+  const read = readPetDraft(form.draft, saved);
   const ruleName = `${React.useId()}-rule`;
+
+  /* Any longer one never decides beside sway. Once shown the field stays until
+     another method is chosen, so it cannot vanish while someone types in it. */
+  const peeMattersBesideSway =
+    rule === 'duration_sway' &&
+    (read.errors.has('longest_pee_s') ||
+      Number(longest_pee_s) < SHORTEST_SWAY_SQUAT_S);
+  const [keepsPee, setKeepsPee] = React.useState(peeMattersBesideSway);
+  if (peeMattersBesideSway && !keepsPee) setKeepsPee(true);
+  const showsPee =
+    rule === 'duration' ||
+    (rule === 'duration_sway' && (keepsPee || peeMattersBesideSway));
 
   /** What an empty time stands for: a number only where every box agrees. */
   const inherited = (field: 'min_still_s' | 'min_still_with_waste_s') => {
     const [first, ...others] = new Set(saved.boxes.map((box) => box[field]));
     return first !== undefined && others.length === 0
       ? String(first)
-      : t('litterbox_rules.box_value');
+      : t('litterbox_rules.standard_time');
+  };
+
+  const methodHelp = (choice: RuleChoice) => {
+    const help = t(`litterbox_rules.rule_help_${choice}`);
+    return choice === 'duration_sway' && rule !== choice
+      ? `${help} ${t('litterbox_rules.sway_other_cats')}`
+      : help;
   };
 
   return (
     <LitterboxRulesForm
       form={form}
-      read={readPetDraft(form.draft, saved)}
+      read={read}
       save={save}
       preview={preview}
       rescore={rescore}
@@ -76,9 +100,9 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
             {t('litterbox_rules.pet_note', { name: pet.name })}
           </p>
 
-          <section role="radiogroup" aria-label={t('litterbox_rules.judge_by')}>
+          <section role="radiogroup" aria-label={t('litterbox_rules.method')}>
             <SectionHeader size="compact">
-              {t('litterbox_rules.judge_by')}
+              {t('litterbox_rules.method')}
             </SectionHeader>
             <CardList>
               {RULE_CHOICES.map((choice) => (
@@ -91,6 +115,7 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
                     disabled: isSaving,
                     onChange: () => {
                       form.patch({ rule: choice });
+                      setKeepsPee(false);
                       /* The field leaves with the rule, and its text too. */
                       if (choice === 'wobble') {
                         form.markUnreadable('longest_pee_s', false);
@@ -99,46 +124,48 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
                   }}
                 >
                   <CardListContent
+                    className="rules-choice"
                     title={t(`litterbox_rules.rule_option_${choice}`)}
-                    description={t(`litterbox_rules.rule_help_${choice}`)}
+                    description={methodHelp(choice)}
                   />
                 </CardListItem>
               ))}
             </CardList>
             {rule === 'duration_sway' && (
               <p className="rules-choice-note">
-                {t('litterbox_rules.sway_note')}
+                {t('litterbox_rules.sway_note', {
+                  mark: t('overview.please_check'),
+                })}
               </p>
             )}
           </section>
 
-          <section aria-label={t('litterbox_rules.times')}>
-            <SectionHeader
-              size="compact"
-              subtitle={t('litterbox_rules.times_help')}
-            >
-              {t('litterbox_rules.times')}
+          {showsPee && (
+            <ResponsiveTileGrid>
+              {number('longest_pee_s', 's', {
+                help:
+                  rule === 'duration'
+                    ? t('litterbox_rules.longest_pee_help')
+                    : t('litterbox_rules.longest_pee_help_sway'),
+              })}
+            </ResponsiveTileGrid>
+          )}
+
+          <section aria-label={t('litterbox_rules.squat')}>
+            <SectionHeader size="compact">
+              {t('litterbox_rules.squat')}
             </SectionHeader>
             <ResponsiveTileGrid>
-              {rule !== 'wobble' &&
-                number(
-                  'longest_pee_s',
-                  t('litterbox_rules.longest_pee_label'),
-                  's',
-                )}
-              {number(
-                'min_still_s',
-                t('litterbox_rules.min_still_label'),
-                's',
-                inherited('min_still_s'),
-              )}
-              {number(
-                'min_still_with_waste_s',
-                t('litterbox_rules.min_still_with_waste_label'),
-                's',
-                inherited('min_still_with_waste_s'),
-              )}
+              {number('min_still_s', 's', {
+                placeholder: inherited('min_still_s'),
+              })}
+              {number('min_still_with_waste_s', 's', {
+                placeholder: inherited('min_still_with_waste_s'),
+              })}
             </ResponsiveTileGrid>
+            <p className="rules-choice-note">
+              {t('litterbox_rules.squat_note')}
+            </p>
           </section>
         </>
       )}

@@ -35,6 +35,8 @@ interface ControlTileProps {
   /** Set while a write is in flight; what a screen reader hears. */
   busyLabel?: string;
   error?: string;
+  /** What the setting does, in a line under it. */
+  help?: string;
   className?: string;
 }
 
@@ -50,6 +52,7 @@ const ControlTile: React.FC<ControlTileProps> = ({
   placeholder,
   busyLabel,
   error,
+  help,
   className,
 }) => {
   const id = React.useId();
@@ -63,6 +66,7 @@ const ControlTile: React.FC<ControlTileProps> = ({
             checked={value === true}
             onCheckedChange={onChange}
             disabled={disabled}
+            aria-describedby={help && `${id}-help`}
           />
         );
       case 'number':
@@ -94,6 +98,7 @@ const ControlTile: React.FC<ControlTileProps> = ({
                 }
               }}
               disabled={disabled}
+              aria-describedby={help && `${id}-help`}
               variant={error ? 'error' : 'default'}
             />
             {type.unit ? (
@@ -111,6 +116,7 @@ const ControlTile: React.FC<ControlTileProps> = ({
             options={type.options}
             onChange={(event) => onChange(event.target.value)}
             disabled={disabled}
+            aria-describedby={help && `${id}-help`}
             variant={error ? 'error' : 'default'}
           />
         );
@@ -124,6 +130,7 @@ const ControlTile: React.FC<ControlTileProps> = ({
       htmlFor={id}
       busyLabel={busyLabel}
       error={error}
+      help={help}
     >
       {control}
     </FormTile>

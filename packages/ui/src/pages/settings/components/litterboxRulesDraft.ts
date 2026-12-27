@@ -65,6 +65,8 @@ export interface RulesDraft<V extends BoxValues | PetValues> {
 export type LitterboxFieldError =
   | { kind: 'range'; minimum: number; maximum: number }
   | { kind: 'waste_above_still' | 'pee_below_waste' }
+  /** The field is empty, and a box's value for it exceeds `maximum`. */
+  | { kind: 'inherited_too_long'; maximum: number }
   | { kind: 'clashes_with_pet'; pet_id: number };
 
 export type LitterboxFieldErrors = Map<LitterboxRuleField, LitterboxFieldError>;
@@ -226,8 +228,18 @@ export function readPetDraft(
     .find((problem) => problem !== null);
   if (!field) return { rules, errors };
 
-  errors.set(field, {
-    kind: field === 'longest_pee_s' ? 'pee_below_waste' : 'waste_above_still',
-  });
+  if (field === 'longest_pee_s') {
+    errors.set(field, { kind: 'pee_below_waste' });
+  } else if (
+    rules.min_still_with_waste_s === null &&
+    rules.min_still_s !== null
+  ) {
+    errors.set(field, {
+      kind: 'inherited_too_long',
+      maximum: rules.min_still_s,
+    });
+  } else {
+    errors.set(field, { kind: 'waste_above_still' });
+  }
   return { rules: null, errors };
 }

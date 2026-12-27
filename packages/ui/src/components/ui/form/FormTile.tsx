@@ -17,6 +17,8 @@ interface FormTileProps extends React.ComponentProps<'div'> {
   busyLabel?: string;
   /** What went wrong, behind a mark in the row; announced as it lands. */
   error?: string;
+  /** A line under the row. The control is described by `${htmlFor}-help`. */
+  help?: string;
 }
 
 /**
@@ -28,7 +30,7 @@ interface FormTileProps extends React.ComponentProps<'div'> {
  */
 const FormTile = React.forwardRef<HTMLDivElement, FormTileProps>(
   (
-    { label, htmlFor, busyLabel, error, className, children, ...props },
+    { label, htmlFor, busyLabel, error, help, className, children, ...props },
     ref,
   ) => (
     <div className={cn('form-tile', className)} ref={ref} {...props}>
@@ -54,6 +56,11 @@ const FormTile = React.forwardRef<HTMLDivElement, FormTileProps>(
           {children}
         </div>
       </div>
+      {help ? (
+        <p className="form-tile-help" id={htmlFor && `${htmlFor}-help`}>
+          {help}
+        </p>
+      ) : null}
     </div>
   ),
 );

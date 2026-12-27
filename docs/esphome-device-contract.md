@@ -111,7 +111,7 @@ recognised and ignored. The visit is stored as `raw_data` v3 (the frame
 untouched behind the server's context block) with the device's verdict on
 `data.device_verdict`; the server's own analyzer still decides the
 canonical fields, by the rules saved in the app for that box and each cat
-(the box's _Visit rules_ page and each cat's _Pee or poop_ page), not by
+(the box's _Visit rules_ page and each cat's _Visit classification_ page), not by
 the `config` in the trailer. Box
 verdicts become `litterbox_maintenance` events (`scoop`, `deep_clean`,
 `top_up`, `lifted`; a top-up is stored as `litter_addition`); a record
