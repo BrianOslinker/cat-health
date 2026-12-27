@@ -148,7 +148,7 @@ describe('PetLitterboxRulesPage', () => {
     const user = userEvent.setup();
     await renderPage({ rules: { ...DURATION, longest_pee_s: 12 } });
 
-    await user.click(rule(/^Length \+ sway/));
+    await user.click(rule(/^Length \+ movement ratio/));
     assert.equal(screen.queryByLabelText('Longest pee'), null);
     await user.click(button('Save Changes'));
 
@@ -197,7 +197,7 @@ describe('PetLitterboxRulesPage', () => {
     await renderPage();
     assert.ok(screen.getByText(/Not advised for other cats/));
 
-    await user.click(rule(/^Length \+ sway/));
+    await user.click(rule(/^Length \+ movement ratio/));
 
     assert.equal(screen.queryByText(/Not advised for other cats/), null);
     assert.ok(screen.getByText(/based on one cat's visits/));
@@ -245,7 +245,7 @@ describe('PetLitterboxRulesPage', () => {
     const user = userEvent.setup();
     const { router } = await renderPage();
 
-    await user.click(rule(/^Length \+ sway/));
+    await user.click(rule(/^Length \+ movement ratio/));
     await user.click(button('Try on past visits'));
     assert.ok(await screen.findByText('No past visits would change'));
     await user.click(button('Save Changes'));
@@ -263,7 +263,7 @@ describe('PetLitterboxRulesPage', () => {
   it('shows a saved sway rule, and drops the sway for plain duration', async () => {
     const user = userEvent.setup();
     await renderPage({ rules: { ...DURATION, with_sway: true } });
-    assert.equal(rule(/^Length \+ sway/).checked, true);
+    assert.equal(rule(/^Length \+ movement ratio/).checked, true);
 
     await user.click(rule(/^Length(?! \+)/));
     await user.click(button('Save Changes'));
