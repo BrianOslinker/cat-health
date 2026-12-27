@@ -1580,7 +1580,9 @@
     "take_back_clean": "Cancel “{{clean}}”",
     "clean_applied": "Done {{time}}",
     "clean_changed": "Not done, because the box counted a visit or a scoop first. Check the readings before trying again.",
-    "clean_refused": "The box didn't accept this."
+    "clean_refused": "The box didn't accept this.",
+    "waiting_offline": "The box is offline. It takes this when it is back.",
+    "scoop_explanation_now": "The box sets waste and visits to zero and takes the current weight as the new litter level, once nothing moves."
   },
   "box_setup": {
     "open": "Open",
@@ -1597,7 +1599,11 @@
     "all_settings_help": "Check times, wake weight and tests. Wrong values can make it miss visits.",
     "litter_now": "The litter weighs {{weight}} now. That becomes the full weight.",
     "not_steady": "Wait until the box stands still with its lid on.",
-    "weigh_needs_awake": "Weigh now needs the box awake: see Scale setup."
+    "weigh_needs_awake": "Weigh now needs the box awake: see Scale setup.",
+    "needs_online": "The greyed-out items need the box to be online.",
+    "weigh_needs_online": "Weigh now needs the box to be online.",
+    "own_page": "The box's own page",
+    "own_page_help": "Its readings, tests and other settings"
   },
   "stay_awake": {
     "title": "Stay awake",

@@ -143,7 +143,7 @@ export class ConnectedLitterboxController extends MqttBoxController {
       Partial<EntityDTO>?,
     ][] = [
       ['Box State', this.liveReading()?.box_state ?? checkIn.box_state],
-      ['Zero Drift', checkIn.zero_drift_g, { unit: 'g', accuracyDecimals: 1 }],
+      ['Zero Drift', checkIn.zero_drift_g, { unit: 'g', accuracyDecimals: 0 }],
       [
         'Calibration Last Performed',
         checkIn.calibrated_at,

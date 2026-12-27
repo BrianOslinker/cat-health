@@ -1,4 +1,4 @@
-import { DEVICE_SIGNAL_KEYS } from 'shared';
+import { boxKind, DEVICE_SIGNAL_KEYS } from 'shared';
 import type { DeviceType } from 'shared';
 
 // Denylist on purpose: a new DeviceType defaults to "monitoring" (full tab
@@ -90,22 +90,29 @@ export function partitionRoster<
   };
 }
 
-/** How often a list holding a box that sleeps is read again. */
-const SLEEPING_BOX_POLL_MS = 30_000;
+/** How often a list holding a litter box on a broker is read again. */
+const BOX_POLL_MS = 30_000;
 
 /**
  * A box that sleeps wakes, falls asleep and goes overdue with nobody touching
- * the page. Its build or its sleep signal is what says a device is one.
+ * the page. Its build or its sleep signal is what says a device is one. One that
+ * stays connected has neither, and is known by its settings.
  */
 export function devicePollMs(
-  devices: readonly { signals?: readonly { key: string }[] }[],
+  devices: readonly {
+    signals?: readonly { key: string }[];
+    provider?: string;
+    config?: unknown;
+  }[],
 ): number | false {
-  const sleeps = devices.some((device) =>
-    device.signals?.some(
-      (signal) =>
-        signal.key === DEVICE_SIGNAL_KEYS.SLEEP ||
-        signal.key === DEVICE_SIGNAL_KEYS.FIRMWARE,
-    ),
+  const changes = devices.some(
+    ({ signals, provider = '', config }) =>
+      boxKind({ provider, config }) === 'connected' ||
+      signals?.some(
+        (signal) =>
+          signal.key === DEVICE_SIGNAL_KEYS.SLEEP ||
+          signal.key === DEVICE_SIGNAL_KEYS.FIRMWARE,
+      ),
   );
-  return sleeps ? SLEEPING_BOX_POLL_MS : false;
+  return changes ? BOX_POLL_MS : false;
 }

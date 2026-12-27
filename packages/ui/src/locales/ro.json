@@ -1519,7 +1519,9 @@
     "take_back_clean": "Anulează „{{clean}}”",
     "clean_applied": "Gata {{time}}",
     "clean_changed": "Nu s-a făcut, fiindcă litiera a înregistrat între timp o vizită sau o curățare. Verifică valorile înainte să încerci din nou.",
-    "clean_refused": "Litiera nu a acceptat."
+    "clean_refused": "Litiera nu a acceptat.",
+    "waiting_offline": "Litiera este deconectată. Preia când revine.",
+    "scoop_explanation_now": "Litiera pune deșeurile și vizitele la zero și ia greutatea curentă ca nou nivel de nisip, imediat ce nu se mai mișcă nimic."
   },
   "box_setup": {
     "open": "Deschide",
@@ -1536,7 +1538,11 @@
     "all_settings_help": "Intervale de verificare, greutatea de trezire și teste. Valorile greșite o pot face să rateze vizite.",
     "litter_now": "Așternutul cântărește acum {{weight}}. Aceasta devine greutatea la plin.",
     "not_steady": "Așteaptă până când litiera stă nemișcată, cu capacul pus.",
-    "weigh_needs_awake": "Pentru „Cântărește acum” litiera trebuie să fie trează: vezi „Configurarea cântarului”."
+    "weigh_needs_awake": "Pentru „Cântărește acum” litiera trebuie să fie trează: vezi „Configurarea cântarului”.",
+    "needs_online": "Pentru elementele estompate litiera trebuie să fie conectată.",
+    "weigh_needs_online": "Pentru „Cântărește acum” litiera trebuie să fie conectată.",
+    "own_page": "Pagina proprie a litierei",
+    "own_page_help": "Valorile, testele și celelalte setări ale ei"
   },
   "stay_awake": {
     "title": "Rămâi treaz",

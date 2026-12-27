@@ -5,14 +5,15 @@ import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 export const isWaiting = (state: BoxOrderState | undefined): boolean =>
   state === 'waiting' || state === 'not_taken';
 
-/** When a sleeping box will hear what is asked of it, or why it has not yet. */
+/** When a box will hear what is asked of it, or why it has not yet. */
 export function useWaitText() {
   const { t } = useTranslation();
   const { formatTime } = useFormatters();
   return (
-    { nextCheckIn, isLate }: BoxOrdersDTO,
+    { nextCheckIn, isLate, isAlwaysOn, webPage }: BoxOrdersDTO,
     state: BoxOrderState,
   ): string => {
+    if (isAlwaysOn && !webPage) return t('box_orders.waiting_offline');
     if (isLate) return t('box_orders.late');
     if (state === 'not_taken') return t('box_orders.not_taken');
     return nextCheckIn
