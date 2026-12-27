@@ -15,7 +15,7 @@ import {
 import {
   ATTACHMENT_RELATION,
   isScaleMovement,
-  isUnweighedHold,
+  visitCheckReason,
   type EventDataDTO,
   type GetEventListItemDTO,
 } from 'shared';
@@ -333,6 +333,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
   }
 
   /** The band is on screen, so it owns the restatement of what was guessed. */
+  const checkReason = visitCheckReason(displayEvent);
   const isAsking = correction.kind === 'guess' || correction.kind === 'assign';
 
   /* An unsaved note or an unsaved correction: either is work a stray scrim
@@ -636,8 +637,8 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                         : undefined
                     }
                     hint={
-                      isUnweighedHold(displayEvent)
-                        ? t('event_details.band_unweighed_hold')
+                      checkReason
+                        ? t(`event_details.band_check_${checkReason}`)
                         : undefined
                     }
                     isBusy={isUpdating}

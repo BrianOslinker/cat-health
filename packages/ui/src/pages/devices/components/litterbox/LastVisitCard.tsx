@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import {
-  isUnweighedHold,
+  visitCheckReason,
   type GetEventListItemDTO,
   type LitterboxUseEliminationType,
 } from 'shared';
@@ -118,7 +118,7 @@ export const LastVisitCard: React.FC<{ deviceId: number }> = ({ deviceId }) => {
                     {t('overview.straining')}
                   </StatusPill>
                 )}
-                {isUnweighedHold(last) && (
+                {visitCheckReason(last) && (
                   <StatusPill>{t('overview.please_check')}</StatusPill>
                 )}
               </p>
