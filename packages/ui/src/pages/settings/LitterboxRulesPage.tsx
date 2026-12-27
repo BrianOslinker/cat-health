@@ -403,6 +403,10 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
                         value: 'duration',
                         label: t('litterbox_rules.rule_option_duration'),
                       },
+                      {
+                        value: 'duration_sway',
+                        label: t('litterbox_rules.rule_option_duration_sway'),
+                      },
                     ]}
                     value={petDraft.rule}
                     disabled={isSaving}
@@ -415,7 +419,7 @@ const LitterboxRulesForm: React.FC<LitterboxRulesFormProps> = ({
                     }}
                   />
                 </FormTile>
-                {petDraft.rule === 'duration' &&
+                {petDraft.rule !== 'wobble' &&
                   petNumber(
                     'longest_pee_s',
                     t('litterbox_rules.longest_pee_label'),

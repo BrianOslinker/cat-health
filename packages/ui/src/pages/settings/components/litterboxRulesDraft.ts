@@ -43,9 +43,12 @@ export interface BoxDraft {
   cat_weight_method: CatWeightMethod;
 }
 
+/** The saved rule and its `with_sway`, as the one choice the page offers. */
+export type RuleChoice = LitterboxPetRules['rule'] | 'duration_sway';
+
 export interface PetDraft {
   pet_id: number;
-  rule: LitterboxPetRules['rule'];
+  rule: RuleChoice;
   longest_pee_s: string;
   min_still_s: string;
   min_still_with_waste_s: string;
@@ -84,7 +87,8 @@ export function draftFromRules(rules: LitterboxRulesDTO): LitterboxRulesDraft {
     },
     pets: rules.pets.map((pet) => ({
       pet_id: pet.pet_id,
-      rule: pet.rule,
+      rule:
+        pet.rule === 'duration' && pet.with_sway ? 'duration_sway' : pet.rule,
       longest_pee_s: toText(pet.longest_pee_s),
       min_still_s: toText(pet.min_still_s),
       min_still_with_waste_s: toText(pet.min_still_with_waste_s),
@@ -222,7 +226,8 @@ export function readDraft(
         parse(pet.longest_pee_s, 'longest_pee_s') ?? savedPet?.longest_pee_s;
       return {
         pet_id: pet.pet_id,
-        rule: pet.rule,
+        rule: pet.rule === 'duration_sway' ? 'duration' : pet.rule,
+        ...(pet.rule === 'duration_sway' ? { with_sway: true } : {}),
         longest_pee_s:
           pet.rule === 'wobble' && hiddenPee !== undefined
             ? hiddenPee

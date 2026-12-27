@@ -220,7 +220,7 @@ describe('LitterboxRulesPage', () => {
       ),
     );
     const catNote = screen.getByText(
-      "Cat rules apply to every litter box. An empty time uses this box's value.",
+      "Cat rules apply to every litter box. An empty time uses this box's value. Duration calls a squat up to the longest pee a pee. With sway also counts how slowly the cat sways, and uses the longest pee only for squats too short to measure it.",
     );
     assert.equal(
       catNote.nextElementSibling,
@@ -280,6 +280,42 @@ describe('LitterboxRulesPage', () => {
 
     assert.equal(field('Light cat', 'Longest pee').value, '10');
     assert.equal(group('Heavy cat').queryByLabelText('Longest pee'), null);
+  });
+
+  it('saves "With sway" as duration and keeps the longest pee', async () => {
+    const user = userEvent.setup();
+    await renderRulesPage();
+
+    await user.click(
+      group('Light cat').getByRole('radio', { name: 'With sway' }),
+    );
+    assert.equal(field('Light cat', 'Longest pee').value, '10');
+    await user.click(button('Preview changes'));
+    await screen.findByText('1 of 190 visits would change');
+
+    const { pets } = requests[0].data as typeof RULES;
+    assert.deepEqual(pets, [
+      { ...RULES.pets[0], rule: 'duration', with_sway: true },
+      RULES.pets[1],
+    ]);
+  });
+
+  it('shows a saved "With sway", and drops it for Duration', async () => {
+    const user = userEvent.setup();
+    const saved = { ...RULES.pets[0], rule: 'duration' as const };
+    await renderRulesPage({
+      rules: { ...RULES, pets: [{ ...saved, with_sway: true }, RULES.pets[1]] },
+    });
+    const radio = (name: string) =>
+      group('Light cat').getByRole('radio', { name });
+    assert.equal(radio('With sway').getAttribute('aria-checked'), 'true');
+
+    await user.click(radio('Duration'));
+    await user.click(button('Preview changes'));
+    await screen.findByText('1 of 190 visits would change');
+
+    const { pets } = requests[0].data as typeof RULES;
+    assert.deepEqual(pets[0], saved);
   });
 
   it('previews the unsaved values and lists what would change', async () => {

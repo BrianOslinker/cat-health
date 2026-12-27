@@ -51,6 +51,12 @@ const petRulesSchema = (stillS?: Limits) =>
   Type.Object({
     rule: Type.Union([Type.Literal('wobble'), Type.Literal('duration')]),
     longest_pee_s: Type.Number(stillS),
+    /**
+     * With the duration rule: the cat's slow sway decides too, and
+     * `longest_pee_s` only where a squat is too short to measure it. A field of
+     * its own, so an app from before it still reads the row as "duration".
+     */
+    with_sway: Type.Optional(Type.Boolean()),
     /** Null inherits the box's value. */
     min_still_s: Type.Union([Type.Number(stillS), Type.Null()]),
     /** Null inherits the box's value. */
