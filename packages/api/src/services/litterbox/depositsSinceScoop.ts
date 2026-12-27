@@ -51,10 +51,13 @@ export interface DepositsSinceScoop {
  * the event table once per visit and blocks the process — better-sqlite3 is
  * synchronous, so a slow query here stalls every route. Both statements below
  * are range scans over `idx_event_device_timestamp`.
+ *
+ * `until` gives the count as it stood then.
  */
 export async function getDepositsSinceScoop(
   db: Kysely<Database>,
   deviceIds: readonly number[],
+  until?: Date,
 ): Promise<Map<number, DepositsSinceScoop>> {
   const result = new Map<number, DepositsSinceScoop>();
   if (deviceIds.length === 0) {
@@ -62,7 +65,9 @@ export async function getDepositsSinceScoop(
   }
 
   const ids = [...deviceIds];
-  const floor = new Date(Date.now() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
+  const floor = new Date(
+    (until ?? new Date()).getTime() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
+  );
 
   const [resets, visits] = await Promise.all([
     db
@@ -73,6 +78,7 @@ export async function getDepositsSinceScoop(
       ])
       .where('device_id', 'in', ids)
       .where('timestamp', '>=', floor)
+      .$if(until !== undefined, (qb) => qb.where('timestamp', '<=', until!))
       .where('type', '=', 'litterbox_maintenance')
       .where(sql`json_extract(data, '$.maintenance_type')`, 'in', [
         ...RESETTING_MAINTENANCE,
@@ -94,6 +100,7 @@ export async function getDepositsSinceScoop(
       ])
       .where('device_id', 'in', ids)
       .where('timestamp', '>=', floor)
+      .$if(until !== undefined, (qb) => qb.where('timestamp', '<=', until!))
       .where('type', '=', 'litterbox_use')
       .orderBy('timestamp', 'asc')
       .execute(),

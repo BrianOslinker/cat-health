@@ -56,12 +56,14 @@ const DEFAULT_FRAME_WAIT_MS = 20_000;
  * network latency and a second of clock skew when matching the two.
  */
 const CLOCK_SLACK_MS = 30_000;
+/** A visit that ended longer ago says nothing of how the box stands now. */
+const JUST_ENDED_MS = 5 * 60_000;
 /** A continued record patches the visit it continues if it is this recent. */
 const CONTINUATION_WINDOW_MS = 30 * 60_000;
 /** How many stored records back the start of an undated long sit is sought. */
 const CONTINUATION_CHAIN_LIMIT = 20;
 
-/** The box's own counters, read off its live entities at visit end. */
+/** The box's own counters as they stand now, read when a visit has just ended. */
 export interface LitterboxLiveCounters {
   wasteWeightG?: number;
   litterRemainingG?: number;
@@ -282,7 +284,7 @@ export class LitterboxVisitTracker {
         encodeLitterboxRawData({
           version: 3,
           startTimeMs: startTime.getTime(),
-          context: await this.getContextData(startTime),
+          context: await this.getContextData(startTime, justEnded(trailer)),
           frame: frameBytes,
         }),
       );
@@ -642,7 +644,7 @@ export class LitterboxVisitTracker {
       const eliminationWeightG = session.weightsG[count - 1];
       const startTimeMs = session.startTime.getTime();
       const sampleOffsetsMs = session.sampleAtMs.map((t) => t - startTimeMs);
-      const context = await this.getContextData(session.startTime);
+      const context = await this.getContextData(session.startTime, true);
       const rawData = Buffer.from(
         encodeLitterboxRawData({
           version: 2,
@@ -766,14 +768,14 @@ export class LitterboxVisitTracker {
   }
 
   /**
-   * The box's counters and deposits as `LitterboxController.getSignals` reads
-   * them, captured at visit start so they describe the box at entry and stay
-   * immune to later event edits.
+   * The box's counters, and the deposits and litter age as at the visit's
+   * start, saved with it so later event edits don't change them.
    */
   private async getContextData(
     sessionStart: Date,
+    hasJustEnded: boolean,
   ): Promise<LitterboxRawDataV2Context> {
-    const counters = this.deps.readCounters();
+    const counters = hasJustEnded ? this.deps.readCounters() : {};
 
     // The deep_clean_timer sensor is a countdown against an arbitrary,
     // user-adjustable preset; litter age comes from the event log instead.
@@ -781,6 +783,7 @@ export class LitterboxVisitTracker {
       .selectFrom('event')
       .select(({ fn }) => [fn.max('timestamp').as('last_deep_clean_at')])
       .where('device_id', '=', this.deviceId)
+      .where('timestamp', '<=', sessionStart)
       .where('type', '=', 'litterbox_maintenance')
       .where(sql`json_extract(data, '$.maintenance_type')`, 'in', [
         'deep_clean',
@@ -802,7 +805,7 @@ export class LitterboxVisitTracker {
     // Mirrors the device-card pip counter; an absent entry is that counter's
     // "no deposits", so it is recorded as 0.
     const deposits = (
-      await getDepositsSinceScoop(this.deps.db, [this.deviceId])
+      await getDepositsSinceScoop(this.deps.db, [this.deviceId], sessionStart)
     ).get(this.deviceId);
     const pips = deposits?.pips ?? [];
     const urinationsSinceScoop = pips.filter(
@@ -829,6 +832,13 @@ export class LitterboxVisitTracker {
  */
 function frameStartMs(trailer: DecodedLitterboxVisitFrame['trailer']): number {
   return (trailer.ended - trailer.duration) * 1000;
+}
+
+function justEnded({
+  clock_valid,
+  ended,
+}: DecodedLitterboxVisitFrame['trailer']): boolean {
+  return clock_valid && Date.now() - ended * 1000 <= JUST_ENDED_MS;
 }
 
 type TimeCertainty = Pick<LitterboxUseEventData, 'time_uncertain'>;

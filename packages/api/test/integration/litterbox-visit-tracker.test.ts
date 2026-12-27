@@ -13,6 +13,7 @@ import {
 import { recordIdentification } from '../../src/services/recognition/identification.ts';
 import {
   insertDevice,
+  insertLitterboxEvent,
   insertPet,
   insertProviderAccount,
   insertWeightMeasurementEvent,
@@ -477,9 +478,82 @@ describe('LitterboxVisitTracker', () => {
 
     const raw = decodeLitterboxRawData(visit.raw_data!);
     assert.equal(raw?.version, 3);
-    assert.equal(raw?.context.wasteWeight, 55);
     assert.equal(raw?.deviceVisit?.trailer.id, VISIT_ID);
     assert.equal(raw?.weights.length, weights.length);
+  });
+
+  describe('the state of the litter saved with a visit', () => {
+    const DAY_S = 86_400;
+    const nowS = () => Math.floor(Date.now() / 1000);
+    /** Records a visit that ended `agoS` ago and returns what was saved with it. */
+    const contextOf = async (agoS: number, clock_valid = true) => {
+      const ended = nowS() - agoS;
+      const { bytes, frame } = frameFor(weights, {
+        id: ended,
+        ended,
+        clock_valid,
+      });
+      assert.equal(await tracker.ingestFrame(frame, bytes), 'recorded_visit');
+      const raws = (await deviceEvents()).flatMap(({ raw_data }) => {
+        const raw = raw_data && decodeLitterboxRawData(raw_data);
+        return raw && raw.deviceVisit?.trailer.id === ended ? [raw] : [];
+      });
+      assert.equal(raws.length, 1);
+      return raws[0].context;
+    };
+    const maintenance = (
+      maintenance_type: 'scoop' | 'deep_clean',
+      atS: number,
+    ) =>
+      ctx.db
+        .insertInto('event')
+        .values({
+          pet_id: null,
+          device_id: deviceId,
+          parent_event_id: null,
+          timestamp: new Date(atS * 1000),
+          recorded_at: new Date(),
+          data: { type: 'litterbox_maintenance', maintenance_type },
+          raw_data: null,
+          human_reviewed: false,
+        })
+        .execute();
+
+    it('has what the box says now when the visit has just ended', async () => {
+      const context = await contextOf(10);
+      assert.equal(context.wasteWeight, 55);
+      assert.equal(context.visitsSinceScoop, 2);
+    });
+
+    it('has nothing the box says now when the visit arrives late or undated', async () => {
+      for (const context of [
+        await contextOf(3600),
+        await contextOf(10, false),
+      ]) {
+        assert.equal(context.wasteWeight, undefined);
+        assert.equal(context.visitsSinceScoop, undefined);
+      }
+    });
+
+    it('does not count what happened after a visit that arrives late', async () => {
+      await insertLitterboxEvent(ctx.db, {
+        pet_id: petId,
+        device_id: deviceId,
+        timestamp: new Date((nowS() - 7200) * 1000),
+      });
+      await maintenance('deep_clean', nowS() - 3 * DAY_S);
+      await maintenance('scoop', nowS() - 1800);
+      await maintenance('deep_clean', nowS() - 1700);
+      await insertLitterboxEvent(ctx.db, {
+        pet_id: petId,
+        device_id: deviceId,
+        timestamp: new Date((nowS() - 600) * 1000),
+      });
+
+      const context = await contextOf(3600);
+      assert.equal(context.urinationsSinceScoop, 1);
+      assert.equal(context.daysSinceDeepClean, 2);
+    });
   });
 
   it('records the visit from a record alone, with no native session', async () => {
