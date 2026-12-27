@@ -32,6 +32,7 @@ const DIRECT = {
   encryptionKey: 'not-a-real-key',
   nodeName: 'litterbox',
   wasteThresholdG: 240,
+  visit_annotation_enabled: true,
 };
 
 describe('moving a litter box between its two connections', () => {
@@ -116,7 +117,12 @@ describe('moving a litter box between its two connections', () => {
       ...withoutUpdate(before),
       provider_account_id: mqtt,
       external_id: 'litterbox',
-      config: { node: 'litterbox', power: 'mains', wasteThresholdG: 240 },
+      config: {
+        node: 'litterbox',
+        power: 'mains',
+        wasteThresholdG: 240,
+        visit_annotation_enabled: true,
+      },
     });
     assert.deepEqual(await everythingElse(), others);
   });
@@ -141,13 +147,23 @@ describe('moving a litter box between its two connections', () => {
       name: 'Hall',
       enabled: 0,
       last_seen: 1_798_000_000_000,
-      config: { node: 'litterbox', power: 'mains', wasteThresholdG: 300 },
+      config: {
+        node: 'litterbox',
+        power: 'mains',
+        wasteThresholdG: 300,
+        visit_annotation_enabled: false,
+      },
     });
     await back();
     const { name, enabled, last_seen, config } = await row();
     assert.deepEqual(
       [name, enabled, last_seen, config],
-      ['Hall', 0, 1_798_000_000_000, { ...DIRECT, wasteThresholdG: 300 }],
+      [
+        'Hall',
+        0,
+        1_798_000_000_000,
+        { ...DIRECT, wasteThresholdG: 300, visit_annotation_enabled: false },
+      ],
     );
 
     await toMqtt();

@@ -16,9 +16,16 @@ const APP_RUNS_MS = 10 * 60_000;
 
 const DirectConfigSchema = Type.Object({
   nodeName: Type.String(),
-  wasteThresholdG: Type.Optional(Type.Number()),
   litterFullKg: Type.Optional(Type.Number()),
 });
+
+/** What is set in the app and not part of a connection: it goes along both ways. */
+function appSettingsIn(config: Device['config']) {
+  return {
+    wasteThresholdG: config?.wasteThresholdG,
+    visit_annotation_enabled: config?.visit_annotation_enabled,
+  };
+}
 
 /** The connection a box had. Holds its encryption key: never print it. */
 const SavedConnectionSchema = Type.Object({
@@ -162,9 +169,7 @@ export async function moveToMqtt(
       config: {
         node,
         power: 'mains',
-        ...(direct.wasteThresholdG !== undefined && {
-          wasteThresholdG: direct.wasteThresholdG,
-        }),
+        ...appSettingsIn(box.config),
       },
     });
   } catch (error) {
@@ -247,10 +252,10 @@ export async function moveBack(
   await connect(db, deviceId, {
     provider_account_id: account.id,
     external_id: saved.external_id,
-    // An undefined limit is left out of the stored JSON.
+    // A setting removed since comes back undefined, which the stored JSON leaves out.
     config: {
       ...saved.config,
-      wasteThresholdG: box.config?.wasteThresholdG,
+      ...appSettingsIn(box.config),
     },
   });
   await unlink(savedIn);
