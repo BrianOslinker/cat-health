@@ -21,7 +21,7 @@ them or the wording.
 | [Goal weight and weight loss](#goal-weight-and-weight-loss)   | Overview, the weight card                                                                          |
 | [Admit when the data is poor](#admit-when-the-data-is-poor)   | [Devices, with the unsteady scale](https://brianoslinker.github.io/cat-health/devices?scene=scale) |
 | [Food in grams a day](#food-in-grams-a-day)                   | Health                                                                                             |
-| [Rules for each box and cat](#rules-for-each-box-and-cat)     | A box, Settings, Visit rules                                                                       |
+| [Rules for each box and cat](#rules-for-each-box-and-cat)     | Settings, a cat, Visit classification                                                              |
 | [Battery boxes that sleep](#battery-boxes-that-sleep)         | Devices, Bedroom box                                                                               |
 
 ## Say what changed
@@ -53,7 +53,8 @@ folded: "Litter boxes: Working" opens by itself when one is offline or faulty.
 - Visits that left almost nothing are drawn as dashed circles and not counted as pees.
 - It marks a long time without a pee: longer than any gap of hers in the last 4 weeks, never under 48 hours, always by 72.
 - A visit without a cat is listed with a button to choose one, because it makes somebody's count too low.
-- **Please check** marks a visit where the cat held still long enough to count, but nothing was weighed.
+- **Please check** marks a visit where the cat held still long enough to count, but nothing was weighed. It also marks close calls
+  between pee and poop, for a cat judged by the experimental method [below](#rules-for-each-box-and-cat).
 - **Daily pee amount** is an experiment, folded away: the average of the last seven full days in mL and mL per kg, beside her own usual. It
   says "at least" when a pee had no amount or no cat, and never warns.
 
@@ -103,16 +104,23 @@ Code: [`mainFood.ts`](../../packages/api/src/services/nutrition/mainFood.ts)
 
 ## Rules for each box and cat
 
-![Litter box rules, with a preview button and a switch to re-score past visits](images/rules.png)
+![Biscuit's visit classification: a method, what counts as a squat, and past visits](images/rules.png)
 
-One of my cats doesn't fit "still is a pee, moving is a poop": she wobbles when she pees. So each cat can be judged by wobble or by
-how long she holds still, and each box has its own limits.
+One of my cats doesn't fit "still is a pee, moving is a poop": she wobbles when she pees. So each cat has a page of its own, **Visit
+classification**, that holds for every box. Each box keeps its own limits under **Visit rules**.
 
-- **Preview changes** shows which past visits would change before you save. (Not in the demo, it needs the server.)
+- **Wobble:** steady is a pee, moving is a poop. The standard.
+- **Length:** short is a pee, long is a poop.
+- **Length + movement ratio** is an experiment: it weighs the length together with how much of the movement is slow rather than fast. I
+  fitted it on 58 visits of one difficult cat, most of them labelled by the length rule and not by a person, so it is unlikely to suit
+  another cat. Its close calls are marked **Please check**: squats of 8 to 13 seconds, or where length alone says otherwise.
+- **Try on past visits** shows which visits would change before you save. (Not in the demo, it needs the server.)
 - Past visits can be re-scored. Visits a person has reviewed are left alone.
 - Each result stores the rules that made it.
 
 Code: [`analyzeVisit.ts`](../../packages/api/src/services/litterbox/analyzeVisit.ts),
+[`slowSway.ts`](../../packages/api/src/services/litterbox/slowSway.ts),
+[`visitCheck.ts`](../../packages/shared/src/visitCheck.ts),
 [`previewLitterboxRules.ts`](../../packages/api/src/services/litterbox/previewLitterboxRules.ts)
 
 ## Battery boxes that sleep
@@ -133,10 +141,13 @@ My second box runs on a battery and sleeps between visits, so it talks MQTT inst
   weight, but not over one set by hand since her last visit. This hasn't had to send anything on my boxes yet.
 - Its Settings can also hold a firmware file until the box wakes up to fetch it, and ask the box to stay awake for a while. The file
   isn't signed, so keep this on a network you trust.
+- A box that stays connected can use MQTT too, with the same pages and nothing to wait for. **This part is only tested against a
+  pretend box so far:** my mains box still uses the ESPHome API.
 
 ![A battery box's settings: a change that waits for the next check-in](images/battery-settings.png)
 
 Code: [`boxOrders.ts`](../../packages/api/src/services/litterbox/boxOrders.ts),
+[`ConnectedLitterboxController.ts`](../../packages/api/src/services/devices/providers/mqtt/ConnectedLitterboxController.ts),
 [`wakeTotals.ts`](../../packages/api/src/services/battery/wakeTotals.ts),
 [`catWeightSync.ts`](../../packages/api/src/services/litterbox/catWeightSync.ts)
 
