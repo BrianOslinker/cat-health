@@ -153,6 +153,15 @@ describe('DeviceCard', () => {
     assert.match(card().textContent ?? '', /Sure Petcare/);
   });
 
+  it('ends its header with an arrow, which a screen reader skips', async () => {
+    await renderCard();
+
+    const arrow = card().querySelector('.device-card-head > :last-child');
+    assert.ok(arrow);
+    assert.ok(arrow.classList.contains('device-card-arrow'));
+    assert.equal(arrow.getAttribute('aria-hidden'), 'true');
+  });
+
   it('names the maker and the model under the device name', async () => {
     await renderCard({
       provider: 'petlibro',

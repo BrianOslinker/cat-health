@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { ChevronRight } from 'lucide-react';
 import {
   DEVICE_SIGNAL_KEYS,
   scoreDeviceSignal,
@@ -138,6 +139,11 @@ const DeviceCard: React.FC<DeviceCardProps> = ({
             label={t(`devices.attention.${attention}`)}
           />
         ) : null}
+        <ChevronRight
+          className="device-card-arrow"
+          size={18}
+          aria-hidden="true"
+        />
       </div>
 
       <div className="device-card-body">

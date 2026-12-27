@@ -133,6 +133,13 @@
     }
   }
 
+  /* Pulled in, so it costs a long name as little width as it can. */
+  .device-card-arrow {
+    flex: none;
+    margin-inline: calc(-1 * var(--space-2xs));
+    color: var(--color-text-light);
+  }
+
   .device-card-body {
     flex: 1;
     display: flex;
