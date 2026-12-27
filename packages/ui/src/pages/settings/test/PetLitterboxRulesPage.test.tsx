@@ -192,15 +192,14 @@ describe('PetLitterboxRulesPage', () => {
     );
   });
 
-  it('advises against the sway method for other cats until it is chosen', async () => {
+  it('says the movement ratio was tuned for one cat, chosen or not', async () => {
     const user = userEvent.setup();
     await renderPage();
-    assert.ok(screen.getByText(/Not advised for other cats/));
+    assert.ok(screen.getByText(/tuned for one particularly difficult cat/));
 
     await user.click(rule(/^Length \+ movement ratio/));
 
-    assert.equal(screen.queryByText(/Not advised for other cats/), null);
-    assert.ok(screen.getByText(/based on one cat's visits/));
+    assert.ok(screen.getByText(/tuned for one particularly difficult cat/));
   });
 
   it('says nothing of the litter boxes and their limits', async () => {

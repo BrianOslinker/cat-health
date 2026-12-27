@@ -76,13 +76,6 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
       : t('litterbox_rules.standard_time');
   };
 
-  const methodHelp = (choice: RuleChoice) => {
-    const help = t(`litterbox_rules.rule_help_${choice}`);
-    return choice === 'duration_sway' && rule !== choice
-      ? `${help} ${t('litterbox_rules.sway_other_cats')}`
-      : help;
-  };
-
   return (
     <LitterboxRulesForm
       form={form}
@@ -126,7 +119,7 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
                   <CardListContent
                     className="rules-choice"
                     title={t(`litterbox_rules.rule_option_${choice}`)}
-                    description={methodHelp(choice)}
+                    description={t(`litterbox_rules.rule_help_${choice}`)}
                   />
                 </CardListItem>
               ))}
