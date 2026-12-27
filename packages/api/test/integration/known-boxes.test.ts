@@ -69,6 +69,12 @@ describe('a litter box already added over its other connection', () => {
     ]);
   });
 
+  it('is no reason to hide a box of the same name on another broker', async () => {
+    await add(mqtt, { node: 'litterbox' });
+    const { id } = await insertProviderAccount(ctx.db, { provider: 'mqtt' });
+    assert.deepEqual(await offered(id, [overMqtt('litterbox')]), ['litterbox']);
+  });
+
   it('hides nothing but litter boxes', async () => {
     await add(esphome, { nodeName: 'fountain' }, 'water_fountain');
     await add(esphome, {});

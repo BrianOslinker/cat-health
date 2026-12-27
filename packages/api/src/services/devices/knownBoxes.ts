@@ -22,9 +22,19 @@ export async function withoutKnownBoxes(
 ): Promise<DiscoveredDevice[]> {
   const elsewhere = await db
     .selectFrom('device')
-    .select('config')
-    .where('type', '=', 'litterbox')
-    .where('provider_account_id', '!=', accountId)
+    .innerJoin(
+      'provider_account',
+      'provider_account.id',
+      'device.provider_account_id',
+    )
+    .select('device.config')
+    .where('device.type', '=', 'litterbox')
+    .where('provider_account.provider', '!=', (eb) =>
+      eb
+        .selectFrom('provider_account as asking')
+        .select('asking.provider')
+        .where('asking.id', '=', accountId),
+    )
     .execute();
   const known = new Set(
     elsewhere.flatMap(({ config }) => {
