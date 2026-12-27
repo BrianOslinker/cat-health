@@ -1114,7 +1114,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params;
-      const { after } = request.query;
+      const { after, pet_id: petId } = request.query;
 
       const device = await db
         .selectFrom('device')
@@ -1127,7 +1127,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       // All or nothing: half a re-score would leave history judged two ways.
       return db
         .transaction()
-        .execute((trx) => reidentifyLitterboxVisits(trx, id, afterDate));
+        .execute((trx) => reidentifyLitterboxVisits(trx, id, afterDate, petId));
     },
   );
 

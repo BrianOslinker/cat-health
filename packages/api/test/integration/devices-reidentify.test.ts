@@ -194,6 +194,29 @@ describe('devices API litterbox reidentify', () => {
     return visit;
   };
 
+  it("re-scores only one pet's visits when asked to", async () => {
+    const insert = (pet_id: number, hour: number, catGrams: number) => {
+      const at = new Date(Date.UTC(2026, 4, 1, hour));
+      return insertLitterboxEvent(ctx.db, {
+        pet_id,
+        device_id: deviceId,
+        timestamp: at,
+        elimination_type: 'unknown',
+        raw_data: visitBlob(at, catGrams),
+      });
+    };
+    const light = await insert(lightPetId, 12, 3500);
+    const heavy = await insert(heavyPetId, 13, 5200);
+
+    const { processed } = await reidentify(`?pet_id=${lightPetId}`);
+
+    assert.equal(processed, 1);
+    const typeOf = async (id: number) =>
+      litterboxData(await readVisit(id)).elimination_type;
+    assert.notEqual(await typeOf(light.id), 'unknown');
+    assert.equal(await typeOf(heavy.id), 'unknown');
+  });
+
   it('reassigns a misidentified visit to the cat its weight matches', async () => {
     const at = new Date('2026-05-01T12:00:00.000Z');
     const visit = await insertLitterboxEvent(ctx.db, {

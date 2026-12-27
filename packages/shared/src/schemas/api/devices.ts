@@ -391,6 +391,8 @@ export type PostDeviceTestIdentifyResponseDTO = Static<
 
 export const ReidentifyLitterboxVisitsQuerySchema = Type.Object({
   after: Type.Optional(Type.String({ format: 'date-time' })),
+  /** Only the visits now put down to this pet. */
+  pet_id: Type.Optional(Type.Integer()),
 });
 export type ReidentifyLitterboxVisitsQueryDTO = Static<
   typeof ReidentifyLitterboxVisitsQuerySchema

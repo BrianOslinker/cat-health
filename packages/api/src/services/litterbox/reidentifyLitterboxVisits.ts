@@ -288,12 +288,14 @@ async function rescoreVisit(
  * Judges a device's past visits again by the rules saved now, oldest first:
  * each visit's cat weights come from the ones before it. Reads and writes only
  * through `db` and opens no transaction: a caller passes one, to have the
- * re-score land whole or to roll it all back.
+ * re-score land whole or to roll it all back. With `petId`, only the visits now
+ * put down to that pet.
  */
 export async function reidentifyLitterboxVisits(
   db: Kysely<Database>,
   deviceId: number,
   after: Date,
+  petId?: number,
 ): Promise<RescoreResult> {
   const rules = await getLitterboxRules(db, deviceId);
   const visits = await db
@@ -303,6 +305,7 @@ export async function reidentifyLitterboxVisits(
     .where('parent_event_id', 'is', null)
     .where('type', '=', 'litterbox_use')
     .where('timestamp', '>', after)
+    .$if(petId !== undefined, (qb) => qb.where('pet_id', '=', petId!))
     .orderBy('timestamp', 'asc')
     .execute();
 
