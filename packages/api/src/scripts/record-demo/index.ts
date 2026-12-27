@@ -204,6 +204,7 @@ await recordZoned('/pets/weight-status');
 for (const id of [household.biscuit, household.pepper]) {
   await record(`/pets/${id}`);
   await recordZoned(`/pets/${id}/dietary-needs`);
+  await record(`/pets/${id}/litterbox-rules`);
   await recordZoned(`/pets/${id}/litter-summary`);
   for (const days of ['?days=30', '?days=90', '']) {
     await recordZoned(`/pets/${id}/weigh-ins${days}`);
