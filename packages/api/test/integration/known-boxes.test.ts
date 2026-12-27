@@ -32,6 +32,7 @@ describe('a litter box already added over its other connection', () => {
   const add = (accountId: number, config: object, type = 'litterbox') =>
     insertDevice(ctx.db, {
       provider_account_id: accountId,
+      external_id: JSON.stringify(config),
       type: type as 'litterbox',
       config: { ...config },
     });
