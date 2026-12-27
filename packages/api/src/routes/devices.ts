@@ -66,6 +66,7 @@ import type {
   LitterboxRulesDTO,
   ProviderAccountDTO,
 } from 'shared';
+import { withoutKnownBoxes } from '../services/devices/knownBoxes.ts';
 import {
   keepStoredSecrets,
   withoutRemovedSecrets,
@@ -870,8 +871,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw new Error('Account manager not found');
       }
 
-      const devices = await manager.discoverDevices();
-      return devices;
+      return withoutKnownBoxes(db, id, await manager.discoverDevices());
     },
   );
 

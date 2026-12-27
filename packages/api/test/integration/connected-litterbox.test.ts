@@ -286,9 +286,7 @@ describe('litter box that stays connected over MQTT', () => {
       await startApp();
       await say('stats', checkIn());
       await say('status', 'offline');
-      await integrationManager
-        .getAccountManager(accountId)
-        ?.invalidateDeviceController(deviceId);
+      await integrationManager.invalidateDeviceController(deviceId);
       await box();
       assert.deepEqual(await statuses(), ['offline', 'offline']);
     });
@@ -506,6 +504,12 @@ describe('litter box that stays connected over MQTT', () => {
       true,
     );
     broker.publish('cathealth/new/stats', checkIn({ project: 'new' }), true);
+    broker.publish('cathealth/direct/stats', checkIn(), true);
+    const { id: esphome } = await insertProviderAccount(ctx.db);
+    await insertDevice(ctx.db, {
+      provider_account_id: esphome,
+      config: { host: '192.168.1.50', nodeName: 'direct' },
+    });
     const app = await createTestApp(ctx, { integrationManager });
     const res = await app.inject({
       method: 'GET',
@@ -519,5 +523,6 @@ describe('litter box that stays connected over MQTT', () => {
     );
     assert.deepEqual(configs.get('new'), { node: 'new', power: 'mains' });
     assert.deepEqual(configs.get('other'), { node: 'other' });
+    assert.equal(configs.has('direct'), false);
   });
 });
