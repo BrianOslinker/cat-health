@@ -1158,7 +1158,14 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       message,
     });
 
-    const problem = litterboxRulesProblem(rules);
+    // Pets left out keep their saved rules, which must fit the new box too.
+    const saved = (await getLitterboxRules(db, null)).pets.filter(
+      ({ pet_id }) => !rules.pets.some((pet) => pet.pet_id === pet_id),
+    );
+    const problem = litterboxRulesProblem({
+      box: rules.box,
+      pets: [...rules.pets, ...saved],
+    });
     if (problem) {
       const owner = problem.pet_id === null ? 'box' : `pet ${problem.pet_id}`;
       return refusal(

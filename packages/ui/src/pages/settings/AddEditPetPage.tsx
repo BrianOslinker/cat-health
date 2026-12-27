@@ -16,6 +16,7 @@ import {
   useUploadPetAvatar,
   useDeletePetAvatar,
 } from '@/hooks/queries/petQueries';
+import { PetLitterboxRulesLink } from './components/PetLitterboxRulesLink';
 import { SettingsFormPage } from '@/components/ui/SettingsFormPage';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
 import './AddEditPetPage.css';
@@ -122,6 +123,7 @@ const AddEditPetPage: React.FC = () => {
             : undefined
         }
         onDelete={isEditing ? handleDelete : undefined}
+        links={isEditing ? <PetLitterboxRulesLink petId={petId} /> : undefined}
         error={submitError}
         isSubmitting={
           createPetMutation.isPending ||

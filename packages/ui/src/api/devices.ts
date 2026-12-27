@@ -28,6 +28,7 @@ import type {
   LiveFeedSessionDTO,
   PostLiveFeedSignalBodyDTO,
   PostLiveFeedSignalResponseDTO,
+  LitterboxBoxRules,
   LitterboxRulesDTO,
   LitterboxRulesPreviewDTO,
   GetBatteryHistoryResponseDTO,
@@ -328,24 +329,30 @@ export async function getLitterboxRules(deviceId: number) {
   return data;
 }
 
+/** The pets' own rules are saved with each pet, so none are sent. */
+const boxRulesBody = (box: LitterboxBoxRules): LitterboxRulesDTO => ({
+  box,
+  pets: [],
+});
+
 export async function saveLitterboxRules(
   deviceId: number,
-  rules: LitterboxRulesDTO,
+  box: LitterboxBoxRules,
 ) {
   const { data } = await apiClient.put<LitterboxRulesDTO>(
     `/devices/${deviceId}/litterbox-rules`,
-    rules,
+    boxRulesBody(box),
   );
   return data;
 }
 
 export async function previewLitterboxRules(
   deviceId: number,
-  rules: LitterboxRulesDTO,
+  box: LitterboxBoxRules,
 ) {
   const { data } = await apiClient.post<LitterboxRulesPreviewDTO>(
     `/devices/${deviceId}/litterbox-rules/preview`,
-    rules,
+    boxRulesBody(box),
   );
   return data;
 }

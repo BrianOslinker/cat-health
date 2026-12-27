@@ -25,6 +25,7 @@ import DevicesPage from './pages/settings/devices/DevicesPage';
 import AddEditFoodPage from './pages/settings/AddEditFoodPage.tsx';
 import DeviceSettingsRedirect from './pages/settings/devices/DeviceSettingsRedirect.tsx';
 import LitterboxRulesPage from './pages/settings/LitterboxRulesPage.tsx';
+import PetLitterboxRulesPage from './pages/settings/PetLitterboxRulesPage.tsx';
 
 import { removeSignInParamFromAddress } from './lib/expiredSignIn';
 import { petSelectorRouteHandle } from './router/routeHandle';
@@ -62,6 +63,10 @@ const router = createBrowserRouter(
         { path: '/settings/language-region', element: <LanguageRegionPage /> },
         { path: '/settings/pets/new', element: <AddEditPetPage /> },
         { path: '/settings/pets/:id', element: <AddEditPetPage /> },
+        {
+          path: '/settings/pets/:id/litterbox-rules',
+          element: <PetLitterboxRulesPage />,
+        },
         { path: '/settings/providers', element: <ProvidersPage /> },
         {
           path: '/settings/providers/new',

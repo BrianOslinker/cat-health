@@ -111,7 +111,8 @@ recognised and ignored. The visit is stored as `raw_data` v3 (the frame
 untouched behind the server's context block) with the device's verdict on
 `data.device_verdict`; the server's own analyzer still decides the
 canonical fields, by the rules saved in the app for that box and each cat
-(the _Litter box rules_ page), not by the `config` in the trailer. Box
+(the box's _Visit rules_ page and each cat's _Pee or poop_ page), not by
+the `config` in the trailer. Box
 verdicts become `litterbox_maintenance` events (`scoop`, `deep_clean`,
 `top_up`, `lifted`; a top-up is stored as `litter_addition`); a record
 whose `continued` flag is set carries the waste of the visit it continues.
@@ -161,7 +162,7 @@ sends as it connects and the `offline` of its last will, which are QoS 0.
 | `cmd/echo`        | box to box    | no       | A token the box sends itself                                                                |
 
 There is no native session, so a visit is scored from its record alone. The
-rules of _Litter box rules_ apply as they do to any other box.
+rules saved in the app apply as they do to any other box.
 
 ### Check-in
 

@@ -13,6 +13,7 @@ import type { Kysely } from 'kysely';
 
 import type { Database } from './database/index.ts';
 import { getMediaPath } from './mediaPaths.ts';
+import petLitterboxRulesRoutes from './routes/petLitterboxRules.ts';
 import petRoutes from './routes/pets.ts';
 import dietaryNeedsRoutes from './routes/dietaryNeeds.ts';
 import { weightStatusRoutes } from './routes/weightStatus.ts';
@@ -195,6 +196,7 @@ export async function buildApp({
 
   await fastify.register(petRoutes, { prefix: '/api/pets' });
   await fastify.register(dietaryNeedsRoutes, { prefix: '/api/pets' });
+  await fastify.register(petLitterboxRulesRoutes, { prefix: '/api/pets' });
   await fastify.register(weightStatusRoutes, { prefix: '/api/pets' });
   await fastify.register(litterSummaryRoutes, { prefix: '/api/pets' });
   await fastify.register(fountainRoutes, { prefix: '/api/fountain' });

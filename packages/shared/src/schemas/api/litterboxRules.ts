@@ -101,6 +101,13 @@ export const LitterboxRulesDTOSchema = Type.Object({
 });
 export type LitterboxRulesDTO = Static<typeof LitterboxRulesDTOSchema>;
 
+/** One pet's rules, with those of every box that judges by them. */
+export const PetLitterboxRulesDTOSchema = Type.Object({
+  rules: LitterboxPetRulesSchema,
+  boxes: Type.Array(LitterboxBoxRulesSchema),
+});
+export type PetLitterboxRulesDTO = Static<typeof PetLitterboxRulesDTOSchema>;
+
 export type LitterboxRulesProblem = {
   field: 'min_still_with_waste_s' | 'longest_pee_s';
   pet_id: number | null;
@@ -120,17 +127,25 @@ export function litterboxRulesProblem(
   }
 
   for (const pet of rules.pets) {
-    const minStill = pet.min_still_s ?? box.min_still_s;
-    const minStillWithWaste =
-      pet.min_still_with_waste_s ?? box.min_still_with_waste_s;
-    if (minStillWithWaste > minStill) {
-      return { field: 'min_still_with_waste_s', pet_id: pet.pet_id };
-    }
-    if (pet.rule === 'duration' && pet.longest_pee_s < minStillWithWaste) {
-      return { field: 'longest_pee_s', pet_id: pet.pet_id };
-    }
+    const field = petRulesProblem(pet, box);
+    if (field !== null) return { field, pet_id: pet.pet_id };
   }
 
+  return null;
+}
+
+/** The first of a pet's fields that `box` contradicts, or null. */
+export function petRulesProblem(
+  pet: LitterboxPetRules,
+  box: LitterboxBoxRules,
+): LitterboxRulesProblem['field'] | null {
+  const minStill = pet.min_still_s ?? box.min_still_s;
+  const minStillWithWaste =
+    pet.min_still_with_waste_s ?? box.min_still_with_waste_s;
+  if (minStillWithWaste > minStill) return 'min_still_with_waste_s';
+  if (pet.rule === 'duration' && pet.longest_pee_s < minStillWithWaste) {
+    return 'longest_pee_s';
+  }
   return null;
 }
 

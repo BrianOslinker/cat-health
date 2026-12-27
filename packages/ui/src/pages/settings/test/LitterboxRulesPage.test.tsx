@@ -201,13 +201,19 @@ async function retype(
 }
 
 describe('LitterboxRulesPage', () => {
-  it('shows the saved box values and one group per cat', async () => {
+  it('shows the saved box values, and each cat as a link to its rule', async () => {
     await renderRulesPage();
 
     assert.equal(field('This box', 'Minimum still').value, '7');
     assert.equal(field('This box', 'Most movement').value, '');
-    assert.equal(field('Light cat', 'Minimum still').placeholder, '7');
-    assert.ok(group('Heavy cat').getByRole('radio', { name: 'Wobble' }));
+    const links = group('Pee or poop').getAllByRole<HTMLAnchorElement>('link');
+    assert.deepEqual(
+      links.map((link) => [link.textContent, link.getAttribute('href')]),
+      [
+        ['Light catWobble', '/settings/pets/1/litterbox-rules'],
+        ['Heavy catWobble', '/settings/pets/2/litterbox-rules'],
+      ],
+    );
     assert.equal(saveButton().disabled, true);
   });
 
@@ -219,12 +225,10 @@ describe('LitterboxRulesPage', () => {
         "Wobble is how much the weight moves while the cat is still: a steady cat is peeing, a moving one is pooping. Still moments shorter than the minimum don't count, and two that are closer together than the merge gap count as one.",
       ),
     );
-    const catNote = screen.getByText(
-      "Cat rules apply to every litter box. An empty time uses this box's value. Duration calls a squat up to the longest pee a pee. With sway also counts how slowly the cat sways, and uses the longest pee only for squats too short to measure it.",
-    );
-    assert.equal(
-      catNote.nextElementSibling,
-      screen.getByRole('region', { name: 'Light cat' }),
+    assert.ok(
+      group('Pee or poop').getByText(
+        "Set for each cat, for every litter box. An empty time there uses this box's value.",
+      ),
     );
     assert.equal(field('This box', 'Most movement').placeholder, 'No limit');
     assert.ok(
@@ -246,78 +250,6 @@ describe('LitterboxRulesPage', () => {
     );
   });
 
-  it('forgets unreadable text in a field the new rules hide', async () => {
-    const duration = {
-      ...RULES,
-      pets: [{ ...RULES.pets[0], rule: 'duration' as const }, RULES.pets[1]],
-    };
-    const { client } = await renderRulesPage({ rules: duration });
-    const input = field('Light cat', 'Longest pee');
-    Object.defineProperty(input, 'validity', {
-      get: () => ({ badInput: true }),
-    });
-    fireEvent.input(input, { target: { value: '' } });
-    assert.equal(saveButton().disabled, true);
-
-    client.setQueryData(['litterboxRules', 5], RULES);
-
-    await waitFor(() =>
-      assert.equal(group('Light cat').queryByLabelText('Longest pee'), null),
-    );
-    assert.equal(button('Preview changes').disabled, false);
-    /* Nothing is left that differs from what is saved. */
-    assert.equal(saveButton().disabled, true);
-  });
-
-  it('reveals "Longest pee" when a cat is set to Duration', async () => {
-    const user = userEvent.setup();
-    await renderRulesPage();
-    assert.equal(group('Light cat').queryByLabelText('Longest pee'), null);
-
-    await user.click(
-      group('Light cat').getByRole('radio', { name: 'Duration' }),
-    );
-
-    assert.equal(field('Light cat', 'Longest pee').value, '10');
-    assert.equal(group('Heavy cat').queryByLabelText('Longest pee'), null);
-  });
-
-  it('saves "With sway" as duration and keeps the longest pee', async () => {
-    const user = userEvent.setup();
-    await renderRulesPage();
-
-    await user.click(
-      group('Light cat').getByRole('radio', { name: 'With sway' }),
-    );
-    assert.equal(field('Light cat', 'Longest pee').value, '10');
-    await user.click(button('Preview changes'));
-    await screen.findByText('1 of 190 visits would change');
-
-    const { pets } = requests[0].data as typeof RULES;
-    assert.deepEqual(pets, [
-      { ...RULES.pets[0], rule: 'duration', with_sway: true },
-      RULES.pets[1],
-    ]);
-  });
-
-  it('shows a saved "With sway", and drops it for Duration', async () => {
-    const user = userEvent.setup();
-    const saved = { ...RULES.pets[0], rule: 'duration' as const };
-    await renderRulesPage({
-      rules: { ...RULES, pets: [{ ...saved, with_sway: true }, RULES.pets[1]] },
-    });
-    const radio = (name: string) =>
-      group('Light cat').getByRole('radio', { name });
-    assert.equal(radio('With sway').getAttribute('aria-checked'), 'true');
-
-    await user.click(radio('Duration'));
-    await user.click(button('Preview changes'));
-    await screen.findByText('1 of 190 visits would change');
-
-    const { pets } = requests[0].data as typeof RULES;
-    assert.deepEqual(pets[0], saved);
-  });
-
   it('previews the unsaved values and lists what would change', async () => {
     const user = userEvent.setup();
     await renderRulesPage();
@@ -334,7 +266,7 @@ describe('LitterboxRulesPage', () => {
       {
         method: 'POST',
         url: '/devices/5/litterbox-rules/preview',
-        data: { ...RULES, box: { ...RULES.box, merge_gap_s: 3 } },
+        data: { box: { ...RULES.box, merge_gap_s: 3 }, pets: [] },
       },
     ]);
   });
@@ -445,8 +377,8 @@ describe('LitterboxRulesPage', () => {
       pets: [RULES.pets[0], { ...RULES.pets[1], pet_id: 3 }],
     });
 
-    await screen.findByRole('region', { name: 'New cat' });
-    assert.equal(screen.queryByRole('region', { name: 'Heavy cat' }), null);
+    await screen.findByRole('link', { name: /New cat/ });
+    assert.equal(screen.queryByRole('link', { name: /Heavy cat/ }), null);
     assert.equal(field('This box', 'Merge gap').value, '3');
     assert.equal(field('This box', 'Wobble threshold').value, '6');
     assert.equal(screen.queryByText('1 of 190 visits would change'), null);
@@ -541,7 +473,7 @@ describe('LitterboxRulesPage', () => {
         max_movement_g: null,
         cat_weight_method: 'steadiest',
       },
-      pets: RULES.pets,
+      pets: [],
     });
   });
 
@@ -567,34 +499,24 @@ describe('LitterboxRulesPage', () => {
     assert.equal(router.state.location.pathname, '/settings/devices');
   });
 
-  it("keeps a closed profile's group once its error is fixed", async () => {
+  it("refuses a box value that a cat's own times don't fit, and lists that cat", async () => {
     const user = userEvent.setup();
     await renderRulesPage({
       pets: [PETS[0], { ...PETS[1], closed_at: '2026-01-01' }],
       rules: {
         ...RULES,
-        pets: [RULES.pets[0], { ...RULES.pets[1], min_still_with_waste_s: 9 }],
+        pets: [RULES.pets[0], { ...RULES.pets[1], min_still_s: 6 }],
       },
     });
-    const input = field('Heavy cat', 'Minimum still if waste left');
+    assert.equal(screen.queryByRole('link', { name: /Heavy cat/ }), null);
 
-    await retype(user, input, '4');
-
-    assert.equal(field('Heavy cat', 'Minimum still if waste left'), input);
-    assert.equal(input.value, '4');
-  });
-
-  it('marks a waste minimum above the plain minimum and blocks both actions', async () => {
-    const user = userEvent.setup();
-    await renderRulesPage();
-
-    await retype(user, field('Heavy cat', 'Minimum still if waste left'), '9');
+    await retype(user, field('This box', 'Minimum still if waste left'), '6.5');
 
     assert.equal(
-      group('Heavy cat').getByRole('alert').textContent,
-      "Can't be longer than the minimum still",
+      group('This box').getByRole('alert').textContent,
+      "Doesn't fit Heavy cat's own times",
     );
-    assert.equal(button('Preview changes').disabled, true);
+    assert.ok(screen.getByRole('link', { name: /Heavy cat/ }));
     assert.equal(saveButton().disabled, true);
   });
 
