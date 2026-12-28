@@ -644,7 +644,10 @@ export async function benchMockEspHomeDevice(
   };
 }
 
-/** Linux routes all of 127.0.0.0/8 to loopback, so an address of its own frees a fixed port. */
+/**
+ * Linux routes all of 127.0.0.0/8 to loopback, so an address of its own frees a
+ * fixed port. macOS has only 127.0.0.1, where parallel runs can collide.
+ */
 async function listenOnOwnLoopbackAddress(
   options: MockDeviceOptions,
   port: number,
@@ -655,11 +658,12 @@ async function listenOnOwnLoopbackAddress(
     try {
       return await MockEspHomeDevice.listen(options, port, host);
     } catch (error) {
-      const inUse =
-        error instanceof Error &&
-        'code' in error &&
-        error.code === 'EADDRINUSE';
-      if (!inUse) throw error;
+      const code =
+        error instanceof Error && 'code' in error ? error.code : undefined;
+      if (code === 'EADDRNOTAVAIL') {
+        return MockEspHomeDevice.listen(options, port);
+      }
+      if (code !== 'EADDRINUSE') throw error;
     }
   }
   throw new Error(`no free loopback address for port ${port}`);
