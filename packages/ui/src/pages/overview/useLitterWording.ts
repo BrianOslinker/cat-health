@@ -186,15 +186,28 @@ export function useLitterWording(petName: string) {
   /** The nearest the app comes to seeing a blocked cat. */
   const smallPeeWarning = ({
     small_pees,
+    small_poops,
+    repeated_strain,
   }: LitterSummaryResponseDTO): LitterWarningWords | null => {
     const now = new Date();
-    const count = small_pees.filter(
-      (timestamp) => differenceInHours(now, timestamp) < SMALL_PEE_HOURS,
-    ).length;
-    return count === 0
+    const recent = (timestamps: string[]) =>
+      timestamps.filter(
+        (timestamp) => differenceInHours(now, timestamp) < SMALL_PEE_HOURS,
+      ).length;
+    const pees = recent(small_pees);
+    const isRepeated = recent(repeated_strain) > 0;
+    /* Said once: the repeated squats are the stronger sign. */
+    const poops = isRepeated ? 0 : recent(small_poops);
+    return pees + poops === 0 && !isRepeated
       ? null
       : {
-          lines: [t('litter_box.small_pees', { count })],
+          lines: [
+            ...(isRepeated ? [t('litter_box.repeated_strain')] : []),
+            ...(pees > 0 ? [t('litter_box.small_pees', { count: pees })] : []),
+            ...(poops > 0
+              ? [t('litter_box.small_poops', { count: poops })]
+              : []),
+          ],
           advice: t('litter_box.small_pees_advice', { pet: petName }),
         };
   };

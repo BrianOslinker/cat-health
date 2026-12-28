@@ -137,11 +137,11 @@ describe('PetLitterboxRulesPage', () => {
     const user = userEvent.setup();
     await renderPage();
     assert.equal(rule(/^Wobble/).checked, true);
-    assert.equal(screen.queryByLabelText('Longest pee'), null);
+    assert.equal(screen.queryByLabelText('Pee/poop cutoff'), null);
 
     await user.click(rule(/^Length(?! \+)/));
 
-    assert.equal(field('Longest pee').value, '10');
+    assert.equal(field('Pee/poop cutoff').value, '10');
   });
 
   it('leaves the longest pee out where sway decides, and keeps its value', async () => {
@@ -149,7 +149,7 @@ describe('PetLitterboxRulesPage', () => {
     await renderPage({ rules: { ...DURATION, longest_pee_s: 12 } });
 
     await user.click(rule(/^Length \+ movement ratio/));
-    assert.equal(screen.queryByLabelText('Longest pee'), null);
+    assert.equal(screen.queryByLabelText('Pee/poop cutoff'), null);
     await user.click(button('Save Changes'));
 
     await waitFor(() => assert.equal(requests.length, 1));
@@ -166,9 +166,9 @@ describe('PetLitterboxRulesPage', () => {
       rules: { ...DURATION, longest_pee_s: 6, with_sway: true },
     });
 
-    await retype(user, field('Longest pee'), '12');
+    await retype(user, field('Pee/poop cutoff'), '12');
 
-    assert.equal(field('Longest pee').value, '12');
+    assert.equal(field('Pee/poop cutoff').value, '12');
   });
 
   it('shows the longest pee beside sway when another time clashes with it', async () => {
@@ -181,11 +181,11 @@ describe('PetLitterboxRulesPage', () => {
         min_still_with_waste_s: 5,
       },
     });
-    assert.equal(screen.queryByLabelText('Longest pee'), null);
+    assert.equal(screen.queryByLabelText('Pee/poop cutoff'), null);
 
     await retype(user, field('If 10 g or more is left'), '15');
 
-    assert.ok(field('Longest pee'));
+    assert.ok(field('Pee/poop cutoff'));
     assert.equal(
       screen.getByRole('alert').textContent,
       "Can't be shorter than the shortest time that counts as a squat",
@@ -216,7 +216,7 @@ describe('PetLitterboxRulesPage', () => {
       document.getElementById(
         field(label).getAttribute('aria-describedby') ?? '',
       )?.textContent;
-    assert.equal(described('Longest pee'), 'A longer squat is a poop.');
+    assert.equal(described('Pee/poop cutoff'), 'A longer squat is a poop.');
     assert.equal(
       described('Still for at least'),
       "Anything shorter isn't recorded as a pee or poop.",
@@ -257,6 +257,99 @@ describe('PetLitterboxRulesPage', () => {
       { method: 'POST', url: '/pets/1/litterbox-rules/preview', data },
       { method: 'PUT', url: '/pets/1/litterbox-rules', data },
     ]);
+  });
+
+  it('saves the time before as a kind of duration, and says what it does', async () => {
+    const user = userEvent.setup();
+    await renderPage({ rules: { ...DURATION, with_sway: true } });
+
+    await user.click(rule(/^Length \+ time before/));
+    assert.ok(
+      screen.getByText(/^A squat under 7.5 s is a pee, over 12.5 s a poop/),
+    );
+    assert.ok(screen.getByText('The middle of the close-call range.'));
+    assert.ok(screen.getByText('Close calls are marked "Please check".'));
+    await user.click(button('Save Changes'));
+
+    await waitFor(() => assert.equal(requests.length, 1));
+    assert.deepEqual(requests[0].data, {
+      ...DURATION,
+      with_time_before: true,
+      close_call_s: 2.5,
+      long_before_s: 27,
+    });
+  });
+
+  it('keeps the range of the typed longest pee while another field is wrong', async () => {
+    const user = userEvent.setup();
+    await renderPage({ rules: { ...DURATION, with_time_before: true } });
+
+    await retype(user, field('Pee/poop cutoff'), '12');
+    await retype(user, field('Still for at least'), '999');
+
+    assert.ok(screen.getByText(/^A squat under 9.5 s is a pee, over 14.5 s/));
+  });
+
+  it("saves the cat's own close call and time before, and spells them out", async () => {
+    const user = userEvent.setup();
+    await renderPage({ rules: { ...DURATION, with_time_before: true } });
+    assert.equal(button('Save Changes').disabled, true);
+
+    await retype(user, field('Close-call margin'), '3');
+    await retype(user, field('Time before the squat'), '40');
+    assert.ok(
+      screen.getByText(/^A squat under 7 s is a pee, over 13 s a poop/),
+    );
+    await user.click(button('Save Changes'));
+
+    await waitFor(() => assert.equal(requests.length, 1));
+    assert.deepEqual(requests[0].data, {
+      ...DURATION,
+      with_time_before: true,
+      close_call_s: 3,
+      long_before_s: 40,
+    });
+  });
+
+  it('refuses a close call as long as the longest pee', async () => {
+    const user = userEvent.setup();
+    await renderPage({ rules: { ...DURATION, with_time_before: true } });
+
+    await retype(user, field('Close-call margin'), '10');
+
+    assert.equal(
+      screen.getByRole('alert').textContent,
+      'Has to be less than "Pee/poop cutoff"',
+    );
+    assert.equal(screen.queryByText(/^A squat under/), null);
+    assert.equal(button('Save Changes').disabled, true);
+
+    /* A range error elsewhere holds back this one, but not the nonsense. */
+    await retype(user, field('Still for at least'), '999');
+    assert.equal(screen.queryByText(/^A squat under/), null);
+  });
+
+  it('hides both for another method, and keeps what was saved', async () => {
+    const user = userEvent.setup();
+    const own = { close_call_s: 3, long_before_s: 40 };
+    await renderPage({
+      rules: { ...DURATION, with_time_before: true, ...own },
+    });
+
+    await retype(user, field('Close-call margin'), '');
+    await user.click(rule(/^Length(?! \+)/));
+    assert.equal(screen.queryByLabelText('Close-call margin'), null);
+    assert.equal(screen.queryByLabelText('Time before the squat'), null);
+    await user.click(button('Save Changes'));
+
+    await waitFor(() => assert.equal(requests.length, 1));
+    assert.deepEqual(requests[0].data, { ...DURATION, ...own });
+  });
+
+  it('shows a saved time-before rule', async () => {
+    await renderPage({ rules: { ...DURATION, with_time_before: true } });
+    assert.equal(rule(/^Length \+ time before/).checked, true);
+    assert.equal(field('Pee/poop cutoff').value, '10');
   });
 
   it('shows a saved sway rule, and drops the sway for plain duration', async () => {
@@ -311,7 +404,7 @@ describe('PetLitterboxRulesPage', () => {
 
   it('forgets unreadable text in a field the newer rule hides', async () => {
     const { client } = await renderPage({ rules: DURATION });
-    const input = field('Longest pee');
+    const input = field('Pee/poop cutoff');
     Object.defineProperty(input, 'validity', {
       get: () => ({ badInput: true }),
     });
@@ -324,7 +417,7 @@ describe('PetLitterboxRulesPage', () => {
     });
 
     await waitFor(() =>
-      assert.equal(screen.queryByLabelText('Longest pee'), null),
+      assert.equal(screen.queryByLabelText('Pee/poop cutoff'), null),
     );
     assert.equal(button('Try on past visits').disabled, false);
     assert.equal(button('Save Changes').disabled, true);

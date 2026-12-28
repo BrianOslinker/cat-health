@@ -41,6 +41,7 @@ export function assertWarnings(
     slowLoss: weight.slow_loss !== null,
     pees: litter.verdict,
     hasSmallPees: litter.small_pees.length > 0,
+    hasRepeatedSquats: litter.repeated_strain.length > 0,
     hasLongGap: litter.long_pee_gap !== null,
     hasPeedToday: (litter.days.at(-1)?.pees ?? 0) > 0,
     eatsAsPlanned: food.every(
@@ -60,6 +61,7 @@ export function assertWarnings(
     slowLoss: false,
     pees: 'usual',
     hasSmallPees: false,
+    hasRepeatedSquats: false,
     hasLongGap: false,
     hasPeedToday: true,
     eatsAsPlanned: !catsAreIll,
@@ -69,7 +71,12 @@ export function assertWarnings(
   assert.deepEqual(
     { biscuit: found(cats.biscuit), pepper: found(cats.pepper) },
     {
-      biscuit: { ...well, fastLoss: catsAreIll, hasSmallPees: catsAreIll },
+      biscuit: {
+        ...well,
+        fastLoss: catsAreIll,
+        hasSmallPees: catsAreIll,
+        hasRepeatedSquats: catsAreIll,
+      },
       pepper: {
         ...well,
         slowLoss: catsAreIll,

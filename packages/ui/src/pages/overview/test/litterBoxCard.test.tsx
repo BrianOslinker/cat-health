@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { MemoryRouter } from 'react-router';
@@ -68,6 +68,8 @@ function summaryOf(
     pees: [],
     amount: null,
     small_pees: [],
+    small_poops: [],
+    repeated_strain: [],
     unassigned: [],
     ...overrides,
   };
@@ -156,6 +158,23 @@ const lineOf = (fold: HTMLElement) =>
   fold.querySelector('summary')?.textContent ?? '';
 
 describe('LitterBoxCard', () => {
+  it('keeps its warnings when a later refresh fails', async () => {
+    summary = summaryOf({
+      boxes: [{ ...BOX, working: false }],
+    });
+    await renderCard();
+    await screen.findByText(/Hall box/);
+
+    isFailing = true;
+    await act(async () => {
+      await queryClients[0].refetchQueries();
+      /* The query library tells the card in a later turn. */
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    assert.ok(screen.getByText(/Hall box/));
+  });
+
   it('names itself and links to its page', async () => {
     await renderCard();
     assert.ok(await screen.findByRole('heading', { name: 'Litter box' }));
@@ -341,6 +360,50 @@ describe('LitterBoxCard', () => {
         /2 visits in the last 2 days left little or no pee/,
       ),
     );
+  });
+
+  it('warns of a recent poop that left next to nothing', async () => {
+    summary = summaryOf({
+      small_poops: [subDays(NOW, 5), NOW].map((at) => at.toISOString()),
+    });
+    await renderCard();
+    assert.ok(
+      await screen.findByText(
+        /1 visit in the last 2 days looked like a poop but left almost nothing/,
+      ),
+    );
+    assert.ok(screen.getByText(/If you see straining, call a vet immediately/));
+    assert.equal(screen.queryByText(/left little or no pee/), null);
+  });
+
+  it('warns once of repeated long squats that left little', async () => {
+    summary = summaryOf({
+      small_poops: [NOW.toISOString()],
+      repeated_strain: [NOW.toISOString()],
+    });
+    await renderCard();
+    assert.ok(
+      await screen.findByText(/Two or more long squats left little or nothing/),
+    );
+    assert.ok(screen.getByText(/If you see straining, call a vet immediately/));
+    assert.equal(screen.queryByText(/looked like a poop/), null);
+  });
+
+  it('drops the repeated squats after two days', async () => {
+    summary = summaryOf({ repeated_strain: [subDays(NOW, 2).toISOString()] });
+    await renderCard();
+    await screen.findByText('No clear change in pees');
+    assert.equal(screen.queryByText(/long squat/), null);
+  });
+
+  it('keeps a small pee beside the repeated squats', async () => {
+    summary = summaryOf({
+      small_pees: [NOW.toISOString()],
+      repeated_strain: [NOW.toISOString()],
+    });
+    await renderCard();
+    assert.ok(await screen.findByText(/long squats left little or nothing/));
+    assert.ok(screen.getByText(/1 visit in the last 2 days left little/));
   });
 
   it('does not let an offline box hide a count that is off', async () => {
@@ -576,7 +639,7 @@ describe('LitterSummarySections', () => {
   it('says nothing of missing amounts when there are none', async () => {
     summary = summaryOf({ pees: [measuredPee] });
     await renderPage();
-    await screen.findByText('Amount in each pee');
+    await screen.findByText('Urine volume');
     assert.equal(screen.queryByText(/^Not shown: pees/), null);
   });
 

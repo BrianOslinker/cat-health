@@ -1,7 +1,9 @@
 import {
+  CLOSE_CALL_S,
   LitterboxBoxRulesSchema,
   LitterboxPetRulesSchema,
   litterboxRulesProblem,
+  LONG_BEFORE_S,
   petRulesProblem,
   type CatWeightMethod,
   type LitterboxBoxRules,
@@ -11,6 +13,7 @@ import {
 } from 'shared';
 
 const BOX = LitterboxBoxRulesSchema.properties;
+const PET = LitterboxPetRulesSchema.properties;
 
 function limitsOf(schema: object) {
   return {
@@ -32,7 +35,9 @@ export const LITTERBOX_FIELD_LIMITS = {
   min_still_s: limitsOf(BOX.min_still_s),
   min_still_with_waste_s: limitsOf(BOX.min_still_with_waste_s),
   max_movement_g: limitsOf(BOX.max_movement_g.anyOf[0]),
-  longest_pee_s: limitsOf(LitterboxPetRulesSchema.properties.longest_pee_s),
+  longest_pee_s: limitsOf(PET.longest_pee_s),
+  close_call_s: limitsOf(PET.close_call_s),
+  long_before_s: limitsOf(PET.long_before_s),
 };
 
 export type LitterboxRuleField = keyof typeof LITTERBOX_FIELD_LIMITS;
@@ -46,14 +51,32 @@ export interface BoxValues {
   cat_weight_method: CatWeightMethod;
 }
 
-/** The saved rule and its `with_sway`, as the one choice the page offers. */
-export type RuleChoice = LitterboxPetRules['rule'] | 'duration_sway';
+/** The saved rule and what decides beside it, as the one choice the page offers. */
+export type RuleChoice =
+  | LitterboxPetRules['rule']
+  | 'duration_before'
+  | 'duration_sway';
 
 export interface PetValues {
   rule: RuleChoice;
   longest_pee_s: string;
+  close_call_s: string;
+  long_before_s: string;
   min_still_s: string;
   min_still_with_waste_s: string;
+}
+
+type PetNumberField = Exclude<keyof PetValues, 'rule'>;
+
+/**
+ * The fields a method leaves out of the page. The longest pee beside sway is
+ * not one: the page shows it where it matters.
+ */
+export function hiddenFields(rule: RuleChoice): readonly PetNumberField[] {
+  if (rule === 'duration_before') return [];
+  return rule === 'wobble'
+    ? ['longest_pee_s', 'close_call_s', 'long_before_s']
+    : ['close_call_s', 'long_before_s'];
 }
 
 export interface RulesDraft<V extends BoxValues | PetValues> {
@@ -64,7 +87,7 @@ export interface RulesDraft<V extends BoxValues | PetValues> {
 
 export type LitterboxFieldError =
   | { kind: 'range'; minimum: number; maximum: number }
-  | { kind: 'waste_above_still' | 'pee_below_waste' }
+  | { kind: 'waste_above_still' | 'pee_below_waste' | 'close_above_pee' }
   /** The field is empty, and a box's value for it exceeds `maximum`. */
   | { kind: 'inherited_too_long'; maximum: number }
   | { kind: 'clashes_with_pet'; pet_id: number };
@@ -78,8 +101,11 @@ export interface ReadRules<R> {
 
 const toText = (value: number | null) => (value === null ? '' : String(value));
 
-export const ruleChoice = (rules: LitterboxPetRules): RuleChoice =>
-  rules.rule === 'duration' && rules.with_sway ? 'duration_sway' : rules.rule;
+export function ruleChoice(rules: LitterboxPetRules): RuleChoice {
+  if (rules.rule !== 'duration') return rules.rule;
+  if (rules.with_time_before) return 'duration_before';
+  return rules.with_sway ? 'duration_sway' : 'duration';
+}
 
 export function boxValues(box: LitterboxBoxRules): BoxValues {
   return {
@@ -96,6 +122,8 @@ export function petValues(rules: LitterboxPetRules): PetValues {
   return {
     rule: ruleChoice(rules),
     longest_pee_s: toText(rules.longest_pee_s),
+    close_call_s: toText(rules.close_call_s ?? CLOSE_CALL_S),
+    long_before_s: toText(rules.long_before_s ?? LONG_BEFORE_S),
     min_still_s: toText(rules.min_still_s),
     min_still_with_waste_s: toText(rules.min_still_with_waste_s),
   };
@@ -103,9 +131,9 @@ export function petValues(rules: LitterboxPetRules): PetValues {
 
 /**
  * A draft moved from the values it was edited against onto newer ones: edited
- * and unreadable fields stay, the rest comes from `next`. A "longest pee" the
- * newer rule hides takes its value from `next` too, since nobody can see or
- * mend what was typed there.
+ * and unreadable fields stay, the rest comes from `next`. Fields the newer rule
+ * hides take their values from `next` too, since nobody can see or mend what was
+ * typed there.
  */
 export function rebaseDraft<V extends BoxValues | PetValues>(
   base: V,
@@ -116,16 +144,19 @@ export function rebaseDraft<V extends BoxValues | PetValues>(
   for (const key in values) {
     if (draft.values[key] !== base[key]) values[key] = draft.values[key];
   }
-  const hidesPee = 'rule' in values && values.rule === 'wobble';
+  const hidden: readonly LitterboxRuleField[] =
+    'rule' in values ? hiddenFields(values.rule) : [];
   const unreadable = draft.unreadable.filter(
-    (field) => !(hidesPee && field === 'longest_pee_s'),
+    (field) => !hidden.includes(field),
   );
   return {
     values: {
       ...values,
-      ...(hidesPee && 'longest_pee_s' in next
-        ? { longest_pee_s: next.longest_pee_s }
-        : {}),
+      ...Object.fromEntries(
+        Object.entries(next).filter(([field]) =>
+          hidden.some((name) => name === field),
+        ),
+      ),
       /* An unreadable field reports '', which passes for unedited above. */
       ...Object.fromEntries(unreadable.map((field) => [field, ''])),
     },
@@ -200,16 +231,27 @@ export function readBoxDraft(
 /**
  * The pet's rules the draft spells, or the fields that stop it spelling any:
  * they must fit every box. A hidden "longest pee" that cannot be read keeps its
- * saved value.
+ * saved value, and what only the time before uses keeps its own while hidden.
  */
 export function readPetDraft(
   { values, unreadable }: RulesDraft<PetValues>,
   saved: PetLitterboxRulesDTO,
 ): ReadRules<LitterboxPetRules> {
   const { errors, required, optional } = fieldReader(unreadable);
+  const { close_call_s, long_before_s } = saved.rules;
   const rules: LitterboxPetRules = {
     rule: values.rule === 'wobble' ? 'wobble' : 'duration',
     ...(values.rule === 'duration_sway' ? { with_sway: true } : {}),
+    ...(values.rule === 'duration_before'
+      ? {
+          with_time_before: true,
+          close_call_s: required(values.close_call_s, 'close_call_s'),
+          long_before_s: required(values.long_before_s, 'long_before_s'),
+        }
+      : {
+          ...(close_call_s === undefined ? {} : { close_call_s }),
+          ...(long_before_s === undefined ? {} : { long_before_s }),
+        }),
     longest_pee_s:
       values.rule === 'wobble'
         ? (inRange(values.longest_pee_s, 'longest_pee_s') ??
@@ -230,6 +272,8 @@ export function readPetDraft(
 
   if (field === 'longest_pee_s') {
     errors.set(field, { kind: 'pee_below_waste' });
+  } else if (field === 'close_call_s') {
+    errors.set(field, { kind: 'close_above_pee' });
   } else if (
     rules.min_still_with_waste_s === null &&
     rules.min_still_s !== null

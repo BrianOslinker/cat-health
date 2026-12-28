@@ -73,6 +73,21 @@ describe('litterboxRulesProblem', () => {
     assert.equal(litterboxRulesProblem(rules({}, { longest_pee_s: 6 })), null);
   });
 
+  it('wants a close call smaller than the longest pee, where it counts', () => {
+    const pet = { rule: 'duration' as const, close_call_s: 10 };
+    assert.deepEqual(
+      litterboxRulesProblem(rules({}, { ...pet, with_time_before: true })),
+      { field: 'close_call_s', pet_id: 1 },
+    );
+    assert.equal(litterboxRulesProblem(rules({}, pet)), null);
+    assert.equal(
+      litterboxRulesProblem(
+        rules({}, { ...pet, close_call_s: 9.9, with_time_before: true }),
+      ),
+      null,
+    );
+  });
+
   it("checks a cat's longest pee against its own minimum with waste", () => {
     assert.equal(
       litterboxRulesProblem(
@@ -161,7 +176,7 @@ describe('litterbox rule limits', () => {
     }
   });
 
-  it('refuses a cat value just outside the still-time range', () => {
+  it('refuses a cat value just outside its range', () => {
     const valid = { pet_id: 1, ...DEFAULT_LITTERBOX_PET_RULES };
     for (const change of [
       { longest_pee_s: 0.99 },
@@ -170,6 +185,10 @@ describe('litterbox rule limits', () => {
       { min_still_s: 60.01 },
       { min_still_with_waste_s: 0.99 },
       { min_still_with_waste_s: 60.01 },
+      { close_call_s: 0.4 },
+      { close_call_s: 30.1 },
+      { long_before_s: 0.9 },
+      { long_before_s: 600.1 },
     ]) {
       assert.equal(
         parseWithSchema(LitterboxPetRulesEntrySchema, { ...valid, ...change }),

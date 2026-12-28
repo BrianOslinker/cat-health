@@ -94,7 +94,7 @@ describe('the cats’ weights in the litter boxes', () => {
     isBusy = () => false,
     answer: Settlement = { status: 'applied' },
   ) => {
-    const writes: [string, number | null][] = [];
+    const writes: [number, number][] = [];
     const surface = composeControlSurface<() => void, null>({
       state: () => null,
       actions: [
@@ -108,25 +108,11 @@ describe('the cats’ weights in the litter boxes', () => {
             available: true,
             group: 'config',
           }),
-          encode: () => [() => {}],
+          encode: ({ cat, weight }) => [
+            () => void writes.push([Number(cat), Number(weight)]),
+          ],
         },
       ],
-      roster: {
-        remotePets: () => ['1', '2'],
-        facets: {
-          weight: {
-            descriptor: () => ({
-              facet: 'weight',
-              match_tolerance: 0.1,
-              resolution_g: 10,
-              min_g: 1,
-              max_g: 40_000,
-            }),
-            busy: isBusy,
-            encode: (slot, grams) => [() => void writes.push([slot, grams])],
-          },
-        },
-      },
       channel: {
         submit: async (write) => {
           if (answer.status === 'applied') write();
@@ -134,7 +120,9 @@ describe('the cats’ weights in the litter boxes', () => {
         },
       },
     });
-    const id = await addBox(() => kept, { controls: () => surface });
+    const id = await addBox(() => (isBusy() ? 'busy' : kept), {
+      controls: () => surface,
+    });
     return { id, writes };
   };
 
@@ -277,7 +265,7 @@ describe('the cats’ weights in the litter boxes', () => {
 
       await sync.sync(id);
 
-      assert.deepEqual(writes, [['2', 5300]]);
+      assert.deepEqual(writes, [[2, 5.3]]);
     });
 
     it('is told one it has none for', async () => {
@@ -286,7 +274,7 @@ describe('the cats’ weights in the litter boxes', () => {
 
       await sync.sync(id);
 
-      assert.deepEqual(writes, [['1', 5300]]);
+      assert.deepEqual(writes, [[1, 5.3]]);
     });
 
     it('is left alone while a cat is inside', async () => {
@@ -296,6 +284,18 @@ describe('the cats’ weights in the litter boxes', () => {
       assert.equal(await sync.sync(id), 'later');
       assert.deepEqual(writes, []);
     });
+  });
+
+  it('leaves a box linked to pets to the pet sync', async () => {
+    await visits(miso, 5300, 5300, 5300);
+    const { id, writes } = await addConnected(heldAs(6000));
+    await ctx.db
+      .insertInto('device_pet_link')
+      .values({ device_id: id, external_pet_id: 'Miso', pet_id: miso })
+      .execute();
+
+    assert.equal(await sync.sync(id), 'done');
+    assert.deepEqual(writes, []);
   });
 
   it('leaves a weight set by hand until the cat’s next visit', async () => {
@@ -312,7 +312,7 @@ describe('the cats’ weights in the litter boxes', () => {
       String(hoursAgo(1.5).getTime()),
     );
     await sync.sync(id);
-    assert.deepEqual(writes, [['1', 5300]]);
+    assert.deepEqual(writes, [[1, 5.3]]);
   });
 
   it('remembers a weight set on a connected box’s page', async () => {
@@ -332,7 +332,7 @@ describe('the cats’ weights in the litter boxes', () => {
     await sync.sync(id);
 
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(writes, []);
+    assert.deepEqual(writes, [[1, 5]]);
   });
 
   it('tries a box that is out of reach again later', async () => {

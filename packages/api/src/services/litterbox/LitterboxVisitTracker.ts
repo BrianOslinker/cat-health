@@ -31,9 +31,11 @@ import { resolveAttribution } from '../verdicts/resolveVerdicts.ts';
 import { getDepositsSinceScoop } from './depositsSinceScoop.ts';
 import { getCatCandidates, getLitterboxRules } from './litterboxRules.ts';
 import { recordVisitWeight } from './recordVisitWeight.ts';
+import { rescoreVisit } from './reidentifyLitterboxVisits.ts';
 import { belowCatWeight } from './scaleMovement.ts';
 import { scoreTrace } from './scoreTrace.ts';
 import {
+  catStillInside,
   MAINTENANCE_KINDS,
   shouldJudge,
   storedWasteG,
@@ -295,7 +297,12 @@ export class LitterboxVisitTracker {
       this.recordUnscored(frame, startTime, existing, rawData, log);
 
     if (trailer.continued) {
-      const patched = await this.patchContinuedVisit(frame, startTime, log);
+      const patched = await this.patchContinuedVisit(
+        frame,
+        startTime,
+        existing !== undefined && holdsRecord(existing),
+        log,
+      );
       const kept = await keepUnscored();
       return patched ? 'patched_continued' : kept;
     }
@@ -418,9 +425,7 @@ export class LitterboxVisitTracker {
       data: {
         type: 'litterbox_use',
         elimination_type: 'no_elimination',
-        elimination_weight: catStillInside(frame)
-          ? 0
-          : Math.round(Math.max(0, frame.weights[frame.weights.length - 1])),
+        elimination_weight: wasteLeftG(frame) ?? 0,
         duration: frame.trailer.duration,
         sample_rate_hz: sampleRateHz,
         segments: null,
@@ -443,30 +448,41 @@ export class LitterboxVisitTracker {
   /**
    * The device does not move its tare while a cat sits through its timeout,
    * so the continuing record's final weight is the waste of the whole
-   * visit; it replaces the placeholder on the visit it continues.
+   * visit; it replaces the placeholder on the visit it continues, which is
+   * then judged again. A record delivered again leaves a visit that a person
+   * has checked since.
    */
   private async patchContinuedVisit(
     frame: DecodedLitterboxVisitFrame,
     startTime: Date,
+    isRedelivery: boolean,
     log: (message: string) => void,
   ): Promise<boolean> {
+    const eliminationWeight = wasteLeftG(frame);
+    if (eliminationWeight === null) {
+      log('the cat is still inside, waste pending');
+      return false;
+    }
     const previous = frame.trailer.clock_valid
       ? await this.findVisitBefore(startTime, log)
       : await this.findVisitAwaitingWaste(log);
     if (previous?.data.type !== 'litterbox_use') return false;
-    const lastWeightG = frame.weights[frame.weights.length - 1];
-    const eliminationWeight = Math.round(Math.max(0, lastWeightG));
+    if (isRedelivery && previous.human_reviewed) return false;
     const data: LitterboxUseEventData = {
       ...previous.data,
       elimination_weight: eliminationWeight,
     };
-    await this.deps.db
-      .updateTable('event')
-      .set({
-        data: mergeStrainingInto(data),
-      })
-      .where('id', '=', previous.id)
-      .execute();
+    const rules = await getLitterboxRules(this.deps.db, this.deviceId);
+    await this.deps.db.transaction().execute(async (trx) => {
+      const row = await trx
+        .updateTable('event')
+        .set({ data: mergeStrainingInto(data) })
+        .where('id', '=', previous.id)
+        .returningAll()
+        .executeTakeFirst();
+      // Judged by length, a visit with nothing left is no elimination.
+      if (row && !row.human_reviewed) await rescoreVisit(trx, row, rules);
+    });
     log(`waste ${eliminationWeight} g patched onto event ${previous.id}`);
     return true;
   }
@@ -478,7 +494,7 @@ export class LitterboxVisitTracker {
   ) {
     const previous = await this.deps.db
       .selectFrom('event')
-      .select(['id', 'data', 'timestamp'])
+      .select(['id', 'data', 'timestamp', 'human_reviewed'])
       .where('device_id', '=', this.deviceId)
       .where('type', '=', 'litterbox_use')
       .where(sql<boolean>`json_extract(data, '$.device_verdict') is not null`)
@@ -510,7 +526,7 @@ export class LitterboxVisitTracker {
   private async findVisitAwaitingWaste(log: (message: string) => void) {
     const records = await this.deps.db
       .selectFrom('event')
-      .select(['id', 'data', 'raw_data'])
+      .select(['id', 'data', 'raw_data', 'human_reviewed'])
       .where('device_id', '=', this.deviceId)
       .where('parent_event_id', 'is', null)
       .where(
@@ -749,7 +765,8 @@ export class LitterboxVisitTracker {
       pet_id: petId,
       attributed_by: attributed_by ?? undefined,
     };
-    const eventId = await recordDeviceEvent(this.deps, {
+    const { catWeightG } = analysis;
+    return recordDeviceEvent(this.deps, {
       ...event,
       data,
       raw_data: visit.rawData,
@@ -759,17 +776,14 @@ export class LitterboxVisitTracker {
           ? [storedDeviceVerdict(visit.deviceVerdict)]
           : []),
       ],
+      // A visit stored without its weight would never get it: delivered again,
+      // the record is a duplicate.
+      storeWith: async (trx, eventId) => {
+        if (candidates.length > 0 && catWeightG !== null) {
+          await recordVisitWeight(trx, event, eventId, catWeightG);
+        }
+      },
     });
-
-    if (candidates.length > 0 && analysis.catWeightG !== null) {
-      await recordVisitWeight(
-        this.deps.db,
-        event,
-        eventId,
-        analysis.catWeightG,
-      );
-    }
-    return eventId;
   }
 
   /**
@@ -910,19 +924,14 @@ function holdsOtherRecord(
   return storedId !== undefined && storedId !== recordId;
 }
 
-/**
- * A cat still on the scale when the device closed its record leaves the waste
- * unknown until the record that continues this one arrives.
- */
-function catStillInside(frame: DecodedLitterboxVisitFrame): boolean {
-  const catG = smallestCatWeightG(frame.trailer.config.cat_weights);
-  return catG !== null && frame.weights[frame.weights.length - 1] > 0.5 * catG;
-}
-
-/** Smallest configured cat, in grams; null when the device knows no cats. */
-function smallestCatWeightG(catWeightsKg: number[]): number | null {
-  const known = catWeightsKg.filter((kg) => kg > 0);
-  return known.length ? Math.min(...known) * 1000 : null;
+/** What a record that is not judged left behind; null while a cat is inside. */
+function wasteLeftG(frame: DecodedLitterboxVisitFrame): number | null {
+  if (catStillInside(frame)) return null;
+  return storedWasteG({
+    analysis: { wasteG: null, preEntryG: 0 },
+    lastWeightG: frame.weights[frame.weights.length - 1],
+    box: frame.trailer.box,
+  });
 }
 
 /** The device's periods carry a std dev; a negative one means not measured. */

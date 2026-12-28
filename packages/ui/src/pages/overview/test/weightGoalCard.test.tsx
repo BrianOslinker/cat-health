@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
 import { subDays } from 'date-fns';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from 'i18next';
@@ -84,6 +84,7 @@ const SETTINGS = { ...createDefaultSettingsResponse(), timezone: 'UTC' };
 
 let settings = SETTINGS;
 
+let isFailing = false;
 let statuses: WeightStatusDTO[] = [];
 let trends = TRENDS;
 let peeGaps: Record<string, LitterSummaryResponseDTO['long_pee_gap']> = {};
@@ -92,6 +93,7 @@ let peeGaps: Record<string, LitterSummaryResponseDTO['long_pee_gap']> = {};
 apiClient.defaults.adapter = async (config) => {
   const url = config.url ?? '';
   let data: unknown = trends;
+  if (isFailing) throw new Error('offline');
   if (url.endsWith('/weight-status')) data = statuses;
   if (url.endsWith('/settings')) data = settings;
   if (url.endsWith('/litter-summary')) {
@@ -109,6 +111,7 @@ apiClient.defaults.adapter = async (config) => {
 const queryClients: QueryClient[] = [];
 
 beforeEach(() => {
+  isFailing = false;
   statuses = [statusOf()];
   settings = SETTINGS;
   trends = TRENDS;
@@ -179,6 +182,20 @@ describe('the weight card', () => {
   it('shows the weight and how far it is from the goal', async () => {
     await renderCard();
     assert.ok(await screen.findByText(distance('680 g above')));
+    assert.ok(screen.getByText('7.18 kg'));
+  });
+
+  it('keeps the weight when a later refresh fails', async () => {
+    await renderCard();
+    await screen.findByText('7.18 kg');
+
+    isFailing = true;
+    await act(async () => {
+      await queryClients[0].refetchQueries();
+      /* The query library tells the card in a later turn. */
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
     assert.ok(screen.getByText('7.18 kg'));
   });
 

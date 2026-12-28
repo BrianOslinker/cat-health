@@ -315,36 +315,30 @@ describe('Thingino provider over HTTP', () => {
       );
     });
 
-    it(
-      'never pings a camera whose start settles after shutdown',
-      {
-        todo: "connect()'s finally re-arms the heartbeat after disconnect(), so a stopped camera keeps being pinged",
-      },
-      async (t) => {
-        t.mock.timers.enable({ apis: ['setTimeout'] });
-        let releaseConfig: () => void = () => {};
-        const configHeld = new Promise<void>((resolve) => {
-          releaseConfig = resolve;
-        });
-        const healthy = healthyCamera(jpeg);
-        const camera = cameraAnswering(jpeg, {
-          '/x/agent.cgi/api/v1/config': async (url) => {
-            await configHeld;
-            return healthy['/x/agent.cgi/api/v1/config'](url);
-          },
-        });
-        await insertCamera();
-        await integrationManager.initializeAccount(accountId);
+    it('never pings a camera whose start settles after shutdown', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      let releaseConfig: () => void = () => {};
+      const configHeld = new Promise<void>((resolve) => {
+        releaseConfig = resolve;
+      });
+      const healthy = healthyCamera(jpeg);
+      const camera = cameraAnswering(jpeg, {
+        '/x/agent.cgi/api/v1/config': async (url) => {
+          await configHeld;
+          return healthy['/x/agent.cgi/api/v1/config'](url);
+        },
+      });
+      await insertCamera();
+      await integrationManager.initializeAccount(accountId);
 
-        await integrationManager.shutdown();
-        releaseConfig();
-        for (let turn = 0; turn < 20; turn++) await nextTurn();
-        const pingsBefore = camera.urls.length;
-        t.mock.timers.tick(30_000);
-        for (let turn = 0; turn < 20; turn++) await nextTurn();
+      await integrationManager.shutdown();
+      releaseConfig();
+      for (let turn = 0; turn < 20; turn++) await nextTurn();
+      const pingsBefore = camera.urls.length;
+      t.mock.timers.tick(30_000);
+      for (let turn = 0; turn < 20; turn++) await nextTurn();
 
-        assert.equal(camera.urls.length, pingsBefore);
-      },
-    );
+      assert.equal(camera.urls.length, pingsBefore);
+    });
   });
 });

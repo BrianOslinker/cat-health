@@ -30,10 +30,12 @@ import {
   type EntityWrite,
 } from './entityControls.ts';
 import { buildProcedureBindings } from './procedureBindings.ts';
-import { buildRosterBinding } from './rosterBinding.ts';
+import { buildRosterBinding, GET_CATS } from './rosterBinding.ts';
 import {
   buildUserActionBindings,
+  createUserActionCaller,
   createUserActionChannel,
+  type UserActionCaller,
   type UserActionWrite,
 } from './userActionControls.ts';
 
@@ -142,8 +144,8 @@ export abstract class BaseESPHomeController implements DeviceController {
   private firstConnect: AbortController | null = null;
   /** Built from the entity list on first use; dropped when it changes. */
   private controlSurface: ControlSurface | null | undefined;
-  /** Kept across rebuilds, so a call id in flight is never handed out again. */
-  private writeChannel: WriteChannel<EntityWrite | UserActionWrite> | undefined;
+  /** Outlives the surface, so a call id in flight is never handed out again. */
+  private readonly callAction: UserActionCaller;
   private lastTelemetryAt: number | null = null;
 
   // Abstract methods for subclass customization
@@ -210,6 +212,8 @@ export abstract class BaseESPHomeController implements DeviceController {
       },
     });
 
+    this.callAction = createUserActionCaller(this.client);
+
     this.setupListeners();
   }
 
@@ -254,7 +258,8 @@ export abstract class BaseESPHomeController implements DeviceController {
         `Received ${data.length} entities from ${this.deviceTypeName} ${this.device.name}`,
       );
 
-      // The list is always whole, and its order numbers a litter box's cats.
+      // The list is always whole, and its order numbers a litter box's cats. A
+      // firmware update can drop entities or give every one a new key.
       this.entityDefinitions.clear();
       this.objectIdToKeyMap.clear();
       for (const entity of data) {
@@ -268,6 +273,9 @@ export abstract class BaseESPHomeController implements DeviceController {
         if (objectId) {
           this.objectIdToKeyMap.set(objectId, entity.key);
         }
+      }
+      for (const key of this.sensorValues.keys()) {
+        if (!this.entityDefinitions.has(key)) this.sensorValues.delete(key);
       }
 
       this.controlSurface = undefined;
@@ -570,15 +578,12 @@ export abstract class BaseESPHomeController implements DeviceController {
       const services = this.client.services.list();
       const { procedures, claimed } =
         buildProcedureBindings<EntityValues>(services);
-      // The roster's `set_cat_weight` is offered as an action too: the box's page
-      // sets one cat's weight with it.
-      const { roster } = buildRosterBinding(
-        services,
-        this.entityDefinitions.values(),
-      );
+      const { roster } = buildRosterBinding(services, this.callAction);
       const userActions = buildUserActionBindings<EntityValues>(
         services,
-        claimed,
+        // `set_cat_weight` stays an action beside the roster: the box's page and
+        // the cats' weight sync call it.
+        new Set([...claimed, GET_CATS]),
       );
       const count =
         settings.length +
@@ -602,21 +607,18 @@ export abstract class BaseESPHomeController implements DeviceController {
   }
 
   private channel(): WriteChannel<EntityWrite | UserActionWrite> {
-    if (!this.writeChannel) {
-      const entities = createEntityChannel(this.client);
-      const userActions = createUserActionChannel(this.client);
-      this.writeChannel = {
-        submit: async (write) => {
-          if (write.type === 'action') return userActions.submit(write);
-          const acceptance = await entities.submit(write);
-          if (write.type === 'button' && acceptance.status === 'applied') {
-            this.buttonPressed?.(write.objectId);
-          }
-          return acceptance;
-        },
-      };
-    }
-    return this.writeChannel;
+    const entities = createEntityChannel(this.client);
+    const userActions = createUserActionChannel(this.client, this.callAction);
+    return {
+      submit: async (write) => {
+        if (write.type === 'action') return userActions.submit(write);
+        const acceptance = await entities.submit(write);
+        if (write.type === 'button' && acceptance.status === 'applied') {
+          this.buttonPressed?.(write.objectId);
+        }
+        return acceptance;
+      },
+    };
   }
 
   getState() {

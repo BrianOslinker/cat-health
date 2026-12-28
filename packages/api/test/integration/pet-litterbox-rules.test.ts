@@ -106,12 +106,14 @@ describe("a pet's litter box rules API", () => {
     deviceId: number,
     hour: number,
     pet: { id: number; weightG: number } = { id: lightId, weightG: LIGHT_G },
+    trace: { stillS?: number; movingS?: number } = {},
   ) => {
     const weights = visitTrace({
       catG: pet.weightG,
       stillS: 6.5,
       wobbleG: 2,
       wasteG: 30,
+      ...trace,
     });
     return insertLitterboxEvent(ctx.db, {
       pet_id: pet.id,
@@ -153,10 +155,15 @@ describe("a pet's litter box rules API", () => {
     };
     assert.deepEqual((await get()).json(), body);
 
-    const rules = { ...DURATION_CAT_RULES, with_sway: true };
-    assert.deepEqual((await put(rules)).json(), { ...body, rules });
-
-    assert.deepEqual((await get()).json(), { ...body, rules });
+    for (const kind of [
+      { with_sway: true },
+      { with_time_before: true },
+      { with_time_before: true, close_call_s: 3, long_before_s: 40 },
+    ]) {
+      const rules = { ...DURATION_CAT_RULES, ...kind };
+      assert.deepEqual((await put(rules)).json(), { ...body, rules });
+      assert.deepEqual((await get()).json(), { ...body, rules });
+    }
     assert.deepEqual(
       (await get(heavyId)).json<PetLitterboxRulesDTO>().rules,
       DEFAULT_LITTERBOX_PET_RULES,
@@ -191,6 +198,17 @@ describe("a pet's litter box rules API", () => {
     assert.deepEqual(await everything(), unchanged);
   });
 
+  it('refuses a close call that reaches the longest pee', async () => {
+    const rules = {
+      ...DURATION_CAT_RULES,
+      with_time_before: true,
+      close_call_s: DURATION_CAT_RULES.longest_pee_s,
+    };
+    const res = await put(rules);
+    assert.equal(res.statusCode, 400);
+    assert.match(res.json<{ message: string }>().message, /close_call_s/);
+  });
+
   it("previews this pet's visits to every box, newest first, and changes nothing", async () => {
     const visits = [
       await insertVisit(boxes[0], 1),
@@ -210,6 +228,19 @@ describe("a pet's litter box rules API", () => {
       visits.map((visit) => visit.id).reverse(),
     );
     assert.deepEqual(await everything(), unchanged);
+  });
+
+  it("judges a stored visit by the cat's own close call and time before", async () => {
+    const light = { id: lightId, weightG: LIGHT_G };
+    await insertVisit(boxes[0], 1, light, { stillS: 9, movingS: 35 });
+    const type = async (own: object) =>
+      (
+        await preview({ ...DURATION_CAT_RULES, with_time_before: true, ...own })
+      ).json<LitterboxRulesPreviewDTO>().changes[0]?.to.elimination_type;
+
+    assert.equal(await type({}), 'defecation');
+    assert.equal(await type({ long_before_s: 50 }), 'urination');
+    assert.equal(await type({ close_call_s: 0.5 }), 'urination');
   });
 
   it("re-scores this pet's visits to every box by its saved rules", async () => {

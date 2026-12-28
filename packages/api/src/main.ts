@@ -21,6 +21,7 @@ import { CameraPreviewService } from './services/devices/cameraPreview/CameraPre
 import { DeviceControl } from './services/devices/control/DeviceControl.ts';
 import { CatWeightSync } from './services/litterbox/catWeightSync.ts';
 import { RosterReconciler } from './services/roster/RosterReconciler.ts';
+import { RosterSync } from './services/roster/RosterSync.ts';
 import { registerProviders } from './services/devices/providers/registerProviders.ts';
 
 const isDev = process.env.NODE_ENV !== 'production';
@@ -36,9 +37,14 @@ await startAppHeartbeat(db, console);
 const eventBus = new EventBus();
 const accountOverrides = loadAccountOverrides();
 for (const [accountId, override] of Object.entries(accountOverrides)) {
-  console.log(
-    `Account ${accountId} runs with overridden ${Object.keys(override.config).join(', ')}`,
-  );
+  if (override.config) {
+    console.log(
+      `Account ${accountId} runs with overridden ${Object.keys(override.config).join(', ')}`,
+    );
+  }
+  if (override.pet_sync === false) {
+    console.log(`Account ${accountId} is left out of pet sync`);
+  }
 }
 const integrationManager = new IntegrationManager(
   db,
@@ -66,6 +72,13 @@ const catWeightSync = new CatWeightSync({
 catWeightSync.start();
 
 await integrationManager.initialize();
+
+new RosterSync({
+  db,
+  eventBus,
+  reconciler: rosterReconciler,
+  accountOverrides,
+}).start();
 
 const eventMediaCoordinator = new EventMediaCoordinator(
   db,

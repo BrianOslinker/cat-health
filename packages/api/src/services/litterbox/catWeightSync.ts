@@ -18,7 +18,7 @@ import {
 import { attributionCandidatesAt } from '../events/petPresence.ts';
 import { median } from '../pets/weighedDays.ts';
 import { lastWeightOrders } from './boxOrders.ts';
-import { weightSetByHandAt } from './handSetWeights.ts';
+import { SET_CAT_WEIGHT_ACTION, weightSetByHandAt } from './handSetWeights.ts';
 
 /** The middle of this many visits, so one odd reading reaches no other box. */
 const VISITS = 3;
@@ -170,6 +170,13 @@ export class CatWeightSync {
     const { db, context, control, logger } = this.deps;
     const resolved = await context.resolveLiveController(deviceId);
     if (!resolved.ok || !isCatWeightHolder(resolved.controller)) return 'done';
+    // `RosterSync` keeps a box linked to pets. Two writers would undo each other.
+    const link = await db
+      .selectFrom('device_pet_link')
+      .select('device_id')
+      .where('device_id', '=', deviceId)
+      .executeTakeFirst();
+    if (link) return 'done';
     const { controller } = resolved;
     const trusted = await trustedWeights(db, new Date());
     // Read last, so a cat that has just stepped in is seen.
@@ -208,16 +215,12 @@ export class CatWeightSync {
         ),
       );
     } else {
-      const roster = await control.readRoster(deviceId);
-      if (!roster.ok) return 'done';
-      if (roster.value.facets.weight?.busy) return 'later';
       for (const { slot, grams } of wanted) {
-        const result = await control.writeFacet(deviceId, {
-          kind: 'facet',
-          facet: 'weight',
-          externalPetId: String(slot),
-          value: grams,
-        });
+        const result = await control.runAction(
+          deviceId,
+          SET_CAT_WEIGHT_ACTION,
+          { cat: slot, weight: grams / 1000 },
+        );
         const failure = result.ok
           ? result.value.status === 'failed' && result.value.reason
           : result.reason;

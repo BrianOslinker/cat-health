@@ -381,10 +381,10 @@ describe('devices API litterbox reidentify', () => {
   /** A visit filed by weight, its trace holding still for `stillS`. */
   const insertTraceVisit = async (
     at: Date,
-    trace: { catG: number; stillS: number },
+    trace: { catG: number; stillS: number; wasteG?: number },
     seed: Partial<Parameters<typeof insertLitterboxEvent>[1]> = {},
   ) => {
-    const weights = visitTrace({ ...trace, wobbleG: 2, wasteG: 30 });
+    const weights = visitTrace({ wasteG: 30, ...trace, wobbleG: 2 });
     return insertLitterboxEvent(ctx.db, {
       pet_id: trace.catG === 3500 ? lightPetId : heavyPetId,
       attributed_by: 'weight',
@@ -437,6 +437,28 @@ describe('devices API litterbox reidentify', () => {
 
     const after = litterboxData(await readVisit(record.id));
     assert.equal(after.below_cat_weight, true);
+  });
+
+  it('marks a past visit with a still spell too brief to count, until rules count it', async () => {
+    const visit = await insertTraceVisit(shortAt, {
+      catG: 3500,
+      stillS: 4,
+      wasteG: 0,
+    });
+    await lightCatByDuration();
+
+    await rescore();
+    assert.equal(litterboxData(await readVisit(visit.id)).brief_still, true);
+
+    await saveLitterboxRules(ctx.db, deviceId, {
+      box: DEFAULT_LITTERBOX_BOX_RULES,
+      pets: [{ pet_id: lightPetId, ...DURATION_CAT_RULES, min_still_s: 3 }],
+    });
+    await rescore();
+    assert.equal(
+      'brief_still' in litterboxData(await readVisit(visit.id)),
+      false,
+    );
   });
 
   it('leaves a continued record unassigned and unscored', async () => {

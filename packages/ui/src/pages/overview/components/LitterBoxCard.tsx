@@ -29,7 +29,8 @@ const LitterBoxCard: React.FC<LitterBoxCardProps> = ({
   const toGrid = useLitterDayColumns(CARD_DAYS, 'brief');
 
   const cardState = (): LitterBoxCardState => {
-    if (error) return { status: 'error' };
+    /* After a failed refresh the last answer, with its warnings, stays. */
+    if (error && !summary) return { status: 'error' };
     if (isPending || !summary) return { status: 'loading' };
     return {
       status: 'data',

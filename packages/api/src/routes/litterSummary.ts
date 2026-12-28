@@ -122,6 +122,8 @@ function litterSummaryToDto(summary: LitterSummary): LitterSummaryResponseDTO {
       usual_ml_per_day: amount.usualMlPerDay,
     },
     small_pees: summary.smallPees,
+    small_poops: summary.smallPoops,
+    repeated_strain: summary.repeatedStrain,
     unassigned: summary.unassigned.map((visit) => ({
       event_id: visit.id,
       timestamp: visit.timestamp.toISOString(),

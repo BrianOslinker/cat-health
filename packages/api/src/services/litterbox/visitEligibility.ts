@@ -1,5 +1,6 @@
 import type {
   DecodedLitterboxRawData,
+  DecodedLitterboxVisitFrame,
   LitterboxMaintenanceEventTypeDTO,
   LitterboxVisitBox,
 } from 'shared';
@@ -61,4 +62,32 @@ export function storedWasteG(input: {
     (lidBeforeCat ? 0 : lidDeltaG) -
     (box?.recovered_g ?? 0);
   return Math.round(Math.max(0, wasteG));
+}
+
+/**
+ * A cat still on the scale when the device closed its record leaves the waste
+ * unknown until the record that continues this one arrives.
+ */
+export function catStillInside(frame: DecodedLitterboxVisitFrame): boolean {
+  const catG = smallestCatWeightG(frame.trailer.config.cat_weights);
+  return catG !== null && frame.weights[frame.weights.length - 1] > 0.5 * catG;
+}
+
+/**
+ * The waste to judge a stored visit by where its own trace can't show it: the
+ * cat was still inside, and what it left came with a later record.
+ */
+export function laterWasteG(
+  decoded: DecodedLitterboxRawData,
+  storedWasteG: number | undefined,
+): number | undefined {
+  return decoded.deviceVisit && catStillInside(decoded.deviceVisit)
+    ? storedWasteG
+    : undefined;
+}
+
+/** Smallest configured cat, in grams; null when the device knows no cats. */
+function smallestCatWeightG(catWeightsKg: number[]): number | null {
+  const known = catWeightsKg.filter((kg) => kg > 0);
+  return known.length ? Math.min(...known) * 1000 : null;
 }

@@ -217,6 +217,23 @@ describe('the weight page', () => {
     assert.equal(dots?.getAttribute('d')?.match(/M/g)?.length, 3);
   });
 
+  it('starts the line at the oldest dot, not at the end of its day', async () => {
+    weighIns = [
+      weighIn(0, {}),
+      weighIn(5, { weight_g: 7100 }),
+      weighIn(5.2, { weight_g: 7300 }),
+      weighIn(5.4, { weight_g: 7200 }),
+    ];
+    await renderPage();
+    await screen.findByText('Goal 6.50 kg', CHART_GOAL);
+    const startOf = (selector: string) =>
+      document.querySelector(selector)?.getAttribute('d')?.split(' ')[1];
+    const oldest = startOf('.time-line-chart-dots path');
+    assert.ok(oldest);
+    assert.equal(startOf('.time-line-chart-line'), oldest);
+    assert.equal(startOf('.time-line-chart-area'), oldest);
+  });
+
   it('makes room between the dots by the days drawn', async () => {
     const user = userEvent.setup();
     const chart = () => document.querySelector('.weight-history-chart');

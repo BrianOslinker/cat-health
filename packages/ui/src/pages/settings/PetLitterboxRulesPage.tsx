@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import {
+  closeSquatLimits,
   SHORTEST_SWAY_SQUAT_S,
   type GetPetResponseDTO,
   type PetLitterboxRulesDTO,
@@ -23,16 +24,23 @@ import {
   useRescorePetLitterboxVisits,
   useSavePetLitterboxRules,
 } from '@/hooks/queries/petQueries';
+import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
 import { LitterboxRulesForm } from './components/LitterboxRulesForm';
 import {
+  hiddenFields,
   petValues,
   readPetDraft,
   type RuleChoice,
 } from './components/litterboxRulesDraft';
 import { useLitterboxRulesDraft } from './components/useLitterboxRulesDraft';
 
-const RULE_CHOICES: RuleChoice[] = ['wobble', 'duration', 'duration_sway'];
+const RULE_CHOICES: RuleChoice[] = [
+  'wobble',
+  'duration',
+  'duration_before',
+  'duration_sway',
+];
 
 interface PetRulesFormProps {
   pet: GetPetResponseDTO;
@@ -48,11 +56,12 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
   onLeave,
 }) => {
   const { t } = useTranslation();
+  const { formatNumber } = useFormatters();
   const save = useSavePetLitterboxRules(pet.id);
   const preview = usePreviewPetLitterboxRules(pet.id);
   const rescore = useRescorePetLitterboxVisits(pet.id);
   const form = useLitterboxRulesDraft(petValues(saved.rules));
-  const { rule, longest_pee_s } = form.draft.values;
+  const { rule, longest_pee_s, close_call_s } = form.draft.values;
   const read = readPetDraft(form.draft, saved);
   const ruleName = `${React.useId()}-rule`;
 
@@ -66,7 +75,40 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
   if (peeMattersBesideSway && !keepsPee) setKeepsPee(true);
   const showsPee =
     rule === 'duration' ||
+    rule === 'duration_before' ||
     (rule === 'duration_sway' && (keepsPee || peeMattersBesideSway));
+
+  const peeHelp = () => {
+    if (rule === 'duration') return t('litterbox_rules.longest_pee_help');
+    if (rule === 'duration_before') {
+      return t('litterbox_rules.longest_pee_help_before');
+    }
+    if (rule === 'duration_sway') {
+      return t('litterbox_rules.longest_pee_help_sway');
+    }
+    return undefined;
+  };
+
+  /** What the longest pee and the close call come to, once both can be used. */
+  const closeCallHelp = () => {
+    const pee = Number(longest_pee_s);
+    const closeCall = Number(close_call_s);
+    const isUnusable =
+      read.errors.get('longest_pee_s')?.kind === 'range' ||
+      read.errors.has('close_call_s') ||
+      /* No error of its own while another field is out of range. */
+      closeCall >= pee;
+    if (isUnusable) return undefined;
+    const { from, to } = closeSquatLimits({
+      with_time_before: true,
+      longest_pee_s: pee,
+      close_call_s: closeCall,
+    });
+    return t('litterbox_rules.close_call_help', {
+      from: formatNumber(from),
+      to: formatNumber(to),
+    });
+  };
 
   /** What an empty time stands for: a number only where every box agrees. */
   const inherited = (field: 'min_still_s' | 'min_still_with_waste_s') => {
@@ -109,9 +151,9 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
                     onChange: () => {
                       form.patch({ rule: choice });
                       setKeepsPee(false);
-                      /* The field leaves with the rule, and its text too. */
-                      if (choice === 'wobble') {
-                        form.markUnreadable('longest_pee_s', false);
+                      /* A field leaves with the rule, and its text too. */
+                      for (const field of hiddenFields(choice)) {
+                        form.markUnreadable(field, false);
                       }
                     },
                   }}
@@ -124,9 +166,9 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
                 </CardListItem>
               ))}
             </CardList>
-            {rule === 'duration_sway' && (
+            {rule !== 'wobble' && (
               <p className="rules-choice-note">
-                {t('litterbox_rules.sway_note', {
+                {t('litterbox_rules.close_call_note', {
                   mark: t('overview.please_check'),
                 })}
               </p>
@@ -136,11 +178,16 @@ const PetRulesForm: React.FC<PetRulesFormProps> = ({
           {showsPee && (
             <ResponsiveTileGrid>
               {number('longest_pee_s', 's', {
-                help:
-                  rule === 'duration'
-                    ? t('litterbox_rules.longest_pee_help')
-                    : t('litterbox_rules.longest_pee_help_sway'),
+                help: peeHelp(),
               })}
+              {rule === 'duration_before' && (
+                <>
+                  {number('close_call_s', 's', { help: closeCallHelp() })}
+                  {number('long_before_s', 's', {
+                    help: t('litterbox_rules.long_before_help'),
+                  })}
+                </>
+              )}
             </ResponsiveTileGrid>
           )}
 

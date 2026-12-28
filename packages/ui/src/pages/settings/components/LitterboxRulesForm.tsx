@@ -33,6 +33,8 @@ const FIELD_LABEL_KEYS = {
   min_still_with_waste_s: 'litterbox_rules.min_still_with_waste_label',
   max_movement_g: 'litterbox_rules.max_movement_label',
   longest_pee_s: 'litterbox_rules.longest_pee_label',
+  close_call_s: 'litterbox_rules.close_call_label',
+  long_before_s: 'litterbox_rules.long_before_label',
 } as const satisfies Record<LitterboxRuleField, string>;
 
 /** Draws one of the form's number fields. */

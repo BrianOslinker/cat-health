@@ -104,6 +104,17 @@ export const LitterSummaryResponseSchema = Type.Object({
   amount: orNull(LitterAmountSchema),
   /** Pees in `days` that left next to nothing and are not counted, oldest first. */
   small_pees: Type.Array(Type.String({ format: 'date-time' })),
+  /**
+   * Visits in `days` called a poop that left next to nothing, oldest first. A
+   * cat straining to pee can look like this. Checked ones stay in: a person may
+   * only have confirmed the cat.
+   */
+  small_poops: Type.Array(Type.String({ format: 'date-time' })),
+  /**
+   * Long squats in `days` that left little or nothing, each soon after another
+   * such one, oldest first. Whatever the visits were called, checked or not.
+   */
+  repeated_strain: Type.Array(Type.String({ format: 'date-time' })),
   /** Pees and poops in `days` no cat was matched to, newest first. */
   unassigned: Type.Array(
     Type.Object({

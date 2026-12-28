@@ -127,7 +127,6 @@ describe('a litter box record on the timeline', () => {
           pet: {
             ...DEFAULT_LITTERBOX_PET_RULES,
             rule: 'duration',
-            with_sway: true,
           },
         },
       },

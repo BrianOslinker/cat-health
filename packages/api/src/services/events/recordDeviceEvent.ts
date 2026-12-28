@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import type { NewEvent } from '../../database/types/EventTable.ts';
 import type { EventData, ProviderDataFor } from '../../domain/events.ts';
@@ -39,6 +39,8 @@ export interface RecordDeviceEventInput {
   raw_data?: Buffer | null;
   /** What the attribution and the data were resolved from, stored with the event. */
   verdicts?: readonly VerdictInput[];
+  /** Stores what belongs to the event; if it fails, neither is kept. */
+  storeWith?: (trx: Transaction<Database>, eventId: number) => Promise<void>;
 }
 
 export async function recordDeviceEvent(
@@ -55,6 +57,7 @@ export async function recordDeviceEvent(
       .returning(['id'])
       .executeTakeFirstOrThrow();
     await insertVerdicts(trx, event.id, verdicts);
+    await input.storeWith?.(trx, event.id);
     return event;
   });
 

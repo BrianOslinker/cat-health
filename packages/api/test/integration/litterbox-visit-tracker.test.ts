@@ -10,6 +10,8 @@ import {
   deviceVerdictOf,
   LitterboxVisitTracker,
 } from '../../src/services/litterbox/LitterboxVisitTracker.ts';
+import { savePetRules } from '../../src/services/litterbox/litterboxRules.ts';
+import { reidentifyLitterboxVisits } from '../../src/services/litterbox/reidentifyLitterboxVisits.ts';
 import { recordIdentification } from '../../src/services/recognition/identification.ts';
 import {
   insertDevice,
@@ -25,6 +27,7 @@ import {
   VISIT_ID,
   visitWeights,
 } from '../helpers/litterboxVisitFrames.ts';
+import { DURATION_CAT_RULES } from '../helpers/litterboxRules.ts';
 import {
   createTestApp,
   createTestDb,
@@ -1046,6 +1049,138 @@ describe('LitterboxVisitTracker', () => {
       'patched_continued',
     );
     assert.equal((await storedWaste())[0], 31);
+  });
+
+  /** A visit whose record closed with the cat still inside. */
+  const sitThroughTimeout = async () => {
+    const sitting = frameFor([...weights.slice(0, 150), CAT_G, CAT_G, CAT_G]);
+    await tracker.ingestFrame(sitting.frame, sitting.bytes);
+  };
+
+  describe('a split visit of a cat judged by length', () => {
+    before(() => savePetRules(ctx.db, petId, DURATION_CAT_RULES));
+    after(() =>
+      ctx.db
+        .deleteFrom('litterbox_pet_rules')
+        .where('pet_id', '=', petId)
+        .execute(),
+    );
+
+    /** Squatted, then sat on until the device closed the record. */
+    const squatAndStay = async () => {
+      const inside = weights.slice(0, 230);
+      const { bytes, frame } = frameFor([...inside, CAT_G, CAT_G, CAT_G]);
+      await tracker.ingestFrame(frame, bytes);
+    };
+
+    const firstHalf = async () => {
+      const [{ data, pet_id }] = await deviceEvents();
+      assert.ok(data.type === 'litterbox_use');
+      assert.equal(pet_id, petId);
+      return [data.elimination_type, data.elimination_weight];
+    };
+
+    it('is judged once its waste is known, and the same when scored again', async () => {
+      await squatAndStay();
+      assert.deepEqual(await firstHalf(), ['no_elimination', 0]);
+      const leaving = continuation(VISIT_ID + 130, [CAT_G, 400, 31, 31, 31]);
+      await tracker.ingestFrame(leaving.frame, leaving.bytes);
+      assert.deepEqual(await firstHalf(), ['urination', 31]);
+
+      await reidentifyLitterboxVisits(ctx.db, deviceId, new Date(0));
+      assert.deepEqual(await firstHalf(), ['urination', 31]);
+    });
+
+    it('stays no elimination when nothing was left', async () => {
+      await squatAndStay();
+      const leaving = continuation(VISIT_ID + 130, [CAT_G, 400, 0, 0, 0]);
+      await tracker.ingestFrame(leaving.frame, leaving.bytes);
+      assert.deepEqual(await firstHalf(), ['no_elimination', 0]);
+    });
+
+    it('keeps the type a person gave it', async () => {
+      await squatAndStay();
+      const [visit] = await deviceEvents();
+      assert.ok(visit.data.type === 'litterbox_use');
+      await ctx.db
+        .updateTable('event')
+        .set({
+          data: { ...visit.data, elimination_type: 'defecation' },
+          human_reviewed: true,
+        })
+        .where('id', '=', visit.id)
+        .execute();
+      const leaving = continuation(VISIT_ID + 130, [CAT_G, 400, 31, 31, 31]);
+      await tracker.ingestFrame(leaving.frame, leaving.bytes);
+      assert.deepEqual(await firstHalf(), ['defecation', 31]);
+    });
+  });
+
+  it('never takes the weight of a cat that is still inside for waste', async () => {
+    await sitThroughTimeout();
+    const stillSitting = continuation(VISIT_ID + 130, [CAT_G, CAT_G, CAT_G]);
+    await tracker.ingestFrame(stillSitting.frame, stillSitting.bytes);
+
+    assert.deepEqual(await storedWaste(), [0, 0]);
+  });
+
+  it('leaves the lid and a recovered level out of the waste a continued record brings', async () => {
+    await sitThroughTimeout();
+    const box = {
+      ...trailerFor(weights).box,
+      lid_delta: 491,
+      recovered_g: 200,
+    };
+    const leaving = frameFor([CAT_G, 900, 722, 722, 722], {
+      id: VISIT_ID + 130,
+      ended: VISIT_ID + 145,
+      duration: 15,
+      continued: true,
+      visit: null,
+      box,
+    });
+    await tracker.ingestFrame(leaving.frame, leaving.bytes);
+
+    assert.deepEqual(await storedWaste(), [31, 31]);
+  });
+
+  it('keeps what a person corrected when a continued record is delivered again', async () => {
+    await sitThroughTimeout();
+    const leaving = continuation(VISIT_ID + 130, [CAT_G, 400, 31, 31, 31]);
+    await tracker.ingestFrame(leaving.frame, leaving.bytes);
+    const [visit] = await deviceEvents();
+    assert.ok(visit.data.type === 'litterbox_use');
+    await ctx.db
+      .updateTable('event')
+      .set({
+        data: { ...visit.data, elimination_weight: 45 },
+        human_reviewed: true,
+      })
+      .where('id', '=', visit.id)
+      .execute();
+
+    await tracker.ingestFrame(leaving.frame, leaving.bytes);
+
+    assert.deepEqual(await storedWaste(), [45, 31]);
+  });
+
+  it('stores a visit and its weight together or not at all', async () => {
+    await sql`create trigger refuse_weight before insert on event
+      when json_extract(new.data, '$.type') = 'weight_measurement'
+      begin select raise(abort, 'disk full'); end`.execute(ctx.db);
+    const { bytes, frame } = frameFor(weights);
+    await assert.rejects(tracker.ingestFrame(frame, bytes));
+    await sql`drop trigger refuse_weight`.execute(ctx.db);
+
+    assert.equal(await tracker.ingestFrame(frame, bytes), 'recorded_visit');
+
+    const weighIns = await ctx.db
+      .selectFrom('event')
+      .select('id')
+      .where('type', '=', 'weight_measurement')
+      .where('parent_event_id', 'is not', null)
+      .execute();
+    assert.equal(weighIns.length, 1);
   });
 
   it('serves a visit judged under limits that were later tightened', async () => {

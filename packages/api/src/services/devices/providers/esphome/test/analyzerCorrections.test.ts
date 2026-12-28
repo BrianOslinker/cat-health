@@ -131,7 +131,7 @@ describe('StateAnalyzer corrections', () => {
     assert.ok(Math.abs(result.catWeight - CAT_G) <= 10);
     assert.ok(result.wasteG !== null);
     assert.ok(Math.abs(result.wasteG - 30) <= 2);
-    // A cat has held still for 11 s: too soon to call it litter.
+    // Too soon to call it litter.
     assert.equal(after(0).preEntryG, 0);
   });
 

@@ -13,6 +13,7 @@ import {
 } from '../../../litterbox/litterboxRules.ts';
 import type { VisitAnalysis } from '../../../litterbox/analyzeVisit.ts';
 import { scoreTrace } from '../../../litterbox/scoreTrace.ts';
+import { laterWasteG } from '../../../litterbox/visitEligibility.ts';
 import type { VerdictInput } from '../../../verdicts/eventVerdicts.ts';
 
 const NO_ELIMINATION_THRESHOLD = 10;
@@ -38,8 +39,11 @@ export function visitDataFrom(
   analysis: VisitAnalysis,
   sampleRateHz: number,
 ): LitterboxUseEventData {
+  const kept = { ...existing };
+  delete kept.brief_still;
   return {
-    ...existing,
+    ...kept,
+    ...(analysis.briefStill ? { brief_still: true } : {}),
     elimination_type: analysis.eliminationType,
     straining: isStraining(
       analysis.eliminationType,
@@ -90,6 +94,7 @@ export async function computeLitterboxAnalysisData(
     cats: await getCatCandidates(db, params.timestamp, rules, params.petId),
     box: rules.box,
     judgeAsPetId: params.petId,
+    laterWasteG: laterWasteG(decoded, params.existing.elimination_weight),
   });
   const { elimination_type, segments } = verdict.result;
 

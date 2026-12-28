@@ -182,6 +182,21 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
       : percent(latest.percent);
   };
 
+  const headline = (history: GetBatteryHistoryResponseDTO) => {
+    const warning = trouble(history);
+    return (
+      <p className="battery-history-card-headline">
+        <strong>{latestLevel(history)}</strong>
+        {warning && (
+          <span className="battery-history-card-warning">
+            <TriangleAlert size={18} aria-hidden="true" />
+            {warning}
+          </span>
+        )}
+      </p>
+    );
+  };
+
   const spanOf = (history: GetBatteryHistoryResponseDTO) => {
     const from = Date.parse(history.from);
     const now = Date.parse(history.to);
@@ -262,6 +277,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     if (data.points.length === 0) {
       return (
         <>
+          {data.latest && headline(data)}
           <p className="battery-history-card-note">
             {t('battery_history.empty')}
           </p>
@@ -274,7 +290,6 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     const levels = levelsOf(data);
     /* While every range would show the same readings there is nothing to pick. */
     const hasRanges = days !== DEFAULT_DAYS || now - from > SHORTEST_RANGE_MS;
-    const warning = trouble(data);
     const estimate = batteryEstimate(data);
     const end = estimate?.at(-1)?.at ?? now;
     const charges = data.charges.map((at) => Date.parse(at));
@@ -312,15 +327,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
 
     return (
       <>
-        <p className="battery-history-card-headline">
-          <strong>{latestLevel(data)}</strong>
-          {warning && (
-            <span className="battery-history-card-warning">
-              <TriangleAlert size={18} aria-hidden="true" />
-              {warning}
-            </span>
-          )}
-        </p>
+        {headline(data)}
         {data.drain && (
           <p className="battery-history-card-drain">{drain(data)}</p>
         )}

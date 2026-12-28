@@ -79,6 +79,31 @@ describe('useDateWindowNavigation', () => {
     assert.equal(result.current.dateRange.endDate, '2026-12-10');
   });
 
+  /** The page comes back into view, as when a phone is unlocked. */
+  const showPageAgain = () =>
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  const THE_DAY_AFTER = JUST_BEFORE_MIDNIGHT_UTC + 33 * 3_600_000;
+
+  it('follows today when the page is still open the next day', () => {
+    const { result } = renderWindow();
+    mock.timers.setTime(THE_DAY_AFTER);
+    showPageAgain();
+    assert.equal(result.current.dateRange.endDate, '2026-12-11');
+    assert.equal(result.current.isCurrentWindow, true);
+  });
+
+  it('stays on an earlier day when a new one begins', () => {
+    const { result } = renderWindow();
+    act(() => result.current.goToPreviousWindow());
+    mock.timers.setTime(THE_DAY_AFTER);
+    showPageAgain();
+    assert.equal(result.current.dateRange.endDate, '2026-12-09');
+    act(() => result.current.resetToCurrentWindow());
+    assert.equal(result.current.dateRange.endDate, '2026-12-11');
+  });
+
   it('jumps back to today from far in the past', () => {
     const { result } = renderWindow();
     act(() => result.current.goToPreviousWindow());

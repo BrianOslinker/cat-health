@@ -200,6 +200,8 @@ export class PetLibroClient {
       '/device/device/manualFeeding',
       { deviceSn, grainNum: portions },
       CommandResponseCheck,
+      // A failed answer may still have reached the feeder: a retry feeds twice.
+      1,
     );
   }
 
@@ -339,14 +341,15 @@ export class PetLibroClient {
     path: string,
     body: object,
     check: ResponseCheck<T>,
+    maxAttempts = PETLIBRO_RETRY_MAX_ATTEMPTS,
   ): Promise<T> {
     if (!this.token) await this.login();
 
-    let envelope = await this.post(path, body);
+    let envelope = await this.post(path, body, maxAttempts);
     if (envelope.code === PetLibroCode.NOT_YET_LOGIN) {
       this.token = undefined;
       await this.login();
-      envelope = await this.post(path, body);
+      envelope = await this.post(path, body, maxAttempts);
     }
 
     if (envelope.code === PetLibroCode.ILLEGAL_PASSWORD) {
@@ -369,7 +372,11 @@ export class PetLibroClient {
   }
 
   /** One POST, retried while the server is failing or asking us to wait. */
-  private async post(path: string, body: object): Promise<PetLibroEnvelope> {
+  private async post(
+    path: string,
+    body: object,
+    maxAttempts = PETLIBRO_RETRY_MAX_ATTEMPTS,
+  ): Promise<PetLibroEnvelope> {
     const baseDelay =
       this.options.retryBaseDelayMs ?? PETLIBRO_RETRY_BASE_DELAY_MS;
 
@@ -387,7 +394,7 @@ export class PetLibroClient {
           PETLIBRO_RETRY_MAX_DELAY_MS,
         );
         await response.body?.cancel().catch(() => {});
-        if (attempt >= PETLIBRO_RETRY_MAX_ATTEMPTS) {
+        if (attempt >= maxAttempts) {
           throw new PetLibroClientError(
             `PetLibro ${path} failed (${response.status}) after ${attempt} attempts`,
             { status: response.status, retryAfterMs },

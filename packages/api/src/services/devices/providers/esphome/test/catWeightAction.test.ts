@@ -42,6 +42,7 @@ describe('a box that takes its cats’ weights', () => {
         { type: 'sensor', key: 3, name: 'Miso Daily Visits' },
         { type: 'sensor', key: 4, name: 'Osi Daily Visits' },
         { type: 'sensor', key: 5, name: 'Waste Weight' },
+        { type: 'binary_sensor', key: 6, name: 'Activity' },
       ],
       states: new Map([
         [1, 4.5],
@@ -56,7 +57,7 @@ describe('a box that takes its cats’ weights', () => {
     await destroyTestDb(ctx);
   });
 
-  it('offers them to the box’s page and to the roster', async () => {
+  it('offers them to the box’s page, also without a list of its cats', async () => {
     const controller = new LitterboxController(bench.row, bench.deps);
     await bench.connect(controller);
     const client = Reflect.get(controller, 'client') as EspHomeClient;
@@ -70,7 +71,26 @@ describe('a box that takes its cats’ weights', () => {
       surface.manifest().actions.map(({ key }) => key),
       ['dev:action.set_cat_weight'],
     );
-    assert.deepEqual(surface.roster?.()?.remotePets, ['1', '2', '3', '4', '5']);
+    assert.equal(surface.roster, undefined);
+  });
+
+  it('offers no list of its cats as an action', async () => {
+    const controller = new LitterboxController(bench.row, bench.deps);
+    await bench.connect(controller);
+    const client = Reflect.get(controller, 'client') as EspHomeClient;
+    mock.method(client.services, 'list', () => [
+      { key: 2, name: 'get_cats', args: [], supportsResponse: 2 },
+      { ...setCatWeight, supportsResponse: 1 },
+    ]);
+    Reflect.set(controller, 'controlSurface', undefined);
+
+    const surface = controller.controls();
+
+    assert.ok(surface?.roster);
+    assert.deepEqual(
+      surface.manifest().actions.map(({ key }) => key),
+      ['dev:action.set_cat_weight'],
+    );
   });
 
   it('says what it takes each cat to weigh, by the cat’s number', async () => {
@@ -78,7 +98,8 @@ describe('a box that takes its cats’ weights', () => {
     await bench.connect(controller);
 
     for (let i = 0; i < 200; i += 1) {
-      if (controller.heldCatWeights()[0]?.grams != null) break;
+      const held = controller.heldCatWeights();
+      if (held !== 'busy' && held[0]?.grams != null) break;
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
 
@@ -86,5 +107,19 @@ describe('a box that takes its cats’ weights', () => {
       { slot: 1, name: 'Miso', grams: 4500 },
       { slot: 2, name: 'Osi', grams: null },
     ]);
+  });
+
+  it('says nothing of them while a cat is inside', async () => {
+    const controller = new LitterboxController(bench.row, bench.deps);
+    await bench.connect(controller);
+    const values = Reflect.get(controller, 'sensorValues') as Map<
+      number,
+      unknown
+    >;
+
+    values.set(6, true);
+    assert.equal(controller.heldCatWeights(), 'busy');
+    values.set(6, false);
+    assert.notEqual(controller.heldCatWeights(), 'busy');
   });
 });

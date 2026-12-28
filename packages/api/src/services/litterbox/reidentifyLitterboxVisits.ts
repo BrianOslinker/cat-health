@@ -26,7 +26,7 @@ import { getCatCandidates, getLitterboxRules } from './litterboxRules.ts';
 import { belowCatWeight } from './scaleMovement.ts';
 import { recordVisitWeight } from './recordVisitWeight.ts';
 import { scoreTrace } from './scoreTrace.ts';
-import { shouldJudge } from './visitEligibility.ts';
+import { laterWasteG, shouldJudge } from './visitEligibility.ts';
 
 export interface ReidentifyLitterboxVisitsResult {
   processed: number;
@@ -73,6 +73,7 @@ function litterboxDataAnalysisChanged(
     before.elimination_type !== after.elimination_type ||
     (before.straining ?? false) !== (after.straining ?? false) ||
     before.sample_rate_hz !== after.sample_rate_hz ||
+    before.brief_still !== after.brief_still ||
     !isDeepStrictEqual(before.segments ?? null, after.segments ?? null)
   );
 }
@@ -166,7 +167,8 @@ async function withWeightMark(
   };
 }
 
-async function rescoreVisit(
+/** Judges one stored visit again by `rules`; one a person reviewed keeps its verdict. */
+export async function rescoreVisit(
   db: Kysely<Database>,
   row: Event,
   rules: LitterboxRulesDTO,
@@ -199,6 +201,7 @@ async function rescoreVisit(
       cats: await getCatCandidates(db, row.timestamp, rules, judgeAsPetId),
       box: rules.box,
       judgeAsPetId,
+      laterWasteG: laterWasteG(decoded, existing.elimination_weight),
     });
 
   // Judged without the pet a person named, to see whether the rules would have

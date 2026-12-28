@@ -149,14 +149,17 @@ export class EventMediaCoordinator {
     work: Promise<void>,
   ): void {
     this.snapshotWorkByDevice.set(deviceId, work);
-    work.finally(() => {
-      if (this.snapshotWorkByDevice.get(deviceId) === work) {
-        this.snapshotWorkByDevice.delete(deviceId);
-      }
-    });
-    work.catch((err) => {
-      console.error('[EventMediaCoordinator] activity.start error:', err);
-    });
+    // One chain: a `finally` of its own would reject with nobody to catch it,
+    // which ends the process.
+    void work
+      .catch((err) => {
+        console.error('[EventMediaCoordinator] activity.start error:', err);
+      })
+      .finally(() => {
+        if (this.snapshotWorkByDevice.get(deviceId) === work) {
+          this.snapshotWorkByDevice.delete(deviceId);
+        }
+      });
   }
 
   private async getLinkConfig(

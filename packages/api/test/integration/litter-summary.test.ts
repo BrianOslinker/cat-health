@@ -354,6 +354,74 @@ describe('pet litter summary', () => {
     assert.deepEqual(small_pees, [small.timestamp.toISOString()]);
   });
 
+  it('names a poop that left next to nothing, also once its cat is confirmed', async () => {
+    await addBox('Only', 40);
+    await insertLitterboxEvent(ctx.db, {
+      pet_id: petId,
+      elimination_type: 'defecation',
+      timestamp: noon(2),
+    });
+    const small = await insertLitterboxEvent(ctx.db, {
+      pet_id: petId,
+      elimination_type: 'defecation',
+      elimination_weight: 4,
+      timestamp: noon(1),
+    });
+    await ctx.db
+      .updateTable('event')
+      .set({ data: { ...litterboxData(small.data), straining: true } })
+      .where('id', '=', small.id)
+      .execute();
+    const { days, small_pees, small_poops } = await summary();
+    assert.deepEqual(small_poops, [small.timestamp.toISOString()]);
+    assert.deepEqual(small_pees, []);
+    assert.equal(days[12].poops, 1);
+
+    await ctx.db
+      .updateTable('event')
+      .set({ human_reviewed: true })
+      .where('id', '=', small.id)
+      .execute();
+    assert.deepEqual((await summary()).small_poops, [
+      small.timestamp.toISOString(),
+    ]);
+  });
+
+  it('names a second long squat that left little, whatever each was called', async () => {
+    await addBox('Only', 40);
+    const squat = async (
+      elimination_type: 'no_elimination' | 'defecation',
+      elimination_weight: number,
+      timestamp: Date,
+    ) => {
+      const event = await insertLitterboxEvent(ctx.db, {
+        pet_id: petId,
+        elimination_type,
+        elimination_weight,
+        timestamp,
+      });
+      await ctx.db
+        .updateTable('event')
+        .set({
+          data: {
+            ...litterboxData(event.data),
+            sample_rate_hz: 10,
+            segments: [
+              { state: 'occupied', start: 0, end: 50 },
+              { state: 'eliminating', start: 50, end: 250 },
+            ],
+          },
+        })
+        .where('id', '=', event.id)
+        .execute();
+      return event.timestamp.toISOString();
+    };
+    await squat('no_elimination', 0, noon(2));
+    assert.deepEqual((await summary()).repeated_strain, []);
+    const second = await squat('defecation', 12, noon(1));
+    assert.deepEqual((await summary()).repeated_strain, [second]);
+  });
+
   it('says how long it has been once that is long', async () => {
     await addBox('Only', 40, 'offline');
     await insertLitterboxEvent(ctx.db, { pet_id: petId, timestamp: noon(4) });

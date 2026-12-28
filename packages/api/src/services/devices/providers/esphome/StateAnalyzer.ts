@@ -19,8 +19,9 @@ const GLITCH_PAIR_G = 40;
  * What sat on the box before the cat: a level spreading less than
  * `PRE_ENTRY_STILL_G` over 1 s, held for `PRE_ENTRY_HOLD_S`. The cap keeps
  * part of a cat's weight, resting on the rim, from passing for one. Beyond it,
- * a level held for `PRE_ENTRY_LITTER_HOLD_S` is fresh litter: the stillest cat
- * on record managed 11 s. Same rule as the box's `track_pre_entry`.
+ * a level held for `PRE_ENTRY_LITTER_HOLD_S` is fresh litter. Cats have
+ * held still for 17 s, but once recognised they are out of it. Same rule as the
+ * box's `track_pre_entry`.
  */
 const PRE_ENTRY_STILL_G = 2;
 const PRE_ENTRY_HOLD_S = 3;

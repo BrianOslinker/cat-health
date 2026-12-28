@@ -1,6 +1,9 @@
 import type { LitterboxBoxRules, LitterboxPetRules } from 'shared';
 
-/** The rules the litter box firmware was tuned to, its fixed values included. */
+/**
+ * The rules the litter box firmware was tuned to, its fixed values included.
+ * The firmware itself no longer has a movement limit.
+ */
 export const FIRMWARE_BOX_RULES: LitterboxBoxRules = {
   wobble_threshold_g: 4,
   merge_gap_s: 3,

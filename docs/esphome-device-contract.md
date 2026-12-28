@@ -144,6 +144,41 @@ they are complete).
 snapshot timing depend on the live edge, and they are the fallback when the
 broker is down.
 
+### Cats (optional)
+
+A litterbox that matches visits against a weight it keeps per cat can let the
+server correct those weights. It needs two user-defined actions that answer
+their caller, which takes ESPHome 2025.12 or newer:
+
+- **`get_cats()`**, with `supports_response: only`, answers the cats the box
+  knows:
+
+  ```json
+  {
+    "match_tolerance": 0.1,
+    "cats": [{ "id": 1, "name": "Tigger", "weight": 4.31 }]
+  }
+  ```
+
+  `id` is the number `set_cat_weight` takes. `name` is what the app keeps a
+  cat's link by, so give each cat its own; one that is renamed has to be linked
+  again. `weight` is in kilograms, `0` when none is stored.
+  `match_tolerance` is how far from a cat's weight, as a share of it, a reading
+  still counts as that cat; the app warns about two cats closer than that.
+
+- **`set_cat_weight(cat: int, weight: float)`** stores a weight in kilograms,
+  and `0` clears it. It answers with success, or with an error message when it
+  stored nothing. A call can arrive during a visit, so judge a visit by the
+  weights it started with.
+
+The server asks for the cats before each check rather than following a sensor,
+so sensors for the same weights are the firmware's own business.
+
+The cats are linked to pets in the device's settings. A linked cat is then kept
+at its pet's latest recorded weight, and cleared while the pet is away.
+Two servers syncing one box overwrite each other, so a second one switches it off
+with `"pet_sync": false` on the box's account in its `ACCOUNT_OVERRIDES` file.
+
 ## Battery litter boxes (MQTT only)
 
 A litterbox that runs on a battery sleeps between visits, so there is no

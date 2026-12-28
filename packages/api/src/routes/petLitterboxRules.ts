@@ -4,6 +4,7 @@ import type {
 } from '@fastify/type-provider-typebox';
 import {
   GetPetParamsSchema,
+  LITTERBOX_RULES_PROBLEM_TEXT,
   LitterboxPetRulesSchema,
   LitterboxRulesPreviewDTOSchema,
   petRulesProblem,
@@ -81,10 +82,7 @@ export const petLitterboxRulesRoutes: FastifyPluginAsyncTypebox = async (
     return {
       statusCode: 400,
       error: 'Bad Request',
-      message:
-        field === 'longest_pee_s'
-          ? 'longest_pee_s is below min_still_with_waste_s'
-          : 'min_still_with_waste_s is above min_still_s',
+      message: LITTERBOX_RULES_PROBLEM_TEXT[field],
     };
   }
 

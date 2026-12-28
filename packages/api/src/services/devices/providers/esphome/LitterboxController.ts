@@ -195,9 +195,11 @@ export class LitterboxController
 
   /**
    * The firmware has a visit count for each cat, listed in the order
-   * `set_cat_weight` numbers them. Whether a cat is inside, the roster says.
+   * `set_cat_weight` numbers them.
    */
-  heldCatWeights(): HeldCatWeight[] {
+  heldCatWeights(): HeldCatWeight[] | 'busy' {
+    // Older firmware judges a visit by the weights it holds when it ends.
+    if (this.sensorBoolean(SENSORS.ACTIVITY)) return 'busy';
     const entities = [...this.entityDefinitions.values()];
     return entities
       .filter(({ name }) => name.endsWith(DAILY_VISITS))

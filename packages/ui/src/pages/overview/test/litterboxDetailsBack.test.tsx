@@ -167,6 +167,8 @@ describe('LitterboxDetails box change', () => {
       pees: [],
       amount: null,
       small_pees: [],
+      small_poops: [],
+      repeated_strain: [],
       unassigned: [],
     };
     await renderColdStart();

@@ -174,6 +174,14 @@ describe('probeThinginoOrigin', () => {
     );
     assert.equal(ok, false);
   });
+
+  it('rejects an origin that is not a valid URL', async () => {
+    const ok = await probeThinginoOrigin(
+      'http://Living Room Printer.local',
+      async () => jsonResponse({ hostname: 'camera' }),
+    );
+    assert.equal(ok, false);
+  });
 });
 
 describe('originFromBonjour', () => {

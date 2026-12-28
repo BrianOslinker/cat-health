@@ -273,7 +273,9 @@ export abstract class MqttBoxController
           this.deviceId,
           kind,
         );
-        await this.hold(ORDER_TOPICS[kind], message);
+        // At QoS 1 the broker also queues it for a sleeping box, which would
+        // then carry out an order that was taken back.
+        await this.hold(ORDER_TOPICS[kind], message, 0);
       }
     });
   }
@@ -292,7 +294,11 @@ export abstract class MqttBoxController
   }
 
   /** Has the broker hold a message for the box, or nothing when it is empty. */
-  protected async hold(topic: string, message: string): Promise<void> {
+  protected async hold(
+    topic: string,
+    message: string,
+    qos: 0 | 1 = 1,
+  ): Promise<void> {
     const { signal } = this.stopped;
     // By now the device may stand for another box.
     if (signal.aborted) return;
@@ -300,11 +306,11 @@ export abstract class MqttBoxController
     const gaveUp = delay(NOTICE_WAIT_MS, undefined, { signal, ref: false });
     await Promise.race([
       broker.publish(`${topicRoot}/${topic}`, message, {
-        qos: 1,
+        qos,
         retain: true,
       }),
       gaveUp.then(() => {
-        throw new Error('the broker did not confirm the message');
+        throw new Error('the broker did not take the message');
       }),
     ]);
   }

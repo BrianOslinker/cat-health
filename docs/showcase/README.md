@@ -11,8 +11,9 @@ saved. **Try another scene**, in the dark strip at the top, picks what is going 
 - [Unsteady scale](https://brianoslinker.github.io/cat-health/?scene=scale): the cats are well, and the Bedroom box has a bad connection.
 - [Nothing wrong](https://brianoslinker.github.io/cat-health/?scene=well): how quiet it is on an ordinary day.
 
-Your `main` up to `dc1579f` is merged in. Updated 27 December 2026. I wrote it with Claude's help. The limits below are my choices, tried on two cats, and no vet has checked
-them or the wording.
+Your `main` up to `cdd54a1` is merged in. Updated 29 December 2026. The full list of what differs is in
+[DIFFERENCES.md](DIFFERENCES.md). I wrote it with Claude's help. The limits below are my choices, tried on two cats, and no vet has
+checked them or the wording.
 
 | Idea                                                          | Look at it in the demo                                                                             |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -52,10 +53,12 @@ folded: "Litter boxes: Working" opens by itself when one is offline or faulty.
 
 - Visits that left almost nothing are drawn as dashed circles and not counted as pees.
 - It marks a long time without a pee: longer than any gap of hers in the last 4 weeks, never under 48 hours, always by 72.
+- **Repeated squats:** two over 10 seconds within 48 hours that each left under 15 g warn of straining, whatever the visits were called. The
+  limits come from one cat.
 - A visit without a cat is listed with a button to choose one, because it makes somebody's count too low.
 - **Please check** marks a visit where the cat held still long enough to count, but nothing was weighed. It also marks close calls
-  between pee and poop, for a cat judged by the experimental method [below](#rules-for-each-box-and-cat).
-- **Daily pee amount** is an experiment, folded away: the average of the last seven full days in mL and mL per kg, beside her own usual. It
+  between pee and poop, for a cat judged by [length](#rules-for-each-box-and-cat).
+- **Daily average** is an experiment, folded away: the average of the last seven full days in mL and mL per kg, beside her own usual. It
   says "at least" when a pee had no amount or no cat, and never warns.
 
 ## Goal weight and weight loss
@@ -111,9 +114,12 @@ classification**, that holds for every box. Each box keeps its own limits under 
 
 - **Wobble:** steady is a pee, moving is a poop. The standard.
 - **Length:** short is a pee, long is a poop.
+- **Length + time before:** as length, but a close call goes by the time in the box before the squat. More than 27 seconds means a poop. Those
+  numbers were fitted to one cat too.
 - **Length + movement ratio** is an experiment: it weighs the length together with how much of the movement is slow rather than fast. I
   fitted it on 58 visits of one difficult cat, most of them labelled by the length rule and not by a person, so it is unlikely to suit
-  another cat. Its close calls are marked **Please check**: squats of 8 to 13 seconds, or where length alone says otherwise.
+  another cat.
+- With any of the length methods, squats within 2.5 seconds of the cutoff are marked **Please check**: 7.5 to 12.5 seconds to begin with.
 - **Try on past visits** shows which visits would change before you save. (Not in the demo, it needs the server.)
 - Past visits can be re-scored. Visits a person has reviewed are left alone.
 - Each result stores the rules that made it.

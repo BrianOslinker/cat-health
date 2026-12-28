@@ -184,6 +184,9 @@ const StoredLitterboxPetRulesSchema = Type.Object({
   rule: Type.Union([Type.Literal('wobble'), Type.Literal('duration')]),
   longest_pee_s: Type.Number(),
   with_sway: Type.Optional(Type.Boolean()),
+  with_time_before: Type.Optional(Type.Boolean()),
+  close_call_s: Type.Optional(Type.Number()),
+  long_before_s: Type.Optional(Type.Number()),
   min_still_s: Type.Union([Type.Number(), Type.Null()]),
   min_still_with_waste_s: Type.Union([Type.Number(), Type.Null()]),
 });
@@ -232,6 +235,8 @@ export const StoredLitterboxUseSchema = Type.Object({
   ),
   /** Nothing as heavy as a cat was held on the scale. */
   below_cat_weight: Type.Optional(Type.Literal(true)),
+  /** Nothing was left, and the cat held still only as long as counts when something was. */
+  brief_still: Type.Optional(Type.Literal(true)),
   /** A person deleted the weight measured during the visit. */
   cat_weight_removed: Type.Optional(Type.Literal(true)),
   analysis: Type.Optional(StoredLitterboxAnalysisRecordSchema),

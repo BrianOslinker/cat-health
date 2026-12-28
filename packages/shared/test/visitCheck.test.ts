@@ -38,24 +38,58 @@ const SWAY_RULE = {
   min_still_with_waste_s: 3,
 };
 
-/** Judged by length and sway, after one squat of `stillS` at 10 Hz. */
+const LENGTH_RULE = { ...SWAY_RULE, with_sway: false };
+
+/** One squat of `stillS` at 10 Hz, `beforeS` after the cat got in. */
 const squat = (
   stillS: number,
   elimination_type: LitterboxUseEventDataDTO['elimination_type'],
-  pet: NonNullable<LitterboxUseEventDataDTO['analysis']>['pet'] = SWAY_RULE,
-) =>
-  visit({
+  {
+    pet = LENGTH_RULE,
+    beforeS = elimination_type === 'defecation' ? 40 : 12,
+  }: {
+    pet?: NonNullable<LitterboxUseEventDataDTO['analysis']>['pet'];
+    beforeS?: number;
+  } = {},
+) => {
+  const start = 30 + beforeS * 10;
+  return visit({
     elimination_type,
     segments: [
-      { state: 'eliminating', start: 0, end: 40 },
-      { state: 'eliminating', start: 100, end: 100 + stillS * 10 },
+      { state: 'entering', start: 0, end: 30 },
+      { state: 'occupied', start: 30, end: start },
+      { state: 'eliminating', start, end: start + stillS * 10 },
+      {
+        state: 'eliminating',
+        start: start + stillS * 10 + 50,
+        end: start + stillS * 10 + 90,
+      },
     ],
     analysis: { rules_version: 1, box: DEFAULT_LITTERBOX_BOX_RULES, pet },
   });
+};
 
 describe('visitCheckReason', () => {
   it('is a cat that held still and left nothing the scale could weigh', () => {
     assert.equal(visitCheckReason(visit()), 'nothing_left');
+  });
+
+  it('is one that held still too briefly to count, and left nothing', () => {
+    const segments = [{ state: 'occupied' as const, start: 0, end: 200 }];
+    const brief = { segments, brief_still: true as const };
+    assert.equal(visitCheckReason(visit(brief)), 'nothing_left');
+    assert.equal(
+      visitCheckReason(visit({ ...brief, elimination_type: 'urination' })),
+      null,
+    );
+    assert.equal(
+      visitCheckReason(visit(brief, { human_reviewed: true })),
+      null,
+    );
+    assert.equal(
+      visitCheckReason(visit(brief, { caused_by: 'unknown' })),
+      null,
+    );
   });
 
   it('is not a visit without a still spell', () => {
@@ -64,18 +98,100 @@ describe('visitCheckReason', () => {
     assert.equal(visitCheckReason(visit({ segments: undefined })), null);
   });
 
-  it('is a squat neither short nor long, judged by length and sway', () => {
-    for (const seconds of [8, 10, 13]) {
-      const type = seconds > 10 ? 'defecation' : 'urination';
-      assert.equal(visitCheckReason(squat(seconds, type)), 'close_call');
+  it('is a squat neither short nor long, with or without sway', () => {
+    for (const pet of [LENGTH_RULE, SWAY_RULE]) {
+      for (const seconds of [7.5, 10, 12.5]) {
+        const type = seconds > 10 ? 'defecation' : 'urination';
+        assert.equal(
+          visitCheckReason(squat(seconds, type, { pet })),
+          'close_call',
+        );
+      }
+      assert.equal(visitCheckReason(squat(7.4, 'urination', { pet })), null);
+      assert.equal(visitCheckReason(squat(12.6, 'defecation', { pet })), null);
     }
-    assert.equal(visitCheckReason(squat(7.9, 'urination')), null);
-    assert.equal(visitCheckReason(squat(13.1, 'defecation')), null);
+  });
+
+  it('marks the same close calls when the time before decided them', () => {
+    const pet = { ...LENGTH_RULE, with_time_before: true };
+    const late = squat(9, 'defecation', { pet, beforeS: 40 });
+    const early = squat(12, 'urination', { pet, beforeS: 12 });
+    assert.equal(visitCheckReason(late), 'close_call');
+    assert.equal(visitCheckReason(early), 'close_call');
+    assert.equal(visitCheckReason(squat(6, 'urination', { pet })), null);
+  });
+
+  it('is near the limit the cat was judged by, whatever that is', () => {
+    const pet = { ...LENGTH_RULE, longest_pee_s: 20 };
+    assert.equal(visitCheckReason(squat(10, 'urination', { pet })), null);
+    assert.equal(
+      visitCheckReason(squat(17.5, 'urination', { pet })),
+      'close_call',
+    );
+    assert.equal(
+      visitCheckReason(squat(22.5, 'defecation', { pet })),
+      'close_call',
+    );
+  });
+
+  it("goes by the cat's own range and time before", () => {
+    const pet = {
+      ...LENGTH_RULE,
+      with_time_before: true,
+      close_call_s: 1,
+      long_before_s: 50,
+    };
+    assert.equal(visitCheckReason(squat(8.9, 'urination', { pet })), null);
+    const late = (beforeS: number) =>
+      visitCheckReason(squat(9.5, 'urination', { pet, beforeS }));
+    assert.equal(late(50), 'close_call');
+    assert.equal(late(51), 'close_call_long_before');
   });
 
   it('is a squat of any length where length alone says otherwise', () => {
-    assert.equal(visitCheckReason(squat(7, 'defecation')), 'close_call');
-    assert.equal(visitCheckReason(squat(15, 'urination')), 'close_call');
+    const sway = { pet: SWAY_RULE };
+    assert.equal(visitCheckReason(squat(7, 'defecation', sway)), 'close_call');
+    assert.equal(visitCheckReason(squat(15, 'urination', sway)), 'close_call');
+  });
+
+  it('says when the time before a close call points the other way', () => {
+    const reason = (
+      type: 'urination' | 'defecation',
+      seconds: number,
+      beforeS: number,
+    ) => visitCheckReason(squat(seconds, type, { beforeS }));
+    assert.equal(reason('urination', 9, 27), 'close_call');
+    assert.equal(reason('urination', 9, 28), 'close_call_long_before');
+    assert.equal(reason('defecation', 12, 28), 'close_call');
+    assert.equal(reason('defecation', 12, 27), 'close_call_short_before');
+  });
+
+  it('goes by the longest of several squats', () => {
+    const late = squat(9, 'urination');
+    const segments = [
+      { state: 'occupied' as const, start: 0, end: 100 },
+      { state: 'eliminating' as const, start: 100, end: 140 },
+      { state: 'occupied' as const, start: 140, end: 300 },
+      { state: 'eliminating' as const, start: 300, end: 390 },
+    ];
+    assert.equal(
+      visitCheckReason({
+        ...late,
+        data: { ...late.data, segments } as typeof late.data,
+      }),
+      'close_call_long_before',
+    );
+  });
+
+  it('leaves the time before out where the length is plain', () => {
+    assert.equal(
+      visitCheckReason(squat(6, 'urination', { beforeS: 60 })),
+      null,
+    );
+    assert.equal(
+      visitCheckReason(squat(20, 'defecation', { beforeS: 5 })),
+      null,
+    );
   });
 
   it('measures a squat by the rate of its own trace', () => {
@@ -90,10 +206,9 @@ describe('visitCheckReason', () => {
   });
 
   it('is no close call under another rule, or under none', () => {
-    const byLength = { ...SWAY_RULE, with_sway: false };
-    const wobble = { ...SWAY_RULE, rule: 'wobble' as const };
-    for (const pet of [byLength, wobble, null]) {
-      assert.equal(visitCheckReason(squat(10, 'urination', pet)), null);
+    const wobble = { ...LENGTH_RULE, rule: 'wobble' as const };
+    for (const pet of [wobble, null]) {
+      assert.equal(visitCheckReason(squat(10, 'urination', { pet })), null);
     }
     assert.equal(
       visitCheckReason(visit({ elimination_type: 'urination' })),

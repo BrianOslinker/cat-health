@@ -11,6 +11,8 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createDefaultSettingsResponse,
+  DEFAULT_LITTERBOX_BOX_RULES,
+  DEFAULT_LITTERBOX_PET_RULES,
   encodeLitterboxRawData,
   LITTERBOX_RAW_DATA_VERSION_2,
   type GetEventListItemDTO,
@@ -199,6 +201,27 @@ const UNWEIGHED_HOLD: GetEventListItemDTO = {
     elimination_weight: 0,
     duration: 45,
     segments: [{ state: 'eliminating', start: 200, end: 270 }],
+  },
+};
+
+/** Called a pee by its nine seconds, forty after the cat got in. */
+const LATE_SHORT_SQUAT: GetEventListItemDTO = {
+  ...GUESSED_VISIT,
+  id: 21,
+  data: {
+    type: 'litterbox_use',
+    elimination_type: 'urination',
+    elimination_weight: 30,
+    duration: 80,
+    segments: [
+      { state: 'occupied', start: 0, end: 400 },
+      { state: 'eliminating', start: 400, end: 490 },
+    ],
+    analysis: {
+      rules_version: 1,
+      box: DEFAULT_LITTERBOX_BOX_RULES,
+      pet: { ...DEFAULT_LITTERBOX_PET_RULES, rule: 'duration' },
+    },
   },
 };
 
@@ -545,6 +568,14 @@ describe('EventDetailsModal', () => {
       /held still, but the scale found nothing left/,
     );
     assert.ok(screen.getByRole('button', { name: 'Looks right' }));
+  });
+
+  it('says when the time before the squat speaks against a close call', async () => {
+    await renderModal(LATE_SHORT_SQUAT);
+    assert.match(
+      screen.getByRole('dialog').textContent ?? '',
+      /before the squat was long, which is more usual for a poop/,
+    );
   });
 
   it('asks only about the cat when something was weighed', async () => {

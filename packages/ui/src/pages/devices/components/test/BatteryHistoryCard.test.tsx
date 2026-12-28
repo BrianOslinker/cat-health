@@ -255,6 +255,20 @@ describe('BatteryHistoryCard', () => {
     assert.equal(screen.queryAllByRole('img').length, 0);
   });
 
+  it('still warns of a box silent for longer than the range', async () => {
+    show(
+      history({
+        points: [],
+        silentSince: '2026-12-01T10:00:00.000Z',
+        daysLeft: null,
+        latest: { at: '2026-12-01T10:00:00.000Z', volts: 3.5, percent: 8 },
+      }),
+    );
+
+    await screen.findByText('8.0%', { selector: 'strong' });
+    assert.ok(document.querySelector('.battery-history-card-warning'));
+  });
+
   it('offers no ranges while they would all show the same', async () => {
     show(history({ from: '2026-12-20T10:00:00.000Z' }));
 

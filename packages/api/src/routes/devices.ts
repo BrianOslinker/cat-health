@@ -37,6 +37,7 @@ import {
   RunProcedureStepRequestSchema,
   LitterboxRulesDTOSchema,
   LitterboxRulesPreviewDTOSchema,
+  LITTERBOX_RULES_PROBLEM_TEXT,
   litterboxRulesProblem,
   GetBatteryHistoryQuerySchema,
   GetBatteryHistoryResponseSchema,
@@ -1169,9 +1170,7 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     if (problem) {
       const owner = problem.pet_id === null ? 'box' : `pet ${problem.pet_id}`;
       return refusal(
-        problem.field === 'longest_pee_s'
-          ? `${owner}: longest_pee_s is below min_still_with_waste_s`
-          : `${owner}: min_still_with_waste_s is above min_still_s`,
+        `${owner}: ${LITTERBOX_RULES_PROBLEM_TEXT[problem.field]}`,
       );
     }
 

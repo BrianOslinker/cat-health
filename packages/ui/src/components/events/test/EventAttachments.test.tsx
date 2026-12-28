@@ -89,6 +89,21 @@ describe('EventAttachments', () => {
     assert.ok(screen.getByRole('button', { name: 'PDF' }));
   });
 
+  it('takes a file on a page opened without https', async (t) => {
+    /* Browsers leave it out there. */
+    Object.defineProperty(crypto, 'randomUUID', {
+      value: undefined,
+      configurable: true,
+    });
+    t.after(() => Reflect.deleteProperty(crypto, 'randomUUID'));
+    const user = userEvent.setup();
+    const { container } = await renderAttachments([]);
+
+    await user.upload(pickerOf(container), [pdf(), pdf()]);
+
+    assert.equal(screen.getAllByRole('textbox', { name: 'Title' }).length, 2);
+  });
+
   it('saves a picked file under its title beside the ones kept', async () => {
     const user = userEvent.setup();
     const { container } = await renderAttachments([SLIP]);

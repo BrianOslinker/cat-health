@@ -61,10 +61,13 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
   const [readAt, setReadAt] = React.useState<number | null>(null);
 
   const daily = byDay(weighIns)
-    .flatMap(({ date, weighIns: day }) => {
+    .flatMap(({ date, weighIns: day }, index, all) => {
       const middle = middleOf(day);
       if (!middle) return [];
-      const at = Date.parse(day[0].timestamp);
+      /* The oldest day stands at its first weigh-in, or the line would start
+         after that day's other dots. */
+      const isOldest = index === all.length - 1;
+      const at = Date.parse(day[isOldest ? day.length - 1 : 0].timestamp);
       return [{ date, at, value: middle.grams, box: middle.box }];
     })
     .reverse();

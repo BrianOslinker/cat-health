@@ -41,6 +41,9 @@ const PROBLEM_KEYS = {
   count: 'event_details.attachment_count_error',
 } as const satisfies Record<AttachmentProblem, string>;
 
+/** Numbers the picked files. `crypto.randomUUID` is missing without https. */
+let pickedCount = 0;
+
 /**
  * The files a person attached to an event: a grid to open them from, and a
  * list with its own Cancel and Save to add, title and remove them, the way
@@ -95,7 +98,7 @@ const EventAttachments: React.FC<EventAttachmentsProps> = ({
     setError(null);
     const added = files.map(
       (file): AttachmentDraftItem => ({
-        key: crypto.randomUUID(),
+        key: `new-${(pickedCount += 1)}`,
         kind: 'new',
         file,
         title: '',

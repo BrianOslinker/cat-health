@@ -215,6 +215,23 @@ describe('the food card on Health', () => {
     assert.match(card.getAttribute('aria-label') ?? '', /Ask your vet/);
   });
 
+  it('warns of it beside calories too', async () => {
+    status = {
+      ...STATUS,
+      alert: { since: '2026-06-04', loss_g: 388, loss_percent: 7 },
+    };
+    foods = [KIBBLE, POUCH];
+    await show();
+    await foodCardWith('Choose a main food');
+    await foodCardWith(WARNING);
+    cleanup();
+
+    foods = [{ ...KIBBLE, calories_per_100g: null }];
+    await show();
+    await foodCardWith('183–203');
+    await foodCardWith(WARNING);
+  });
+
   it('does not warn otherwise', async () => {
     await show();
     const card = await foodCardWith('52g a day');

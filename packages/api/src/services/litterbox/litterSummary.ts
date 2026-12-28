@@ -22,6 +22,7 @@ import {
   type LitterboxTrendDay,
 } from './litterboxAnalytics.ts';
 import { COMPARE_AFTER_DAYS, comparePees } from './peeComparison.ts';
+import { repeatedStrain } from './repeatedStrain.ts';
 import { loadUnsteadyScales } from './scaleMovement.ts';
 
 const SHOWN_DAYS = 14;
@@ -287,6 +288,11 @@ export async function loadLitterSummary(
       .flatMap(({ events }) => events)
       .filter((event) => hasUrination(event.type) && event.straining)
       .map((event) => event.timestamp),
+    smallPoops: shown
+      .flatMap(({ events }) => events)
+      .filter((event) => event.type === 'defecation' && event.straining)
+      .map((event) => event.timestamp),
+    repeatedStrain: repeatedStrain(shown.flatMap(({ events }) => events)),
     unassigned: unmatched.filter(
       (visit) =>
         visit.timestamp >= startOf(firstShown) && leftSomething(visit.data),

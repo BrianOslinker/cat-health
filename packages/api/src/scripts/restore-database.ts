@@ -1,6 +1,7 @@
 import { access, copyFile, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { getDbPath } from '../database/index.ts';
+import { databaseSidecars } from '../database/sidecars.ts';
 import { errorCode } from '../helpers/errorCode.ts';
 
 const dbPath = getDbPath();
@@ -32,9 +33,7 @@ const tempPath = resolve(
 
 await copyFile(sourcePath, tempPath);
 
-const walPath = `${dbPath}-wal`;
-const shmPath = `${dbPath}-shm`;
-for (const sidecar of [walPath, shmPath]) {
+for (const sidecar of databaseSidecars(dbPath)) {
   try {
     await unlink(sidecar);
   } catch (e: unknown) {

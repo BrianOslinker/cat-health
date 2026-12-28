@@ -926,6 +926,30 @@ describe('events API mutations', () => {
     });
   });
 
+  it('keeps the brief still mark while the type stands, and takes none from a client', async () => {
+    const pet = await insertPet(ctx.db, { name: 'Briefly Still Cat' });
+    const patch = async (id: number, data: object) => {
+      const res = await app.inject({
+        method: 'PATCH',
+        url: `/api/events/${id}`,
+        payload: {
+          data: { type: 'litterbox_use', duration: 60, ...data },
+        },
+      });
+      assert.equal(res.statusCode, 200);
+      return res.json().data.brief_still;
+    };
+    const { id } = await insertLitterboxEvent(ctx.db, {
+      pet_id: pet.id,
+      elimination_type: 'no_elimination',
+      brief_still: true,
+    });
+    const nothing = { elimination_type: 'no_elimination' };
+    assert.equal(await patch(id, nothing), true);
+    assert.equal(await patch(id, { elimination_type: 'urination' }), undefined);
+    assert.equal(await patch(id, { ...nothing, brief_still: true }), undefined);
+  });
+
   it('writes, overwrites and clears the event note', async () => {
     const pet = await insertPet(ctx.db, { name: 'Noted Cat' });
     const event = await insertLitterboxEvent(ctx.db, { pet_id: pet.id });

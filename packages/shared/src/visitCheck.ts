@@ -1,18 +1,27 @@
+import { closeSquatLimits, isCloseSquat, longestSquat } from './closeSquat.ts';
 import { LITTERBOX_SAMPLE_HZ } from './schemas/api/events.ts';
 import type { GetEventListItemDTO } from './schemas/api/events.ts';
+import type { LitterboxUseEliminationType } from './schemas/api/eliminationType.ts';
+import type { LitterboxPetRules } from './schemas/api/litterboxRules.ts';
 
 type Visit = Pick<GetEventListItemDTO, 'caused_by' | 'human_reviewed' | 'data'>;
 
 /**
- * Why a visit is worth a look in the litter box, or null. Neither reason
- * changes a verdict, and a person's check ends both.
+ * Why a visit is worth a look in the litter box, or null. No reason
+ * changes a verdict, and a person's check ends them all.
  *
  * - `nothing_left`: the cat held still for a countable spell, as for a pee or a
  *   poop, but the scale found nothing. It may only have rested, or the scale's
- *   level was off.
- * - `close_call`: see `isCloseCall`.
+ *   level was off. A spell that counts only with waste (`brief_still`) will do.
+ * - `close_call`: see `isCloseCall`. The other two are close calls where the
+ *   time before the squat was as long as for a poop, or as short as for a pee,
+ *   against the verdict.
  */
-export type VisitCheckReason = 'nothing_left' | 'close_call';
+export type VisitCheckReason =
+  | 'nothing_left'
+  | 'close_call'
+  | 'close_call_long_before'
+  | 'close_call_short_before';
 
 export function visitCheckReason({
   caused_by,
@@ -22,39 +31,40 @@ export function visitCheckReason({
   if (caused_by !== 'pet' || human_reviewed || data.type !== 'litterbox_use') {
     return null;
   }
+  if (data.elimination_type === 'no_elimination' && data.brief_still) {
+    return 'nothing_left';
+  }
   const hz = data.sample_rate_hz ?? LITTERBOX_SAMPLE_HZ;
-  const stillS = (data.segments ?? [])
-    .filter(({ state }) => state === 'eliminating')
-    .map(({ start, end }) => (end - start) / hz);
-  if (stillS.length === 0) return null;
+  const squat = longestSquat(data.segments ?? [], hz);
+  if (squat === null) return null;
   if (data.elimination_type === 'no_elimination') return 'nothing_left';
-  return isCloseCall(data, Math.max(...stillS)) ? 'close_call' : null;
+  const rules = data.analysis?.pet;
+  if (!rules || !isCloseCall(data.elimination_type, rules, squat.stillS)) {
+    return null;
+  }
+  const isLongBefore = squat.beforeS > closeSquatLimits(rules).longBeforeS;
+  if (isLongBefore === (data.elimination_type === 'defecation')) {
+    return 'close_call';
+  }
+  return isLongBefore ? 'close_call_long_before' : 'close_call_short_before';
 }
 
-/** Squats of about this long are where pees and poops meet. */
-const CLOSE_CALL_S = { from: 8, to: 13 };
-
 /**
- * A visit judged by length and sway whose true answer would tell most about
- * that rule: length alone says otherwise, or the squat was neither short nor
- * long.
+ * A visit judged by length whose true answer would tell most about that rule:
+ * the squat was neither short nor long, or length alone says otherwise.
  */
 function isCloseCall(
-  {
-    elimination_type,
-    analysis,
-  }: Extract<Visit['data'], { type: 'litterbox_use' }>,
-  longestStillS: number,
+  elimination_type: LitterboxUseEliminationType,
+  rules: LitterboxPetRules,
+  stillS: number,
 ): boolean {
-  const rules = analysis?.pet;
-  if (rules?.rule !== 'duration' || !rules.with_sway) return false;
+  if (rules.rule !== 'duration') return false;
   if (elimination_type !== 'urination' && elimination_type !== 'defecation') {
     return false;
   }
-  const seconds = Math.round(longestStillS * 10) / 10;
-  const byLength = seconds > rules.longest_pee_s ? 'defecation' : 'urination';
+  const byLength = stillS > rules.longest_pee_s ? 'defecation' : 'urination';
   return (
     byLength !== elimination_type ||
-    (seconds >= CLOSE_CALL_S.from && seconds <= CLOSE_CALL_S.to)
+    isCloseSquat(stillS, closeSquatLimits(rules))
   );
 }

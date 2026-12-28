@@ -138,6 +138,7 @@ const Health: React.FC = () => {
       openLabel: t('health.dietary_needs.edit_food_label'),
     };
     if (!band || !serving) return card;
+    if (fastLoss === 'losing_fast') card.warning = t('serving.losing_fast');
 
     if (serving.kind === 'choose_food') {
       readouts.push({
@@ -176,8 +177,6 @@ const Health: React.FC = () => {
         food: foodTitle(serving.food),
         range: range(lower, upper),
       }),
-      warning:
-        fastLoss === 'losing_fast' ? t('serving.losing_fast') : undefined,
     };
   };
 

@@ -36,17 +36,16 @@ const WeightTrendCard: React.FC<WeightTrendCardProps> = ({
   const { formatDayMonth, formatNumber } = useFormatters();
   const { formatWeight, formatDay, timeReading, trendReading, goalReading } =
     useWeightWording();
-  const {
-    data: weightData,
-    isLoading: isQueryLoading,
-    error,
-  } = usePetWeightTrends(petId, 15);
+  const { data: weightData, isLoading: isQueryLoading } = usePetWeightTrends(
+    petId,
+    15,
+  );
   const { data: statuses, isLoading: isStatusLoading } = useWeightStatuses();
   const status = statuses?.find((candidate) => candidate.pet_id === petId);
   const isLoading = isQueryLoading || isStatusLoading || isPending;
 
   let state: WeightTrendCardState;
-  if (!isLoading && (error || !weightData || weightData.points.length === 0)) {
+  if (!isLoading && (!weightData || weightData.points.length === 0)) {
     state = { status: 'empty' };
   } else if (isLoading || !weightData) {
     state = { status: 'loading' };

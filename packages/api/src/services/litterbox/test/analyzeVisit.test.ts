@@ -181,6 +181,68 @@ describe('analyzeVisit type', () => {
     });
   });
 
+  describe('with the time before', () => {
+    const cat = (rules = {}): CatCandidate => ({
+      ...LIGHT_CAT,
+      rules: { ...DURATION_CAT_RULES, with_time_before: true, ...rules },
+    });
+    const squatting = (beforeS: number, stillS: number, wasteG = 30) => [
+      ...Array.from({ length: 5 * HZ }, () => 0),
+      ...movingCat(beforeS, LIGHT_CAT.weightG),
+      ...Array.from(
+        { length: stillS * HZ },
+        (_, i) => LIGHT_CAT.weightG + 2 * Math.sin(i),
+      ),
+      ...movingCat(10, LIGHT_CAT.weightG),
+      ...Array.from({ length: 5 * HZ }, (_, i) => wasteG + 0.3 * Math.sin(i)),
+    ];
+    const type = (weightsG: number[], judged = cat()) =>
+      judge(weightsG, { cats: [HEAVY_CAT, judged] }).eliminationType;
+
+    it('decides a squat near the longest pee by the time before it', () => {
+      for (const stillS of [8.5, 12]) {
+        assert.equal(type(squatting(12, stillS)), 'urination');
+        assert.equal(type(squatting(45, stillS)), 'defecation');
+      }
+    });
+
+    it('leaves a plainly short or long squat to its length', () => {
+      assert.equal(type(squatting(45, 6)), 'urination');
+      assert.equal(type(squatting(12, 16)), 'defecation');
+    });
+
+    it('leaves the plain duration rule as it was', () => {
+      assert.equal(type(squatting(45, 8.5), LIGHT_CAT), 'urination');
+      assert.equal(type(squatting(12, 12), LIGHT_CAT), 'defecation');
+    });
+
+    it("goes by the cat's own range and time before", () => {
+      const own = cat({ close_call_s: 5, long_before_s: 50 });
+      assert.equal(type(squatting(55, 6), own), 'defecation');
+      assert.equal(type(squatting(45, 6), own), 'urination');
+      assert.equal(type(squatting(45, 14), own), 'urination');
+      const narrow = cat({ close_call_s: 1 });
+      assert.equal(type(squatting(45, 8.5), narrow), 'urination');
+    });
+
+    it('leaves sway out', () => {
+      const both = cat({ with_sway: true });
+      for (const [beforeS, stillS] of [
+        [45, 6],
+        [12, 9],
+        [45, 9],
+        [12, 16],
+      ]) {
+        const visit = squatting(beforeS, stillS);
+        assert.equal(type(visit, both), type(visit));
+      }
+    });
+
+    it('finds no elimination when nothing was left, whatever came before', () => {
+      assert.equal(type(squatting(45, 9, -1)), 'no_elimination');
+    });
+  });
+
   it('judges the other cat by wobble', () => {
     const calm = judge(heavyVisit([{ stillS: 25, wobbleG: 2 }], 5));
     const restless = judge(heavyVisit([{ stillS: 25, wobbleG: 7 }], 5));
@@ -267,6 +329,48 @@ describe('analyzeVisit type', () => {
       ).eliminationType;
     assert.equal(at7Hz(8), 'urination');
     assert.equal(at7Hz(13), 'defecation');
+  });
+});
+
+describe('analyzeVisit brief still', () => {
+  it('is a spell that would have counted had the visit left waste', () => {
+    const visit = judge(lightVisit(4, 2, 0));
+    assert.equal(visit.eliminationType, 'no_elimination');
+    assert.deepEqual(stillLabels(visit), []);
+    assert.equal(visit.briefStill, true);
+  });
+
+  it('is not one too short even with waste', () => {
+    assert.equal(judge(lightVisit(2, 2, 0)).briefStill, false);
+  });
+
+  it('is not one long enough to count without waste', () => {
+    const visit = judge(lightVisit(6, 2, 0));
+    assert.equal(stillLabels(visit).length, 1);
+    assert.equal(visit.briefStill, false);
+  });
+
+  it('is not one that counted, because the visit left waste', () => {
+    const visit = judge(lightVisit(4, 2, 30));
+    assert.equal(visit.eliminationType, 'urination');
+    assert.equal(visit.briefStill, false);
+  });
+
+  it('goes by the still times of the box where the cat has none', () => {
+    const heavy = (stillS: number) =>
+      judge(
+        visitTrace({ catG: HEAVY_CAT.weightG, stillS, wobbleG: 2, wasteG: 0 }),
+      ).briefStill;
+    assert.equal(heavy(4), false);
+    assert.equal(heavy(6), true);
+  });
+
+  it('is no cat, when no cat was matched', () => {
+    const visit = judge(
+      visitTrace({ catG: 3000, stillS: 6, wobbleG: 2, wasteG: 0 }),
+    );
+    assert.equal(visit.petId, null);
+    assert.equal(visit.briefStill, false);
   });
 });
 

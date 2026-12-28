@@ -21,6 +21,7 @@ import {
 } from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
 import { DeviceControl } from '../../src/services/devices/control/DeviceControl.ts';
 import { EventBus } from '../../src/services/devices/EventBus.ts';
+import { boxOrderMessage } from '../../src/services/litterbox/boxOrders.ts';
 import { CatWeightSync } from '../../src/services/litterbox/catWeightSync.ts';
 import {
   insertDevice,
@@ -99,10 +100,33 @@ describe('what is asked of a sleeping litter box', () => {
     assert.ok(found);
     return found;
   };
-  const change = (payload: PatchBoxSettingsBodyDTO) =>
-    app.inject({ method: 'PATCH', url: url('/settings'), payload });
-  const clean = (what: PutBoxCleanBodyDTO['what']) =>
-    app.inject({ method: 'PUT', url: url('/clean'), payload: { what } });
+  /** The broker confirms no order, so one can arrive after the answer. */
+  const brokerHasOrders = () =>
+    waitFor(async () => {
+      const [settings, cleans] = await Promise.all([
+        boxOrderMessage(ctx.db, deviceId, 'settings'),
+        boxOrderMessage(ctx.db, deviceId, 'clean'),
+      ]);
+      return held(SETTINGS) === settings && held(CLEAN) === cleans;
+    });
+  const change = async (payload: PatchBoxSettingsBodyDTO) => {
+    const response = await app.inject({
+      method: 'PATCH',
+      url: url('/settings'),
+      payload,
+    });
+    await brokerHasOrders();
+    return response;
+  };
+  const clean = async (what: PutBoxCleanBodyDTO['what']) => {
+    const response = await app.inject({
+      method: 'PUT',
+      url: url('/clean'),
+      payload: { what },
+    });
+    await brokerHasOrders();
+    return response;
+  };
   const deviceUrl = () => `/api/devices/${deviceId}`;
   const patchDevice = (payload: object) =>
     app.inject({ method: 'PATCH', url: deviceUrl(), payload });
@@ -152,6 +176,7 @@ describe('what is asked of a sleeping litter box', () => {
     await startApp();
     wake();
     await waitFor(async () => (await read())?.nextCheckIn != null);
+    await brokerHasOrders();
   });
 
   afterEach(async () => {
@@ -182,14 +207,17 @@ describe('what is asked of a sleeping litter box', () => {
   });
 
   describe('the cats’ weights kept in step', () => {
-    const syncNow = () =>
-      new CatWeightSync({
+    const syncNow = async () => {
+      const outcome = await new CatWeightSync({
         db: ctx.db,
         eventBus: new EventBus(),
         control: new DeviceControl({ context: integrationManager }),
         context: integrationManager,
         logger: { log: () => {}, warn: () => {} },
       }).sync(deviceId);
+      await brokerHasOrders();
+      return outcome;
+    };
 
     beforeEach(async () => {
       const { id: petId } = await insertPet(ctx.db, { name: 'Miso' });
@@ -326,6 +354,31 @@ describe('what is asked of a sleeping litter box', () => {
     const { id, ...values } = heldOrder(SETTINGS);
     assert.match(id, /^[\da-f]{8}$/);
     assert.deepEqual(values, { litter_full_kg: 4.6 });
+  });
+
+  it('has the broker keep an order, but not queue it for a sleeping box', async () => {
+    const start = broker.received.length;
+    await change({ litter_full_kg: 4.6 });
+    await change({ litter_full_kg: null });
+    await clean('deep_clean');
+    await clean(null);
+
+    const sent = broker.received
+      .slice(start)
+      .filter(({ topic }) => topic === SETTINGS || topic === CLEAN)
+      .map(({ topic, payload, qos, retain }) => ({
+        topic,
+        isEmpty: payload.length === 0,
+        qos,
+        retain,
+      }));
+    const kept = { qos: 0, retain: true };
+    assert.deepEqual(sent, [
+      { topic: SETTINGS, isEmpty: false, ...kept },
+      { topic: SETTINGS, isEmpty: true, ...kept },
+      { topic: CLEAN, isEmpty: false, ...kept },
+      { topic: CLEAN, isEmpty: true, ...kept },
+    ]);
   });
 
   it('adds a change to one that waits, under a new id', async () => {

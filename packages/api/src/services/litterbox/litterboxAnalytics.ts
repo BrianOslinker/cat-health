@@ -3,6 +3,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import type { Kysely } from 'kysely';
 import {
   LITTERBOX_SAMPLE_HZ,
+  longestSquat,
   type LitterboxAnalysisStatePeriod,
   type LitterboxUseEliminationType,
 } from 'shared';
@@ -30,6 +31,8 @@ export interface LitterboxTrendEvent {
   elimination_weight?: number;
   human_reviewed?: boolean;
   device_id?: number | null;
+  /** The longest squat, in seconds, whatever the visit was called. */
+  still_s?: number;
   bout_durations?: {
     urination?: number;
     defecation?: number;
@@ -341,6 +344,10 @@ export function buildLitterboxTrendResult(input: {
         visit.data.segments,
         visit.data.sample_rate_hz ?? LITTERBOX_SAMPLE_HZ,
       );
+      event.still_s = longestSquat(
+        visit.data.segments ?? [],
+        visit.data.sample_rate_hz ?? LITTERBOX_SAMPLE_HZ,
+      )?.stillS;
     }
 
     day.events.push(event);

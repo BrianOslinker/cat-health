@@ -26,9 +26,9 @@ export function eventDataFromDto(data: EventDataDTO): EventData {
  * The `data` a person's write may store, `stored` being null for a new event.
  * The marks of an uncertain time, of a trace too light for a cat and of a deleted
  * weight, and the record of the rules behind a verdict, are the server's, so a client's copy of
- * any is ignored (body coercion turns the record's nulls into 0). The record goes
- * once a person changes the type those rules reached; the marks stay with the
- * event.
+ * any is ignored (body coercion turns the record's nulls into 0). The record and
+ * the mark of a brief still spell go once a person changes the type those rules
+ * reached; the other marks stay with the event.
  */
 export function withServerFields(
   incoming: EventData,
@@ -55,12 +55,13 @@ export function withServerFields(
     data.cat_weight_removed = true;
   }
   delete data.analysis;
+  delete data.brief_still;
   if (
     stored?.type === 'litterbox_use' &&
-    stored.elimination_type === data.elimination_type &&
-    stored.analysis
+    stored.elimination_type === data.elimination_type
   ) {
-    data.analysis = stored.analysis;
+    if (stored.analysis) data.analysis = stored.analysis;
+    if (stored.brief_still) data.brief_still = true;
   }
   return data;
 }
