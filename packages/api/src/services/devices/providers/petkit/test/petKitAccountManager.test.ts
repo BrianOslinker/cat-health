@@ -265,6 +265,22 @@ describe('PetKitAccountManager', () => {
     );
   });
 
+  it('never polls again after a shutdown that closes the MQTT connection', async (t) => {
+    await startConnected();
+
+    await managers[0].shutdown();
+    // Without devices left, a poll shows only as this check, which logs in
+    // again once the session has expired.
+    const loginCheck = t.mock.method(
+      PetKitClient.prototype,
+      'ensureAuthenticated',
+    );
+    mock.timers.tick(PETKIT_STATE_POLL_INTERVAL_NO_MQTT_MS);
+    for (let turn = 0; turn < 20; turn++) await nextTurn();
+
+    assert.equal(loginCheck.mock.callCount(), 0);
+  });
+
   it('reports the account when a reply no longer has the shape it reads', async () => {
     cloud.litterDetail = { state: { petInTime: 'soon' } };
 

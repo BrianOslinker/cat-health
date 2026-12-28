@@ -60,6 +60,7 @@ export class PetKitAccountManager implements AccountManager {
   private statePollTimer: ReturnType<typeof setInterval> | null = null;
   private refreshInProgress = false;
   private refreshRerunRequested = false;
+  private retired = false;
   private readonly liveFeed: PetKitLiveFeedManager;
   private readonly ingest: PetKitIngestCoordinator;
 
@@ -140,6 +141,8 @@ export class PetKitAccountManager implements AccountManager {
   }
 
   async shutdown(): Promise<void> {
+    // First: stopping the listener reports a status change, which schedules polls.
+    this.retired = true;
     if (this.statePollTimer) {
       clearInterval(this.statePollTimer);
       this.statePollTimer = null;
@@ -366,11 +369,16 @@ export class PetKitAccountManager implements AccountManager {
     });
 
     await listener.start();
+    if (this.retired) {
+      await listener.stop();
+      return;
+    }
     this.mqttListener = listener;
     this.scheduleStatePolling();
   }
 
   private scheduleStatePolling(): void {
+    if (this.retired) return;
     if (this.statePollTimer) {
       clearInterval(this.statePollTimer);
     }
@@ -388,6 +396,7 @@ export class PetKitAccountManager implements AccountManager {
   }
 
   private async refreshAllDevices(): Promise<void> {
+    if (this.retired) return;
     // Rerun latch: a refresh requested mid-refresh (e.g. MQTT-triggered) runs
     // once more after the current pass instead of being dropped for up to a
     // full poll interval.
