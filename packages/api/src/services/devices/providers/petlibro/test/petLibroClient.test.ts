@@ -188,6 +188,24 @@ describe('PetLibroClient session', () => {
   });
 });
 
+describe('PetLibroClient manual feeding', () => {
+  afterEach(() => mock.restoreAll());
+
+  it('asks for a meal only once when the server times out', async () => {
+    const seen = install({
+      '/device/device/manualFeeding': () =>
+        new Response('timeout', { status: 504 }),
+    });
+
+    await assert.rejects(
+      client({ token: 'stored' }).manualFeeding(FEEDER_SN, 1),
+      PetLibroClientError,
+    );
+
+    assert.equal(seen.length, 1);
+  });
+});
+
 /**
  * Work records as the cloud files them: a request gets those of the types and
  * window it names, newest first, at most `size` of them.
