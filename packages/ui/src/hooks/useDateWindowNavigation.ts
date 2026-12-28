@@ -8,6 +8,7 @@ import {
   type TimeRangeType,
 } from '@/lib/utils';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
+import { useToday } from '@/hooks/useToday';
 
 interface UseDateWindowNavigationOptions {
   days?: number;
@@ -37,9 +38,16 @@ export function useDateWindowNavigation({
 }: UseDateWindowNavigationOptions = {}) {
   const { timezone } = useFormatters();
 
+  const today = useToday(timezone);
   const todayRange = React.useMemo(
-    () => createWindowRange(new Date(), days, type, timezone),
-    [days, type, timezone],
+    () =>
+      createWindowRange(
+        parseCalendarDate(today, timezone),
+        days,
+        type,
+        timezone,
+      ),
+    [today, days, type, timezone],
   );
   const [dateRange, setDateRange] = React.useState<DateRange>(() =>
     createWindowRange(initialEndDate, days, type, timezone),
@@ -55,6 +63,17 @@ export function useDateWindowNavigation({
       ),
     );
   }, [days, timezone, type]);
+
+  /* A window on today moves along with it; one on an earlier day stays. */
+  const shownToday = React.useRef(today);
+  React.useEffect(() => {
+    const before = shownToday.current;
+    shownToday.current = today;
+    if (before === today) return;
+    setDateRange((current) =>
+      current.endDate === before ? todayRange : current,
+    );
+  }, [today, todayRange]);
 
   const goToPreviousWindow = React.useCallback(() => {
     setDateRange((current) => {
