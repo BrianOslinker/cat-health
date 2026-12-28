@@ -158,7 +158,25 @@ The messages are described in [`device-signals.md`](../device-signals.md), [`int
 
 ## Small fixes that stand alone
 
-These cherry-pick onto your `main` (`dc1579f`) without the rest:
+Bugs that are also in your `main` (`cdd54a1`). Each branch there is one commit on it. They merge without conflicts, one by one and all
+together. I ran your checks on a Mac with Node 22: all together, everything passes. One by one, only the `connectionOptions` test fails,
+as it does on your `main` there, until the last branch is in.
+
+| Branch                                                                                                              | What goes wrong without it                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [`fix/petlibro-feed-once`](https://github.com/BrianOslinker/cat-health/tree/fix/petlibro-feed-once)                 | PetLibro: manual feeding is retried after a 504, so a meal could be given twice if the feeder had already dispensed |
+| [`fix/thingino-odd-hostname`](https://github.com/BrianOslinker/cat-health/tree/fix/thingino-odd-hostname)           | Thingino: a camera with a network name that isn't valid in a URL crashes discovery                                  |
+| [`fix/media-lookup-rejection`](https://github.com/BrianOslinker/cat-health/tree/fix/media-lookup-rejection)         | A failed lookup when an activity starts is an unhandled rejection, which stops the app                              |
+| [`fix/restore-leftover-journal`](https://github.com/BrianOslinker/cat-health/tree/fix/restore-leftover-journal)     | Restoring a backup leaves the old `-journal` file, which SQLite can apply to the restored database                  |
+| [`fix/petkit-stop-polling`](https://github.com/BrianOslinker/cat-health/tree/fix/petkit-stop-polling)               | PetKit: polling starts again after the account manager is shut down                                                 |
+| [`fix/thingino-stay-disconnected`](https://github.com/BrianOslinker/cat-health/tree/fix/thingino-stay-disconnected) | Thingino: the heartbeat can start again after a camera is disconnected. Your test for it was marked todo            |
+| [`fix/today-past-midnight`](https://github.com/BrianOslinker/cat-health/tree/fix/today-past-midnight)               | A page left open past midnight stays on yesterday                                                                   |
+| [`fix/attach-without-https`](https://github.com/BrianOslinker/cat-health/tree/fix/attach-without-https)             | Attaching a file does nothing without https, where `crypto.randomUUID` is missing                                   |
+| [`test/mock-device-macos`](https://github.com/BrianOslinker/cat-health/tree/test/mock-device-macos)                 | The `connectionOptions` test fails on macOS. Test code only                                                         |
+
+I found the PetLibro, PetKit and Thingino ones from the code and tests, not on real devices.
+
+These older commits also cherry-pick onto your `main` without the rest:
 
 - [`df88998`](https://github.com/BrianOslinker/cat-health/commit/df889985): read litter box traces past single garbled readings, and
   when something was on the box before the cat.
