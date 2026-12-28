@@ -4,6 +4,7 @@ import { Kysely, Migrator, FileMigrationProvider } from 'kysely';
 import { fileURLToPath } from 'url';
 
 import { createDb, getDbPath, type Database } from './index.ts';
+import { databaseSidecars } from './sidecars.ts';
 
 export function createMigrator(db: Kysely<Database>) {
   const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -74,10 +75,10 @@ export async function migrateDown(db: Kysely<Database>) {
   }
 }
 
-/** Deletes the database at `dbPath`, WAL sidecars included, and migrates a new one in its place. */
+/** Deletes the database at `dbPath`, sidecars included, and migrates a new one in its place. */
 export async function resetDatabase(dbPath: string) {
   await Promise.all(
-    [dbPath, `${dbPath}-wal`, `${dbPath}-shm`].map((file) =>
+    [dbPath, ...databaseSidecars(dbPath)].map((file) =>
       fs.rm(file, { force: true }),
     ),
   );
