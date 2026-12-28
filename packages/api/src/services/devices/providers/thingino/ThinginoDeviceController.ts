@@ -128,6 +128,7 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   private cachedStorage: CachedStorage | null = null;
   private heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
   private heartbeatEnabled = false;
+  private closed = false;
   private heartbeatBusy = false;
   private heartbeatMisses = 0;
   private pingsSinceRuntime = 0;
@@ -153,25 +154,29 @@ export class ThinginoDeviceController implements Camera, RecordingSource {
   }
 
   async connect(): Promise<void> {
+    this.closed = false;
     try {
       await this.refreshStorage();
+      if (this.closed) return;
       this.status = 'online';
       this.markReachable();
       if (this.deviceId !== 0) {
         this.deps.presence.reportOnline(this.deviceId);
       }
     } catch (error) {
+      if (this.closed) return;
       this.status = 'error';
       if (this.deviceId !== 0) {
         this.deps.presence.reportOffline(this.deviceId);
       }
       throw error;
     } finally {
-      this.startHeartbeat();
+      if (!this.closed) this.startHeartbeat();
     }
   }
 
   async disconnect(): Promise<void> {
+    this.closed = true;
     this.stopHeartbeat();
     this.status = 'offline';
     if (this.deviceId !== 0) {
