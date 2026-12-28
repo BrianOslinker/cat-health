@@ -200,6 +200,23 @@ describe('event media capture', () => {
     assert.deepEqual(readdirSync(tempRoot), []);
   });
 
+  it('survives a failed lookup at the start of an activity', async (t) => {
+    const unhandled: unknown[] = [];
+    const note = (error: unknown) => unhandled.push(error);
+    process.on('unhandledRejection', note);
+    t.after(() => process.off('unhandledRejection', note));
+    t.mock.method(console, 'error', () => {});
+    t.mock.method(ctx.db, 'selectFrom', () => {
+      throw new Error('database is locked');
+    });
+
+    activity('start');
+    await settle();
+    await settle();
+
+    assert.deepEqual(unhandled, []);
+  });
+
   it('discards the frames of an activity no event claims', async () => {
     activity('start');
     await settle();
