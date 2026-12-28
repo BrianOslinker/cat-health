@@ -351,10 +351,11 @@ export async function probeThinginoOrigin(
   origin: string,
   fetchFn: CameraFetch = fetchDeviceUrl,
 ): Promise<boolean> {
-  const url = new URL('/x/agent.cgi/api/v1/device', origin);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 1_500);
   try {
+    // Inside the try: mDNS host names are not always valid in a URL.
+    const url = new URL('/x/agent.cgi/api/v1/device', origin);
     const response = await fetchFn(url, { signal: controller.signal });
     if (response.status === 404) return false;
     if (response.status === 401) {
