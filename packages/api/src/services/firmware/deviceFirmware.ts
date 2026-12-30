@@ -521,6 +521,38 @@ export async function cancelFirmwareSend(
 }
 
 /**
+ * Cancels a waiting send once another firmware was installed by hand, which it
+ * would otherwise replace unasked. A build the app has sent before may be the
+ * box undoing an update, and the waiting send's own is its trial: neither
+ * cancels. Returns whether one was cancelled.
+ */
+export async function cancelOvertakenSend(
+  db: Kysely<Database>,
+  deviceId: number,
+  builds: { before: string; now: string },
+  heardAtMs: number,
+): Promise<boolean> {
+  const sentBefore = await db
+    .selectFrom('device_firmware_send')
+    .select('id')
+    .where('device_id', '=', deviceId)
+    .where('build', '=', builds.now)
+    .executeTakeFirst();
+  if (sentBefore) return false;
+  const cancelled = await db
+    .updateTable('device_firmware_send')
+    .set({ state: 'cancelled', finished_at: Date.now() })
+    .where('device_id', '=', deviceId)
+    .where('state', '=', 'waiting')
+    .where('build', '!=', builds.before)
+    // One sent since then was sent over the new build.
+    .where('sent_at', '<=', heardAtMs)
+    .returning('id')
+    .execute();
+  return cancelled.length > 0;
+}
+
+/**
  * What the device's notice topic should hold: the waiting send as the box
  * reads it, or nothing. The box refuses any other shape.
  */
@@ -556,7 +588,8 @@ const RESULT_STATES: ReadonlyMap<string, DeviceFirmwareSendState> = new Map([
  * live one that names it just has a clock behind ours. The running build proves
  * nothing, as one on trial may still go back.
  *
- * One ended send can still change: the box may undo the latest update after it
+ * Two ended sends can still change. One cancelled after the box had taken it is
+ * installed all the same once the box says so. And the box may undo the latest update after it
  * reported it installed. A replayed check-in has to be from after that report,
  * so one without a time is not enough; the box repeats it at its next check-in.
  */
@@ -575,9 +608,10 @@ export async function recordFirmwareResult(
     .where('device_id', '=', deviceId)
     .executeTakeFirst();
   if (!send) return false;
-  const since = send.finished_at ?? send.sent_at;
   const waiting = send.state === 'waiting';
-  if (waiting) {
+  const tookAnyway = send.state === 'cancelled' && state === 'installed';
+  const since = tookAnyway ? send.sent_at : (send.finished_at ?? send.sent_at);
+  if (waiting || tookAnyway) {
     // The box's clock counts whole seconds.
     const sentInSecond = Math.floor(send.sent_at / 1000) * 1000;
     if (replayed && atMs !== null && atMs < sentInSecond) return false;

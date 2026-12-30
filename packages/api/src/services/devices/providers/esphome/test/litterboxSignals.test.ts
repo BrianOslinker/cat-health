@@ -31,6 +31,12 @@ const FULL: MockEntity = {
   name: 'Full Litter Weight',
 };
 const WASTE: MockEntity = { type: 'sensor', key: 54, name: 'Waste Weight' };
+const STABILITY: MockEntity = {
+  type: 'binary_sensor',
+  key: 91,
+  objectId: 'base_stability',
+  name: 'Base Stability',
+};
 const PROBLEM: MockEntity = {
   type: 'binary_sensor',
   key: 55,
@@ -72,8 +78,8 @@ describe('LitterboxController signals', () => {
       type: 'litterbox',
       config,
       entities: reportsLevel
-        ? [REMAINING, FULL, WASTE, PROBLEM, LEVEL]
-        : [REMAINING, FULL, WASTE, PROBLEM],
+        ? [REMAINING, FULL, WASTE, PROBLEM, STABILITY, LEVEL]
+        : [REMAINING, FULL, WASTE, PROBLEM, STABILITY],
       states: new Map(states.map(([entity, state]) => [entity.key, state])),
     });
     benches.push(bench);
@@ -202,6 +208,23 @@ describe('LitterboxController signals', () => {
       const controller = await connectedBox({ states: [[PROBLEM, false]] });
 
       assert.equal(find(controller, DEVICE_SIGNAL_KEYS.SCALE_FAULT), undefined);
+    });
+  });
+
+  describe('a box that wobbles', () => {
+    it('is reported while the box says it does not stand firmly', async () => {
+      const controller = await connectedBox({ states: [[STABILITY, true]] });
+
+      assert.ok(find(controller, DEVICE_SIGNAL_KEYS.BASE_UNSTABLE));
+    });
+
+    it('is left out while it stands firmly', async () => {
+      const controller = await connectedBox({ states: [[STABILITY, false]] });
+
+      assert.equal(
+        find(controller, DEVICE_SIGNAL_KEYS.BASE_UNSTABLE),
+        undefined,
+      );
     });
   });
 

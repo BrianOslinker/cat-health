@@ -4,6 +4,7 @@ import {
   Type,
 } from '@fastify/type-provider-typebox';
 import { parseWithSchema } from '../runtimeSchema.ts';
+import { catNameKey, catWeightKey, forEachCat } from './boxCats.ts';
 import { isValidMqttTopicPrefix, MQTT_HUB_NODE } from './mqtt.ts';
 
 const orNull = <S extends TSchema>(schema: S) =>
@@ -78,10 +79,8 @@ export const BoxCheckInSchema = Type.Object({
   /** Days between deep cleans. */
   deep_clean_days: Type.Optional(orNull(Type.Number())),
   /** The cats by name, and what the box takes them to weigh. */
-  cat1: Type.Optional(orNull(Type.String())),
-  cat1_kg: Type.Optional(orNull(Type.Number())),
-  cat2: Type.Optional(orNull(Type.String())),
-  cat2_kg: Type.Optional(orNull(Type.Number())),
+  ...forEachCat(catNameKey, Type.Optional(orNull(Type.String()))),
+  ...forEachCat(catWeightKey, Type.Optional(orNull(Type.Number()))),
   /** All that stood on the scale. */
   scale_kg: Type.Optional(orNull(Type.Number())),
   /** Its Empty Box Weight, null while not set, and Lid Weight, 0 for no lid. */
@@ -95,9 +94,27 @@ export const BoxCheckInSchema = Type.Object({
   set_result: Type.Optional(orNull(Type.String())),
   clean_id: Type.Optional(orNull(Type.String())),
   clean_result: Type.Optional(orNull(Type.String())),
+  /** Recent visits wobbled more than a cat can cause. */
+  base_unstable: Type.Optional(orNull(Type.Boolean())),
+  /** What the empty box weighed when it last came back from a deep clean. */
+  measured_box_g: Type.Optional(orNull(Type.Number())),
+  /** How much the scale wobbled during the last visit long enough to say. */
+  wobble_g: Type.Optional(orNull(Type.Number())),
+  /** Litter poured in the last top-up or deep clean. */
+  litter_added_g: Type.Optional(orNull(Type.Number())),
+  /** Whether deep cleans update Empty Box Weight automatically. */
+  auto_box_weight: Type.Optional(orNull(Type.Boolean())),
+  /** Whether refills past full raise Full Litter Weight automatically. */
+  auto_full_litter: Type.Optional(orNull(Type.Boolean())),
+  /** The processor's own temperature in °C, some way above the room's. */
+  chip_temp_c: Type.Optional(orNull(Type.Number())),
   /** `mains` for a box that never sleeps; a battery box leaves it out. */
   power: Type.Optional(Type.String()),
-  /** What only a box on mains power says. Its scale gives no usable readings. */
+  /**
+   * Shared box/scale/device fields (currently sent by the mains box; the
+   * battery box will send them too once it moves onto the shared check-in).
+   * Its scale gives no usable readings.
+   */
   scale_problem: Type.Optional(orNull(Type.Boolean())),
   /** Where the box stands: `normal`, `lifted`, `off` or `empty`. */
   box_state: Type.Optional(orNull(Type.String())),
@@ -105,6 +122,7 @@ export const BoxCheckInSchema = Type.Object({
   zero_drift_g: Type.Optional(orNull(Type.Number())),
   /** Unix seconds. */
   calibrated_at: Type.Optional(orNull(Type.Number())),
+  /** Seconds since boot; on a sleeping box, since wake. */
   uptime_s: Type.Optional(orNull(Type.Number())),
   reset_reason: Type.Optional(orNull(Type.String())),
   /** Whether it serves a page to calibrate its scale on. */

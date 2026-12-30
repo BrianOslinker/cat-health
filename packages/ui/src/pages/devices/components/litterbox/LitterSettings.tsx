@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GetDeviceResponseDTO } from 'shared';
+import { DEVICE_SIGNAL_KEYS, type GetDeviceResponseDTO } from 'shared';
 import { isOffline } from '@/lib/deviceSignalRanking';
 import { BoxCommand } from './BoxCommand';
 import { BoxNumberEdit } from './BoxNumberEdit';
@@ -28,6 +28,13 @@ export const LitterSettings: React.FC<{ device: GetDeviceResponseDTO }> = ({
     deviceId: device.id,
     disabled: isOffline(device.signals ?? []),
   };
+  const litterNow = device.signals?.find(
+    ({ key }) => key === DEVICE_SIGNAL_KEYS.LITTER_REMAINING,
+  )?.value;
+  const litter =
+    full && litterNow?.kind === 'number' && litterNow.unit === 'kg'
+      ? settingText({ type: full.type, value: litterNow.value })
+      : null;
   const daysLabel = t('devices.litterbox_page.deep_clean_reminder');
   const fullLabel = t('devices.litterbox_page.full_litter');
 
@@ -54,9 +61,20 @@ export const LitterSettings: React.FC<{ device: GetDeviceResponseDTO }> = ({
             <BoxCommand
               {...common}
               action={weighFull}
-              label={t('devices.litterbox_page.weigh_now')}
+              label={
+                litter
+                  ? t('devices.litterbox_page.use_current_litter', {
+                      weight: litter,
+                    })
+                  : t('devices.litterbox_page.weigh_now')
+              }
               question={t('devices.litterbox_page.set_full_litter_question')}
-              confirmLabel={t('devices.litterbox_page.weigh_now')}
+              explanation={
+                litter
+                  ? t('box_setup.litter_now', { weight: litter })
+                  : undefined
+              }
+              confirmLabel={t('devices.litterbox_page.use_as_full')}
             />
           )}
         </BoxSettingRow>

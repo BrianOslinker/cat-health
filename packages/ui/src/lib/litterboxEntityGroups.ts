@@ -12,6 +12,8 @@ export interface LitterboxEntityGroup {
 const GROUP_NAMES: Record<LitterboxGroupId, readonly string[]> = {
   scale: [
     'Scale Problem',
+    'Base Stability',
+    'Scale Wobble',
     'Box State',
     'Zero Drift',
     'Calibration Last Performed',
@@ -71,12 +73,15 @@ const LABELS: ReadonlyMap<string, TranslationKey> = new Map([
   ['Cat Event', 'devices.litterbox_page.label_cat_event'],
   ['Elimination Std Dev', 'devices.litterbox_page.label_wobble'],
   ['Scale Problem', 'devices.litterbox_page.label_scale_problem'],
+  ['Base Stability', 'devices.litterbox_page.label_base_stability'],
+  ['Scale Wobble', 'devices.litterbox_page.label_scale_wobble'],
   ['Zero Drift', 'devices.litterbox_page.label_zero_drift'],
   ['Calibration Last Performed', 'devices.litterbox_page.label_calibrated'],
   ['Measured Box Weight', 'devices.litterbox_page.label_box_weight'],
   ['Scale Noise', 'devices.litterbox_page.label_scale_noise'],
   ['Uptime', 'devices.litterbox_page.label_uptime'],
   ['Reset Reason', 'devices.litterbox_page.label_reset_reason'],
+  ['Chip Temperature', 'devices.litterbox_page.label_chip_temperature'],
   ['Analog sensor value', 'devices.litterbox_page.label_raw_sensor'],
 ]);
 

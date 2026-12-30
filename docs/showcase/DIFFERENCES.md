@@ -1,6 +1,6 @@
 # Everything that differs from your main
 
-My version against your `main` at `cdd54a1`, as of 29 December 2026. All of yours is merged in. The [guide](README.md) explains the
+My version against your `main` at `cdd54a1`, as of 31 December 2026. All of yours is merged in. The [guide](README.md) explains the
 main ideas, with pictures; this is the full list, apart from small wording and spacing changes.
 
 **New** isn't in yours. **Changed** works differently from yours. **Fix** corrects something.
@@ -54,9 +54,13 @@ main ideas, with pictures; this is the full list, apart from small wording and s
 | New     | Battery litter boxes over MQTT that sleep between visits: check-ins, settings that wait for the box, Stay awake                             |
 | New     | Battery history, use a day and an estimate of the time left                                                                                 |
 | New     | Firmware files held in the app until the box fetches them                                                                                   |
-| New     | A connected litter box over MQTT, and a command to move one there with its history. Only tested against a pretend box                       |
+| New     | A connected litter box over MQTT, and a command to move one there with its history. My mains box uses it since 30 December 2026             |
 | New     | Warnings for a silent, faulty or unsteady scale, and a button for after a repair                                                            |
 | New     | "Clean not noticed?" tells the box about a scoop it missed                                                                                  |
+| New     | Up to five cats from a litter box over MQTT, and its chip temperature, measured box weight, scale wobble and litter added                   |
+| New     | Asks when the empty box or full litter weight no longer fits, and has switches to let the box correct them itself                           |
+| New     | Each visit keeps the scale's calibration and the box's settings, in your `provider_data`                                                    |
+| Fix     | A waiting update gives way to a firmware put on the box by hand                                                                             |
 | Changed | One page layout for every litter box, with its settings, cats' weights and calibration gathered in your Settings tab                        |
 | Changed | Cats' weights are kept in step between boxes, from the middle of the last three visits. A box with cats linked to it uses your sync instead |
 

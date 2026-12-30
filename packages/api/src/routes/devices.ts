@@ -54,7 +54,7 @@ import {
   WriteFailureSchema,
   type WriteFailureReason,
 } from 'shared';
-import { isRecord } from 'shared';
+import { BOX_CAT_SLOTS, catWeightKey, isRecord } from 'shared';
 import type { Device } from '../database/types/DeviceTable.ts';
 import type { ProviderAccount } from '../database/types/ProviderAccountTable.ts';
 import {
@@ -1306,11 +1306,10 @@ const deviceRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const device = await resolveBoxOrders(id);
       if (!device.ok) return sendControllerFailure(reply, id, device.reason);
       await device.controller.changeBoxSettings(request.body);
-      if (request.body.cat1_kg !== undefined) {
-        await noteWeightSetByHand(fastify.db, id, 1);
-      }
-      if (request.body.cat2_kg !== undefined) {
-        await noteWeightSetByHand(fastify.db, id, 2);
+      for (const slot of BOX_CAT_SLOTS) {
+        if (request.body[catWeightKey(slot)] !== undefined) {
+          await noteWeightSetByHand(fastify.db, id, slot);
+        }
       }
       return device.controller.boxOrders();
     },

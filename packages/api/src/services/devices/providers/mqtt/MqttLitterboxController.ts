@@ -7,10 +7,12 @@ import type {
 import { DEVICE_SIGNAL_KEYS } from 'shared';
 import { saveBatteryReading } from '../../../battery/batteryHistory.ts';
 import {
+  cancelOvertakenSend,
   firmwareNotice,
   recordFirmwareResult,
 } from '../../../firmware/deviceFirmware.ts';
 import { takesOrders } from '../../../litterbox/boxOrders.ts';
+import { baseUnstableSignal } from '../../../litterbox/baseUnstableSignal.ts';
 import { scaleFaultSignal } from '../../../litterbox/scaleFaultSignal.ts';
 import type { MqttMessageEvent } from '../../EventBus.ts';
 import { timestampSignal } from '../../signalBuilders.ts';
@@ -69,6 +71,10 @@ export class MqttLitterboxController
   private readonly scale: ScaleFaultWatch;
   private readonly awakeRequest: StayAwake;
   private saidAsleep = false;
+  /** What it ran at the check-in before. */
+  private build: string | undefined;
+  /** All it has run since the app began to listen. */
+  private readonly builds = new Set<string>();
   /** Results and notices, one at a time, so the last notice is the right one. */
   private firmwareWork: Promise<void> = Promise.resolve();
 
@@ -194,6 +200,7 @@ export class MqttLitterboxController
     return [
       ...this.sleepSignals(),
       ...(fault ? [scaleFaultSignal(fault.sensors)] : []),
+      ...(checkIn?.base_unstable ? [baseUnstableSignal()] : []),
       ...(checkIn
         ? [
             ...levelSignals(checkIn),
@@ -237,11 +244,25 @@ export class MqttLitterboxController
     // Without a time of its own, an old check-in cannot be placed.
     const readAtMs = sent.atMs ?? (replayed ? null : receivedAtMs);
     if (readAtMs !== null) void this.keepBattery(checkIn, readAtMs);
+    const now = checkIn.fw.toLowerCase();
+    const before = this.build;
+    this.build = now;
+    // One it ran before is an update undone, not a new one put on by hand.
+    const isNew = before !== undefined && !this.builds.has(now);
+    this.builds.add(now);
     void this.queueFirmwareWork(async () => {
+      const { deviceId } = this;
       const { db } = this.deps;
-      if (await recordFirmwareResult(db, this.deviceId, checkIn, sent)) {
-        await this.publishNotice();
-      }
+      const ended = await recordFirmwareResult(db, deviceId, checkIn, sent);
+      const overtaken =
+        isNew &&
+        (await cancelOvertakenSend(
+          db,
+          deviceId,
+          { before, now },
+          receivedAtMs,
+        ));
+      if (ended || overtaken) await this.publishNotice();
     });
   }
 

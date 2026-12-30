@@ -12,6 +12,7 @@ import {
   type DeviceStatus,
   type LitterboxVisitTrailer,
   type PatchBoxSettingsBodyDTO,
+  type EntityDTO,
 } from 'shared';
 import type { BoxOrderKind } from '../../../../database/types/BoxOrderTable.ts';
 import {
@@ -20,6 +21,7 @@ import {
   type BoxLevels,
 } from '../../../litterbox/boxLevelSignals.ts';
 import {
+  catsOf,
   BOX_ORDER_KINDS,
   BoxOrderRefused,
   boxOrderMessage,
@@ -95,6 +97,13 @@ export interface MqttBoxOptions {
   heard?: HeardBox;
   broker: Pick<MqttTransport, 'publish' | 'onConnected'>;
 }
+
+/** A reading's name, its value if the box gave one, and how to show it. */
+export type BoxReading = [
+  name: string,
+  value: string | number | null | undefined,
+  more?: Partial<EntityDTO>,
+];
 
 /**
  * What every litter box on a broker has in common: check-ins, visit records,
@@ -245,17 +254,36 @@ export abstract class MqttBoxController
     return this.announceOrders(BOX_ORDER_KINDS);
   }
 
+  /** Its readings under the names its firmware has for them when direct. */
+  getState(): { entities: EntityDTO[] } {
+    const checkIn = this.lastCheckIn();
+    const readings = checkIn ? this.readingsIn(checkIn) : [];
+    return {
+      entities: readings.flatMap(([name, value, more]) =>
+        value == null
+          ? []
+          : [{ id: name, name, type: 'sensor', value, ...more }],
+      ),
+    };
+  }
+
+  protected readingsIn(checkIn: BoxCheckIn): BoxReading[] {
+    return [
+      [
+        'Chip Temperature',
+        checkIn.chip_temp_c,
+        { unit: '°C', accuracyDecimals: 1 },
+      ],
+    ];
+  }
+
   /** The cats the box knows, by their number in it. */
   protected catsIn(checkIn: BoxCheckIn): HeldCatWeight[] {
-    const { cat1, cat1_kg, cat2, cat2_kg } = checkIn;
-    return [
-      { name: cat1, kg: cat1_kg },
-      { name: cat2, kg: cat2_kg },
-    ].flatMap(({ name, kg }, index) =>
-      name
-        ? [{ slot: index + 1, name, grams: kg == null ? null : kg * 1000 }]
-        : [],
-    );
+    return catsOf(checkIn).map(({ slot, name, kg }) => ({
+      slot,
+      name,
+      grams: kg === null ? null : kg * 1000,
+    }));
   }
 
   private orderable(): BoxCheckIn {

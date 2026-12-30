@@ -40,6 +40,8 @@ export const isUnplaced = (action: ActionControl): boolean =>
 export const DEEP_CLEAN_DAYS = named('number.litter_change_interval');
 export const FULL_LITTER = named('number.full_litter_weight');
 export const EMPTY_BOX = named('number.empty_box_weight');
+/** The reading of what the empty box weighed at its last deep clean. */
+export const MEASURED_BOX = 'Measured Box Weight';
 export const LID = named('number.lid_weight');
 export const KNOWN_WEIGHT = named('number.calibration_known_weight');
 

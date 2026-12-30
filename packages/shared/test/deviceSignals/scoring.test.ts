@@ -232,6 +232,19 @@ describe('device and door faults', () => {
   });
 });
 
+describe('a box that does not stand firmly', () => {
+  const urgencyOf = (key: string) =>
+    scoreDeviceSignal({ key, severity: { kind: 'flag', value: 1 } });
+
+  it('warns, behind a scale that moves without a cat', () => {
+    const wobble = urgencyOf(DEVICE_SIGNAL_KEYS.BASE_UNSTABLE);
+    assert.equal(wobble.tone, 'soon');
+    assert.ok(
+      wobble.urgency < urgencyOf(DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY).urgency,
+    );
+  });
+});
+
 describe('an unsteady scale', () => {
   const unsteady = (value: number) =>
     scoreDeviceSignal({

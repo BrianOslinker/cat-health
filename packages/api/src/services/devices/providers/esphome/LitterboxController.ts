@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { decodeLitterboxVisitFrame, type DeviceSignal } from 'shared';
+import { baseUnstableSignal } from '../../../litterbox/baseUnstableSignal.ts';
 import {
   boxLevelSignals,
   capacity,
@@ -28,6 +29,7 @@ const SENSORS = {
   LITTER_FULL: 'full_litter_weight',
   VISITS: 'visits_since_clean',
   SCALE_PROBLEM: 'scale_problem',
+  BASE_STABILITY: 'base_stability',
 } as const;
 
 const RESET_CLEAN = 'reset_clean';
@@ -218,6 +220,9 @@ export class LitterboxController
     return [
       ...(this.sensorBoolean(SENSORS.SCALE_PROBLEM)
         ? [scaleFaultSignal([])]
+        : []),
+      ...(this.sensorBoolean(SENSORS.BASE_STABILITY)
+        ? [baseUnstableSignal()]
         : []),
       ...boxLevelSignals({
         wasteG: this.sensorNumber(SENSORS.WASTE_WEIGHT),

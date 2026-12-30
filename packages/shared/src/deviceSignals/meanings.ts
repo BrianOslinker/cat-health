@@ -77,5 +77,6 @@ export const SIGNAL_MEANINGS: Record<DeviceSignalKey, SignalMeaning> = {
   bin_missing: { role: 'fault' },
   scale_fault: { role: 'fault' },
   scale_unsteady: { role: 'fault' },
+  base_unstable: { role: 'fault' },
   video_fault: { role: 'fault' },
 };

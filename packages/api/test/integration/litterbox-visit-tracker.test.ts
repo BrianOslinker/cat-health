@@ -5,6 +5,7 @@ import { sql } from 'kysely';
 import { decodeLitterboxRawData } from 'shared';
 
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
+import { parseStoredEventProviderData } from '../../src/database/types/storedEventData.ts';
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import {
   deviceVerdictOf,
@@ -611,6 +612,79 @@ describe('LitterboxVisitTracker', () => {
     assert.equal(saved?.version, 3);
     assert.equal(saved?.context.wasteWeight, 55);
     assert.equal(saved?.context.visitsSinceScoop, 2);
+  });
+
+  describe('what the box says it was measured with', () => {
+    const calibration = {
+      coefficient: -52830,
+      tare: 100942,
+      at: VISIT_ID - 86_400,
+      zero_drift: null,
+      trims: [1, 0.98, 1.02, 1],
+    };
+    const fw = {
+      project: 'CristianChelu.LitterboxMonitor',
+      version: 'esp32.hx711',
+      build: '0123abcd',
+    };
+    const said = {
+      provider: 'esphome',
+      firmware: fw,
+      calibration,
+      settings: trailerFor(weights).config,
+    };
+    const { box } = trailerFor(weights);
+
+    for (const [record, overrides, outcome] of [
+      ['a visit', {}, 'recorded_visit'],
+      ['a scoop', { box: { ...box, kind: 'scoop' } }, 'recorded_maintenance'],
+      [
+        'an unscored record',
+        { long_enough: false, visit: null },
+        'recorded_activity',
+      ],
+    ] as const) {
+      it(`is kept with ${record}`, async () => {
+        const { bytes, frame } = frameFor(weights, {
+          calibration,
+          fw,
+          ...overrides,
+        });
+        assert.equal(await tracker.ingestFrame(frame, bytes), outcome);
+        const [event] = await deviceEvents();
+        assert.deepEqual(event.provider_data, said);
+        assert.deepEqual(
+          parseStoredEventProviderData(
+            event.data.type as 'litterbox_use' | 'litterbox_maintenance',
+            event.provider_data,
+          ),
+          said,
+        );
+      });
+    }
+
+    it('is added when a late record attaches to a scored visit', async () => {
+      runNativeSession(VISIT_ID * 1000 + 500);
+      await sleep(FRAME_WAIT_MS * 3);
+      assert.equal((await deviceEvents())[0].provider_data, null);
+
+      const { bytes, frame } = frameFor(weights, { calibration, fw });
+      assert.equal(
+        await tracker.ingestFrame(frame, bytes),
+        'attached_to_existing',
+      );
+      assert.deepEqual((await deviceEvents())[0].provider_data, said);
+    });
+
+    it('leaves out what older firmware does not say', async () => {
+      const { bytes, frame } = frameFor(weights);
+      await tracker.ingestFrame(frame, bytes);
+      assert.deepEqual((await deviceEvents())[0].provider_data, {
+        provider: 'esphome',
+        firmware: trailerFor(weights).fw,
+        settings: trailerFor(weights).config,
+      });
+    });
   });
 
   it('attaches a late record to the nearest of two close visits', async () => {

@@ -2,11 +2,12 @@ import {
   boxKind,
   MqttLitterboxConfigSchema,
   parseWithSchema,
+  type BoxCheckIn,
   type DeviceSignal,
   type DeviceStatus,
-  type EntityDTO,
 } from 'shared';
 import { takesOrders } from '../../../litterbox/boxOrders.ts';
+import { baseUnstableSignal } from '../../../litterbox/baseUnstableSignal.ts';
 import { scaleFaultSignal } from '../../../litterbox/scaleFaultSignal.ts';
 import type { MqttMessageEvent } from '../../EventBus.ts';
 import type { Device, HeldCatWeight, ProviderDeps } from '../../types.ts';
@@ -16,6 +17,7 @@ import {
   checkInSignals,
   levelSignals,
   MqttBoxController,
+  type BoxReading,
   type BoxWays,
   type MqttBoxOptions,
 } from './MqttBoxController.ts';
@@ -137,37 +139,39 @@ export class ConnectedLitterboxController extends MqttBoxController {
       ...(checkIn.scale_problem
         ? [scaleFaultSignal(sensorsIn(checkIn.missing_cells_mask ?? 0))]
         : []),
+      ...(checkIn.base_unstable ? [baseUnstableSignal()] : []),
       ...levelSignals(checkIn, this.wasteThresholdG),
       ...checkInSignals(checkIn),
     ];
   }
 
-  /** Its readings under the names its firmware has for them when direct. */
-  getState(): { entities: EntityDTO[] } {
-    const checkIn = this.lastCheckIn();
-    if (!checkIn) return { entities: [] };
-    const readings: [
-      string,
-      string | number | null | undefined,
-      Partial<EntityDTO>?,
-    ][] = [
-      ['Box State', this.liveReading()?.box_state ?? checkIn.box_state],
+  protected readingsIn(checkIn: BoxCheckIn): BoxReading[] {
+    const live = this.liveReading();
+    return [
+      ['Box State', live?.box_state ?? checkIn.box_state],
       ['Zero Drift', checkIn.zero_drift_g, { unit: 'g', accuracyDecimals: 0 }],
       [
         'Calibration Last Performed',
         checkIn.calibrated_at,
         { deviceClass: 'timestamp' },
       ],
+      [
+        'Measured Box Weight',
+        checkIn.measured_box_g,
+        { unit: 'g', accuracyDecimals: 0 },
+      ],
+      ['Scale Wobble', checkIn.wobble_g, { unit: 'g', accuracyDecimals: 0 }],
+      [
+        'Litter Added',
+        checkIn.litter_added_g,
+        { unit: 'g', accuracyDecimals: 0 },
+      ],
+      ['Raw Weight', live?.kg, { unit: 'kg', accuracyDecimals: 3 }],
+      ['Tared Weight', live?.tared_g, { unit: 'g', accuracyDecimals: 0 }],
       ['Uptime', checkIn.uptime_s, { unit: 's' }],
       ['Reset Reason', checkIn.reset_reason],
+      ...super.readingsIn(checkIn),
     ];
-    return {
-      entities: readings.flatMap(([name, value, more]) =>
-        value == null
-          ? []
-          : [{ id: name, name, type: 'sensor', value, ...more }],
-      ),
-    };
   }
 
   protected keepCheckIn(): void {}

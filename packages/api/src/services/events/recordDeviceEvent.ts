@@ -1,7 +1,11 @@
 import type { Kysely, Transaction } from 'kysely';
 import type { Database } from '../../database/index.ts';
 import type { NewEvent } from '../../database/types/EventTable.ts';
-import type { EventData, ProviderDataFor } from '../../domain/events.ts';
+import type {
+  EventData,
+  EventProviderData,
+  ProviderDataFor,
+} from '../../domain/events.ts';
 import type { EventBus } from '../devices/EventBus.ts';
 import type { EventAttributionSourceDTO, EventCauseDTO } from 'shared';
 import { attributionColumns } from '../../domain/eventAttribution.ts';
@@ -37,6 +41,8 @@ export interface RecordDeviceEventInput {
    */
   attributed_by?: EventAttributionSourceDTO;
   raw_data?: Buffer | null;
+  /** How the source described the event. */
+  provider_data?: EventProviderData;
   /** What the attribution and the data were resolved from, stored with the event. */
   verdicts?: readonly VerdictInput[];
   /** Stores what belongs to the event; if it fails, neither is kept. */
@@ -85,7 +91,6 @@ export async function recordExternalDeviceEvent<D extends EventData>(
   const row: DeviceEventRow = {
     ...deviceEventRow(input),
     external_id: input.external_id,
-    provider_data: input.provider_data ?? null,
   };
   const inserted = await deps.db
     .insertInto('event')
@@ -122,6 +127,7 @@ function deviceEventRow(input: RecordDeviceEventInput): DeviceEventRow {
     recorded_at: new Date(),
     data: input.data,
     raw_data: input.raw_data ?? null,
+    provider_data: input.provider_data ?? null,
   };
 }
 

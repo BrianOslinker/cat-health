@@ -18,10 +18,15 @@ if [ ! -x "$prettier" ]; then
   exit 0
 fi
 
-mapfile -t staged < <(git diff --cached --name-only --diff-filter=ACMR)
+# macOS ships Bash 3.2, which has no mapfile.
+staged=()
+while IFS= read -r file; do staged+=("$file"); done \
+  < <(git diff --cached --name-only --diff-filter=ACMR)
 [ "${#staged[@]}" -gt 0 ] || exit 0
 
-mapfile -t unstaged < <(git diff --name-only --diff-filter=ACMR)
+unstaged=()
+while IFS= read -r file; do unstaged+=("$file"); done \
+  < <(git diff --name-only --diff-filter=ACMR)
 
 rewrite=()
 check=()

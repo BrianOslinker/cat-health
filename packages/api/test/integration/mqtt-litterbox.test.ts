@@ -721,6 +721,24 @@ describe('battery litter box over MQTT', () => {
       );
     });
 
+    it('gives the temperature of its chip, once its firmware does', async () => {
+      const readings = async () => (await controller()).getState!().entities;
+      await say(`${NODE}/stats`, checkIn());
+      assert.deepEqual(await readings(), []);
+
+      await say(`${NODE}/stats`, checkIn({ chip_temp_c: 24.3 }));
+      assert.deepEqual(await readings(), [
+        {
+          id: 'Chip Temperature',
+          name: 'Chip Temperature',
+          type: 'sensor',
+          value: 24.3,
+          unit: '°C',
+          accuracyDecimals: 1,
+        },
+      ]);
+    });
+
     it('counts the scale checks that gave no reading', async () => {
       await say(`${NODE}/stats`, checkIn({ checks: 1000, timeouts: 3 }));
 
@@ -829,6 +847,16 @@ describe('battery litter box over MQTT', () => {
 
       await integrationManager.reconcileDeviceController(deviceId);
       assert.equal(deviceAttentionTone(await signals()), 'now');
+    });
+
+    it('warns of a box that does not stand firmly', async () => {
+      const isWarning = async () =>
+        (await signals()).some(({ key }) => key === 'base_unstable');
+      await say(`${NODE}/stats`, checkIn({ base_unstable: false }));
+      assert.equal(await isWarning(), false);
+
+      await say(`${NODE}/stats`, checkIn({ base_unstable: true }));
+      assert.equal(await isWarning(), true);
     });
 
     it('does not count a box with a scale fault as working, nor as out of contact', async () => {

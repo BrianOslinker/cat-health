@@ -8,6 +8,7 @@ import {
   useBoxOrders,
   useChangeBoxSettings,
 } from '@/hooks/queries/boxOrdersQueries';
+import { BoxAutoSwitch } from './BoxAutoSwitch';
 import { SettingsSection } from './SettingsSection';
 import { SleepingBoxSetting } from './SleepingBoxSetting';
 import { SleepingCatWeights } from './SleepingCatWeights';
@@ -56,7 +57,9 @@ const WeighFull: React.FC<{ deviceId: number; orders: BoxOrdersDTO }> = ({
           setIsAsking(true);
         }}
       >
-        {t('devices.litterbox_page.weigh_now')}
+        {canWeigh
+          ? t('devices.litterbox_page.use_current_litter', { weight: litter })
+          : t('devices.litterbox_page.weigh_now')}
       </Button>
       <ConfirmDialog
         open={isAsking}
@@ -67,7 +70,7 @@ const WeighFull: React.FC<{ deviceId: number; orders: BoxOrdersDTO }> = ({
             ? t('box_setup.litter_now', { weight: litter })
             : t('box_setup.not_steady'))
         }
-        confirmLabel={t('devices.litterbox_page.weigh_now')}
+        confirmLabel={t('devices.litterbox_page.use_as_full')}
         isConfirming={change.isPending}
         isBlocked={!canWeigh}
         onConfirm={save}
@@ -115,6 +118,12 @@ export const SleepingBoxSettings: React.FC<{ deviceId: number }> = ({
         >
           <WeighFull {...common} />
         </SleepingBoxSetting>
+        <BoxAutoSwitch
+          {...common}
+          setting="auto_full_litter"
+          label={t('box_orders.auto_full_litter')}
+          description={t('box_orders.auto_full_litter_help')}
+        />
       </SettingsSection>
       <SleepingCatWeights {...common} />
     </>

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { BOX_SETTING_LIMITS, type ControlValueType } from 'shared';
+import { CAT_WEIGHT_LIMITS, type ControlValueType } from 'shared';
 import { toControlDraftValue } from '@/lib/deviceControlDraft';
 import { useBoxNumber, type BoxNumber } from './useBoxNumber';
 import { useCatWeightText } from './useCatWeightText';
@@ -8,7 +8,7 @@ import { useCatWeightText } from './useCatWeightText';
 /** The weights a box takes for a cat. */
 const CAT_KG: ControlValueType = {
   kind: 'number',
-  ...BOX_SETTING_LIMITS.cat1_kg,
+  ...CAT_WEIGHT_LIMITS,
   unit: 'kg',
 };
 /** A box takes a visit for a cat's within this much of its weight. */

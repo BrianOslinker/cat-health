@@ -366,6 +366,16 @@ describe('the cats’ weights in the litter boxes', () => {
       assert.deepEqual(sent, [{ cat1_kg: 5.3 }]);
     });
 
+    it('is left the weight of its fifth cat', async () => {
+      const { id, sent } = await addSleeping(() => [
+        { slot: 5, name: 'Miso', grams: 5600 },
+      ]);
+
+      await sync.sync(id);
+
+      assert.deepEqual(sent, [{ cat5_kg: 5.3 }]);
+    });
+
     it('is left nothing while it is awake', async () => {
       const { id, sent } = await addSleeping(() => 'busy');
 

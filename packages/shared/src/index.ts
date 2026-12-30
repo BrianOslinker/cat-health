@@ -29,6 +29,7 @@ export * from './schemas/api/scaleRepair.ts';
 export * from './schemas/api/batteryHistory.ts';
 export * from './schemas/api/deviceFirmware.ts';
 export * from './schemas/api/stayAwake.ts';
+export * from './schemas/api/boxCats.ts';
 export * from './schemas/api/boxOrders.ts';
 export * from './schemas/api/thingino.ts';
 export * from './schemas/api/integrations.ts';

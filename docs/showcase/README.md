@@ -11,7 +11,7 @@ saved. **Try another scene**, in the dark strip at the top, picks what is going 
 - [Unsteady scale](https://brianoslinker.github.io/cat-health/?scene=scale): the cats are well, and the Bedroom box has a bad connection.
 - [Nothing wrong](https://brianoslinker.github.io/cat-health/?scene=well): how quiet it is on an ordinary day.
 
-Your `main` up to `cdd54a1` is merged in. Updated 29 December 2026. The full list of what differs is in
+Your `main` up to `cdd54a1` is merged in. Updated 31 December 2026; the demo and pictures are from 29 December. The full list of what differs is in
 [DIFFERENCES.md](DIFFERENCES.md). I wrote it with Claude's help. The limits below are my choices, tried on two cats, and no vet has
 checked them or the wording.
 
@@ -147,8 +147,8 @@ My second box runs on a battery and sleeps between visits, so it talks MQTT inst
   weight, but not over one set by hand since her last visit. This hasn't had to send anything on my boxes yet.
 - Its Settings can also hold a firmware file until the box wakes up to fetch it, and ask the box to stay awake for a while. The file
   isn't signed, so keep this on a network you trust.
-- A box that stays connected can use MQTT too, with the same pages and nothing to wait for. **This part is only tested against a
-  pretend box so far:** my mains box still uses the ESPHome API.
+- A box that stays connected can use MQTT too, with the same pages and nothing to wait for. **This part is new:** my mains
+  box moved over from the ESPHome API on 30 December 2026.
 
 ![A battery box's settings: a change that waits for the next check-in](images/battery-settings.png)
 

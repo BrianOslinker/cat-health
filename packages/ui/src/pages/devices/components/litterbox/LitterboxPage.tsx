@@ -41,6 +41,7 @@ import { LitterboxStatusLine } from './LitterboxStatusLine';
 import { LitterCard } from './LitterCard';
 import { MissedCleans } from './MissedCleans';
 import { useReadingText } from './useReadingText';
+import { WeightReminders } from './WeightReminders';
 import './LitterboxPage.css';
 
 /** Signals the header, the status line or a card of their own already gives. */
@@ -50,6 +51,7 @@ const SHOWN_ELSEWHERE: ReadonlySet<string> = new Set([
   DEVICE_SIGNAL_KEYS.SLEEP,
   DEVICE_SIGNAL_KEYS.SCALE_FAULT,
   DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY,
+  DEVICE_SIGNAL_KEYS.BASE_UNSTABLE,
   DEVICE_SIGNAL_KEYS.SCALE_MISSED_CHECKS,
 ]);
 
@@ -79,7 +81,10 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
   const unsteady = signals.find(
     ({ key }) => key === DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY,
   );
-  const scaleTrouble = fault ?? unsteady;
+  const wobbly = signals.find(
+    ({ key }) => key === DEVICE_SIGNAL_KEYS.BASE_UNSTABLE,
+  );
+  const scaleTrouble = fault ?? unsteady ?? wobbly;
   const readings = { entities, sensors };
   const kind = boxKind(device);
   const hasBattery = kind === 'sleeping';
@@ -157,8 +162,10 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
         {/* The status line above says to check the wiring; which sensor, only this does. */}
         {fault ? (
           <SignalValue value={fault.value} />
-        ) : (
+        ) : unsteady ? (
           t('devices.litterbox_page.scale_status_unsteady')
+        ) : (
+          t('devices.litterbox_page.scale_status_wobbly')
         )}
       </span>
     );
@@ -177,8 +184,13 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
         lastSeen={device.last_seen}
         scaleFault={fault !== undefined}
         scaleUnsteady={unsteady !== undefined}
+        baseUnstable={wobbly !== undefined}
         catInside={catInside}
       />
+      {/* A scale in trouble gives no weight worth going by. */}
+      {!offline && !scaleTrouble && !catInside && (
+        <WeightReminders device={device} readings={readings} />
+      )}
       <div className="litterbox-page-row litterbox-page-now">
         <LitterCard signals={signals} stale={offline}>
           <CleanCorrections
@@ -212,7 +224,7 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
             >
               {scaleRows.length === 0 && (
                 <p>
-                  {scaleTrouble
+                  {fault || unsteady
                     ? t('devices.litterbox_page.scale_fault_detail')
                     : t('devices.litterbox_page.scale_fine_detail')}
                 </p>

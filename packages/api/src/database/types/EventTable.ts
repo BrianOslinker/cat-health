@@ -49,14 +49,18 @@ export type EventTable<TData = EventData> = {
   /**
    * The key the event's source gives the record it came from, unique per
    * device; null on events nothing outside this app names. Written once, by
-   * the insert, as is `provider_data`.
+   * the insert.
    */
   external_id: ColumnType<string | null, string | null | undefined, never>;
-  /** How the source described the event, alongside `external_id`. */
+  /**
+   * How the source described the event, alongside `external_id`. Written once:
+   * by the insert, or when a litter box's own record reaches a visit already
+   * scored without it.
+   */
   provider_data: ColumnType<
     EventProviderData | null,
     EventProviderData | null | undefined,
-    never
+    EventProviderData | undefined
   >;
   raw_data: Buffer | null;
   /**

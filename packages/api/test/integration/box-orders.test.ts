@@ -23,6 +23,7 @@ import { DeviceControl } from '../../src/services/devices/control/DeviceControl.
 import { EventBus } from '../../src/services/devices/EventBus.ts';
 import { boxOrderMessage } from '../../src/services/litterbox/boxOrders.ts';
 import { CatWeightSync } from '../../src/services/litterbox/catWeightSync.ts';
+import { weightSetByHandAt } from '../../src/services/litterbox/handSetWeights.ts';
 import {
   insertDevice,
   insertLitterboxEvent,
@@ -193,10 +194,28 @@ describe('what is asked of a sleeping litter box', () => {
       deep_clean_days: 21,
       box_g: 1500,
       lid_g: 400,
+      measured_box_g: null,
+      auto_box_weight: null,
+      auto_full_litter: null,
       scale_kg: 4.6,
     });
     assert.deepEqual(cats, [{ key: 'cat1_kg', name: 'Miso', kg: 4.1 }]);
     assert.equal(settings, null);
+  });
+
+  it('gives what the empty box weighed at its last deep clean', async () => {
+    wake({ measured_box_g: 1562 });
+
+    await waitFor(async () => (await read())?.current.measured_box_g === 1562);
+  });
+
+  it('refuses automatic weight switches on firmware without them, and passes them when supported', async () => {
+    assert.equal((await change({ auto_box_weight: true })).statusCode, 400);
+    wake({ auto_box_weight: false, auto_full_litter: false });
+    await waitFor(
+      async () => (await read())?.current.auto_box_weight === false,
+    );
+    assert.equal((await change({ auto_box_weight: true })).statusCode, 200);
   });
 
   it('gives nothing for firmware that takes no orders', async () => {
@@ -475,12 +494,57 @@ describe('what is asked of a sleeping litter box', () => {
     ['half a day', { deep_clean_days: 7.5 }],
     ['an empty box in kilos', { box_g: 1.69 }],
     ['a cat the box does not know', { cat2_kg: 5 }],
+    ['a cat its firmware has no place for', { cat3_kg: 5 }],
   ] as const) {
     it(`refuses ${what}`, async () => {
       assert.equal((await change(values)).statusCode, 400);
       assert.equal(held(SETTINGS), '');
     });
   }
+
+  describe('a box that knows five cats', () => {
+    const FIVE = {
+      cat2: 'Luna',
+      cat2_kg: 5,
+      cat3: 'Milo',
+      cat3_kg: 6,
+      cat4: 'Nori',
+      cat4_kg: null,
+      cat5: 'Pip',
+      cat5_kg: 3.2,
+    };
+    beforeEach(async () => {
+      wake(FIVE);
+      await waitFor(async () => (await read())?.cats.length === 5);
+    });
+
+    it('gives them all, by their place in the box', async () => {
+      assert.deepEqual((await orders()).cats.slice(2), [
+        { key: 'cat3_kg', name: 'Milo', kg: 6 },
+        { key: 'cat4_kg', name: 'Nori', kg: null },
+        { key: 'cat5_kg', name: 'Pip', kg: 3.2 },
+      ]);
+    });
+
+    it('is sent a weight for the fourth, noted as set by hand', async () => {
+      assert.equal((await change({ cat4_kg: 4.8 })).statusCode, 200);
+
+      assert.equal(heldOrder(SETTINGS).cat4_kg, 4.8);
+      assert.ok(await weightSetByHandAt(ctx.db, deviceId, 4));
+      assert.equal(await weightSetByHandAt(ctx.db, deviceId, 3), 0);
+    });
+
+    it('is no longer sent a weight that waits for a cat it has forgotten', async () => {
+      await change({ cat5_kg: 3.4 });
+      wake({ ...FIVE, cat5: undefined, cat5_kg: undefined });
+      await waitFor(async () => (await read())?.cats.length === 4);
+      await change({ deep_clean_days: 14 });
+
+      const { id, ...values } = heldOrder(SETTINGS);
+      assert.ok(id);
+      assert.deepEqual(values, { deep_clean_days: 14 });
+    });
+  });
 
   it('takes nothing but null for taking a change back', async () => {
     await change({ litter_full_kg: 4.6 });

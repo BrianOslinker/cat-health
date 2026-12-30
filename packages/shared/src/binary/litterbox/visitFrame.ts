@@ -97,7 +97,17 @@ export const LitterboxVisitTrailerSchema = Type.Object({
   visit: Type.Union([LitterboxVisitVerdictSchema, Type.Null()]),
   box: LitterboxVisitBoxSchema,
   config: LitterboxVisitConfigSchema,
-  fw: Type.Object({ project: Type.String(), version: Type.String() }),
+  /**
+   * What turned the cells' counts into weight. Only ever stored, so any shape
+   * passes: refusing it would lose the visit.
+   */
+  calibration: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+  fw: Type.Object({
+    project: Type.String(),
+    version: Type.String(),
+    /** Which firmware exactly; `version` only names the hardware. */
+    build: Type.Optional(Type.String()),
+  }),
 });
 export type LitterboxVisitTrailer = Static<typeof LitterboxVisitTrailerSchema>;
 

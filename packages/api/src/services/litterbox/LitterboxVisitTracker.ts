@@ -13,7 +13,11 @@ import {
 } from 'shared';
 
 import type { Database } from '../../database/index.ts';
-import type { EventData, LitterboxUseEventData } from '../../domain/events.ts';
+import type {
+  EventData,
+  EventProviderData,
+  LitterboxUseEventData,
+} from '../../domain/events.ts';
 import type { EventBus } from '../devices/EventBus.ts';
 import {
   isStraining,
@@ -325,6 +329,7 @@ export class LitterboxVisitTracker {
             : {}),
         },
         raw_data: await rawData(),
+        provider_data: providerDataOf(frame),
       });
       log(`recorded ${maintenanceType}`);
       return 'recorded_maintenance';
@@ -364,6 +369,7 @@ export class LitterboxVisitTracker {
         .updateTable('event')
         .set({
           data: { ...existing.data, device_verdict: deviceVerdict },
+          provider_data: providerDataOf(frame),
           ...(incomplete
             ? {}
             : { raw_data: await rawData(savedFigures(existing.raw_data)) }),
@@ -391,6 +397,7 @@ export class LitterboxVisitTracker {
       timeCertainty: timeCertainty(trailer),
       sampleRateHz,
       rawData: await rawData(),
+      providerData: providerDataOf(frame),
       deviceVerdict,
     });
     log(
@@ -440,6 +447,7 @@ export class LitterboxVisitTracker {
         ...timeCertainty(frame.trailer),
       },
       raw_data: await rawData(),
+      provider_data: providerDataOf(frame),
     });
     log(`recorded unscored activity (${frame.trailer.box.kind})`);
     return 'recorded_activity';
@@ -720,6 +728,7 @@ export class LitterboxVisitTracker {
     timeCertainty?: TimeCertainty;
     sampleRateHz: number;
     rawData: Buffer;
+    providerData?: EventProviderData<'litterbox_use'>;
     deviceVerdict?: LitterboxDeviceVerdict;
   }): Promise<number> {
     const rules = await getLitterboxRules(this.deps.db, this.deviceId);
@@ -770,6 +779,7 @@ export class LitterboxVisitTracker {
       ...event,
       data,
       raw_data: visit.rawData,
+      provider_data: visit.providerData,
       verdicts: [
         verdict,
         ...(visit.deviceVerdict
@@ -851,6 +861,18 @@ export class LitterboxVisitTracker {
  */
 function frameStartMs(trailer: DecodedLitterboxVisitFrame['trailer']): number {
   return (trailer.ended - trailer.duration) * 1000;
+}
+
+/** The scale and settings the box made a record with, to search without decoding it. */
+function providerDataOf({
+  trailer,
+}: DecodedLitterboxVisitFrame): EventProviderData<'litterbox_maintenance'> {
+  return {
+    provider: 'esphome',
+    firmware: trailer.fw,
+    ...(trailer.calibration ? { calibration: trailer.calibration } : {}),
+    settings: trailer.config,
+  };
 }
 
 /** What the box said when a visit was scored, which nobody can ask it later. */

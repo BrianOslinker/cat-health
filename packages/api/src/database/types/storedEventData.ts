@@ -78,6 +78,24 @@ const StoredPetKitLitterVisitProviderDataSchema = Type.Object({
   cloud_pet_id: Type.Optional(Type.String()),
 });
 
+/**
+ * How the litter box monitor's firmware described the scale and settings a
+ * record was made with. `calibration` and `settings` are the record's own, in
+ * the firmware's names, so a new one there needs no change here. `esphome`
+ * names the firmware: its records arrive over MQTT whichever provider the
+ * device is registered under.
+ */
+const StoredLitterboxMonitorProviderDataSchema = Type.Object({
+  provider: Type.Literal('esphome'),
+  firmware: Type.Object({
+    project: Type.String(),
+    version: Type.String(),
+    build: Type.Optional(Type.String()),
+  }),
+  calibration: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+  settings: Type.Record(Type.String(), Type.Unknown()),
+});
+
 /** PetKit's description of a meal its feeder saw. */
 const StoredPetKitMealProviderDataSchema = Type.Object({
   provider: Type.Literal('petkit'),
@@ -97,7 +115,11 @@ const StoredPetKitServingProviderDataSchema = Type.Object({
  * of event. Its identity is the `external_id` column, so no shape carries a key.
  */
 export const StoredEventProviderDataSchemas = {
-  litterbox_use: Type.Union([StoredPetKitLitterVisitProviderDataSchema]),
+  litterbox_use: Type.Union([
+    StoredPetKitLitterVisitProviderDataSchema,
+    StoredLitterboxMonitorProviderDataSchema,
+  ]),
+  litterbox_maintenance: Type.Union([StoredLitterboxMonitorProviderDataSchema]),
   food_intake: Type.Union([
     StoredSurePetMealProviderDataSchema,
     StoredPetKitMealProviderDataSchema,

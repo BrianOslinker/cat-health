@@ -122,6 +122,8 @@ export const DEVICE_SIGNAL_KEYS = {
   SCALE_FAULT: 'scale_fault',
   /** The scale under a litter box keeps moving with no cat on it, as a loose wire makes it do. */
   SCALE_UNSTEADY: 'scale_unsteady',
+  /** The weight on a litter box wandered in recent visits more than a cat can cause: it may not stand firmly. */
+  BASE_UNSTABLE: 'base_unstable',
   /**
    * A camera that still answers but produces no video: no live picture,
    * snapshots or recordings. Not recording switched off, which is `recording`.
@@ -261,6 +263,8 @@ const SCORE_TABLE: Record<string, ScoreRule> = {
   /* The box still records visits; only its weights are in doubt. Ranks above
    * every other warning, a box offline for a few hours included. */
   [DEVICE_SIGNAL_KEYS.SCALE_UNSTEADY]: warning(80),
+  /* Weights are in doubt here too, but only while a cat is in. */
+  [DEVICE_SIGNAL_KEYS.BASE_UNSTABLE]: warning(78),
   [DEVICE_SIGNAL_KEYS.WATER_LEVEL]: {
     direction: 'lower',
     now: 10,

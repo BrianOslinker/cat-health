@@ -73,6 +73,7 @@ beforeEach(() => {
   patched = [];
   repairedAt = null;
   undone = 0;
+  window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -108,6 +109,13 @@ const waste = signal('waste_since_scoop', {
   value: 112,
   unit: 'g',
 });
+const litterNow = signal('litter_remaining', {
+  kind: 'number',
+  value: 3.562,
+  unit: 'kg',
+  decimals: 1,
+  percent: 89,
+});
 const offline = signal('offline', {
   kind: 'timestamp',
   value: '2026-12-16T09:00:00.000Z',
@@ -123,6 +131,12 @@ const scaleUnsteady = signal('scale_unsteady', {
   kind: 'flag',
   on: true,
   key: 'devices.signals.values.check_wiring',
+});
+
+const baseUnstable = signal('base_unstable', {
+  kind: 'flag',
+  on: true,
+  key: 'devices.signals.values.check_feet',
 });
 
 const entity = (
@@ -306,6 +320,27 @@ describe('the status line of a litter box', () => {
     assert.equal(screen.queryByText(/^Scale unsteady/), null);
   });
 
+  it('says to check how a box stands that wobbled in recent visits', async () => {
+    await showBox({ signals: [baseUnstable, litter] });
+    assert.ok(screen.getByText(/^The box may not stand firmly/));
+    assert.ok(screen.getByText('Not standing firmly'));
+  });
+
+  it('still says a cat is inside a box that wobbles', async () => {
+    await showBox({
+      signals: [baseUnstable, litter],
+      entities: [entity('State Machine', 'eliminating')],
+    });
+    assert.ok(screen.getByText('A cat is inside'));
+    assert.ok(screen.getByText(/^The box may not stand firmly/));
+  });
+
+  it('blames the wiring alone for a scale that also moves without a cat', async () => {
+    await showBox({ signals: [baseUnstable, scaleUnsteady, litter] });
+    assert.ok(screen.getByText(/^Scale unsteady, check the wiring\./));
+    assert.equal(screen.queryByText(/^The box may not stand firmly/), null);
+  });
+
   it('puts being offline ahead of a scale fault', async () => {
     await showBox({ signals: [offline, scaleFault, litter] });
     assert.ok(screen.getByText(/^Offline since/));
@@ -457,6 +492,75 @@ describe('the folded sections', () => {
   });
 });
 
+describe('a weight the box goes by that no longer fits', () => {
+  const full = signal('litter_remaining', {
+    kind: 'number',
+    value: 4.34,
+    unit: 'kg',
+    decimals: 1,
+    percent: 100,
+  });
+  const cleaned = (grams: number, signals = [litter]) => ({
+    signals,
+    entities: [entity('Measured Box Weight', grams)],
+    settings: [
+      setting('empty_box_weight', 1690),
+      setting('full_litter_weight', 4, { unit: 'kg', step: 0.1 }),
+    ],
+  });
+
+  it('is not mentioned while it fits', async () => {
+    await showBox(cleaned(1700));
+    assert.equal(screen.queryByRole('button', { name: 'Not now' }), null);
+  });
+
+  it('is replaced by what the box weighed at its last deep clean', async () => {
+    const user = userEvent.setup();
+    await showBox(cleaned(1750));
+    assert.ok(screen.getByText(/weighed 60 g more than the stored weight/));
+
+    await user.click(
+      screen.getByRole('button', { name: 'Use last deep clean: 1,750 g' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Use this weight' }));
+    await waitFor(() =>
+      assert.deepEqual(patched, [{ 'dev:number.empty_box_weight': 1750 }]),
+    );
+  });
+
+  it('is replaced by the litter there is now', async () => {
+    const user = userEvent.setup();
+    await showBox(cleaned(1690, [full]));
+    assert.ok(screen.getByText(/340 g more litter than your full weight/));
+
+    await user.click(
+      screen.getByRole('button', { name: 'Use current litter: 4.3 kg' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Use as full' }));
+    await waitFor(() =>
+      assert.deepEqual(patched, [{ 'dev:number.full_litter_weight': 4.3 }]),
+    );
+  });
+
+  it('stays as it is after "Not now", also at the next look', async () => {
+    const user = userEvent.setup();
+    await showBox(cleaned(1750));
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    assert.equal(screen.queryByText(/than the stored weight/), null);
+
+    cleanup();
+    await showBox(cleaned(1750));
+    assert.equal(screen.queryByText(/than the stored weight/), null);
+    assert.deepEqual(patched, []);
+  });
+
+  it('is not mentioned while the scale is in doubt', async () => {
+    await showBox(cleaned(1750, [scaleUnsteady, full]));
+    assert.equal(screen.queryByText(/than the stored weight/), null);
+    assert.equal(screen.queryByText(/than your full weight/), null);
+  });
+});
+
 describe('a scoop the box did not notice', () => {
   const withWaste = (grams: number, more: EntityDTO[] = []) =>
     box({
@@ -605,6 +709,54 @@ describe('setting a litter box up', () => {
     await waitFor(() =>
       assert.deepEqual(patched, [{ 'dev:number.full_litter_weight': 4.6 }]),
     );
+  });
+
+  it('names the litter there is now on the button that makes it full', async () => {
+    const user = userEvent.setup();
+    await showSettings({
+      signals: [litterNow],
+      settings: [setting('full_litter_weight', 4, { unit: 'kg', step: 0.1 })],
+      actions: [action('button.set_full_litter_weight')],
+    });
+
+    await press(user, 'Full litter weight', 'Use current litter: 3.6 kg');
+    screen.getByText(/weighs 3\.6 kg now/);
+    await user.click(screen.getByRole('button', { name: 'Use as full' }));
+
+    await waitFor(() => assert.equal(posted.length, 1));
+  });
+
+  it('offers the weight of the last deep clean beside the stored one', async () => {
+    const user = userEvent.setup();
+    await showSettings({
+      entities: [entity('Measured Box Weight', 1702.4)],
+      settings: [setting('empty_box_weight', 1690)],
+    });
+
+    await press(user, 'Empty box weight', 'Use last deep clean: 1,702 g');
+    await user.click(screen.getByRole('button', { name: 'Use this weight' }));
+    await waitFor(() =>
+      assert.deepEqual(patched, [{ 'dev:number.empty_box_weight': 1702 }]),
+    );
+  });
+
+  it('offers no weight that is stored already', async () => {
+    await showSettings({
+      entities: [entity('Measured Box Weight', 1690.015)],
+      settings: [setting('empty_box_weight', 1690)],
+    });
+    assert.equal(screen.queryByText(/Use last deep clean/), null);
+  });
+
+  it('offers to weigh the litter where the box does not say how much there is', async () => {
+    await showSettings({
+      actions: [action('button.set_full_litter_weight')],
+    });
+
+    row('Full litter weight').getByRole('button', {
+      name: 'Weigh now',
+      hidden: true,
+    });
   });
 
   it('refuses a number the box would not take', async () => {

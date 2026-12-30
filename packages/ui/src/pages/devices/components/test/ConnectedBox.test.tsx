@@ -24,6 +24,9 @@ const ONLINE: BoxOrdersDTO = {
     deep_clean_days: 21,
     box_g: 1500,
     lid_g: 400,
+    measured_box_g: null,
+    auto_box_weight: null,
+    auto_full_litter: null,
     scale_kg: 4.6,
   },
   live: { kg: 4.7, litter_kg: 2.8, cat_inside: false, box_state: 'normal' },
@@ -87,6 +90,7 @@ const box = (more: Partial<GetDeviceResponseDTO> = {}): GetDeviceResponseDTO =>
         reading('Zero Drift', -4, { unit: 'g', accuracyDecimals: 0 }),
         reading('Uptime', 7560, { unit: 's' }),
         reading('Reset Reason', 'Power On'),
+        reading('Chip Temperature', 41.6, { unit: '°C', accuracyDecimals: 1 }),
       ],
     },
     ...more,
@@ -163,10 +167,33 @@ describe('a litter box that stays connected over MQTT', () => {
 
     it('gives its readings, and asks for no battery', async () => {
       await showPage();
-      for (const text of ['In place', '-4 g', '2.1 h', 'Power On']) {
+      for (const text of [
+        'In place',
+        '-4 g',
+        '2.1 h',
+        'Power On',
+        'Chip temperature (ESP32)',
+        '41.6 °C',
+      ]) {
         assert.ok(screen.getByText(text), text);
       }
       assert.deepEqual(asked('battery'), []);
+    });
+
+    it('asks about an empty box that weighed something else', async () => {
+      const current = { ...ONLINE.current, measured_box_g: 1420 };
+      orders = { ...ONLINE, current };
+      await showPage();
+      assert.ok(screen.getByText(/weighed 80 g less than the stored weight/));
+    });
+
+    it('does not ask again while the new weight is on its way', async () => {
+      const current = { ...ONLINE.current, measured_box_g: 1420 };
+      const values = { box_g: 1420 };
+      const settings = { state: 'waiting' as const, at: ASKED_AT, values };
+      orders = { ...ONLINE, current, settings };
+      await showPage();
+      assert.equal(screen.queryByText(/than the stored weight/), null);
     });
 
     it('says that a cat is inside, and waits with a scoop until it is out', async () => {
@@ -283,6 +310,57 @@ describe('a litter box that stays connected over MQTT', () => {
       orders = OFFLINE;
       await showSettings();
       screen.getByText('Weigh now needs the box to be online.');
+    });
+
+    it('hide automatic weight switches when unsupported, and toggle them when supported', async () => {
+      await showSettings();
+      assert.equal(
+        screen.queryByRole('switch', { name: 'Auto-update empty box weight' }),
+        null,
+      );
+      assert.equal(
+        screen.queryByRole('switch', { name: 'Auto-raise full litter weight' }),
+        null,
+      );
+      cleanup();
+
+      const sent: unknown[] = [];
+      apiClient.patch = (async (_url: string, body: unknown) => {
+        sent.push(body);
+        return { data: orders };
+      }) as typeof apiClient.patch;
+
+      orders = {
+        ...ONLINE,
+        current: {
+          ...ONLINE.current,
+          auto_box_weight: false,
+          auto_full_litter: false,
+        },
+      };
+      await showSettings();
+      const boxSwitch = screen.getByRole('switch', {
+        name: 'Auto-update empty box weight',
+        hidden: true,
+      }) as HTMLInputElement;
+      const fullSwitch = screen.getByRole('switch', {
+        name: 'Auto-raise full litter weight',
+        hidden: true,
+      }) as HTMLInputElement;
+      // The same row as its neighbours, or it loses their spacing and dividers.
+      for (const each of [boxSwitch, fullSwitch]) {
+        const row = each.closest('.box-setting-row');
+        assert.ok(
+          row?.parentElement?.querySelector(
+            ':scope > .box-setting-row + .box-setting-row',
+          ),
+        );
+      }
+      assert.equal(boxSwitch.checked, false);
+      assert.equal(fullSwitch.checked, false);
+
+      await userEvent.click(boxSwitch);
+      await waitFor(() => assert.deepEqual(sent, [{ auto_box_weight: true }]));
     });
   });
 });

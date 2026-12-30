@@ -370,21 +370,32 @@ describe('litter box that stays connected over MQTT', () => {
           box_state: 'normal',
           zero_drift_g: -3.5,
           calibrated_at: 1_797_000_000,
+          measured_box_g: 1690,
+          wobble_g: 27,
+          litter_added_g: 800,
           uptime_s: 7200,
           reset_reason: 'Power On',
+          chip_temp_c: 41.6,
         }),
       );
       assert.deepEqual(await readings(), [
         ['Box State', 'normal', undefined],
         ['Zero Drift', -3.5, 'g'],
         ['Calibration Last Performed', 1_797_000_000, undefined],
+        ['Measured Box Weight', 1690, 'g'],
+        ['Scale Wobble', 27, 'g'],
+        ['Litter Added', 800, 'g'],
         ['Uptime', 7200, 's'],
         ['Reset Reason', 'Power On', undefined],
+        ['Chip Temperature', 41.6, '°C'],
       ]);
 
       // Newer than the check-in.
-      await say('live', live({ box_state: 'lifted' }));
-      assert.equal((await readings())[0][1], 'lifted');
+      await say('live', live({ box_state: 'lifted', kg: 5.237, tared_g: 15 }));
+      const after = await readings();
+      assert.equal(after[0][1], 'lifted');
+      assert.deepEqual(after[6], ['Raw Weight', 5.237, 'kg']);
+      assert.deepEqual(after[7], ['Tared Weight', 15, 'g']);
     });
 
     it('has the rows of a direct box, and none of a battery box', async () => {
@@ -405,6 +416,20 @@ describe('litter box that stays connected over MQTT', () => {
       assert.notEqual(signals[0].severity, undefined);
       assert.equal(isFirmwareUpdatable(await box()), false);
       assert.equal(isStayAwakeCapable(await box()), false);
+    });
+
+    it('tells of a box that does not stand firmly', async () => {
+      await startApp();
+      const wobble = async () =>
+        (await box())
+          .getSignals()
+          .find(({ key }) => key === DEVICE_SIGNAL_KEYS.BASE_UNSTABLE);
+
+      await say('stats', checkIn({ base_unstable: false }));
+      assert.equal(await wobble(), undefined);
+
+      await say('stats', checkIn({ base_unstable: true }));
+      assert.ok(await wobble());
     });
 
     it('tells of a scale it cannot rely on, and names its sensors', async () => {

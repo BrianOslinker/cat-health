@@ -840,6 +840,83 @@ describe('sending firmware to a battery box', () => {
       assert.deepEqual(await states(), ['cancelled']);
     });
 
+    describe('of a send that was cancelled after the box had taken it', () => {
+      it('is installed once the box says so', async () => {
+        await says({ fw: BUILD, ota_send: id });
+        await cancel();
+        await says({ fw: BUILD, ota_send: id, ota_result: 'installed' });
+
+        assert.deepEqual(await outcome(), {
+          state: 'installed',
+          reason: null,
+          finished: true,
+        });
+        assert.equal(lastNotice(), '');
+      });
+
+      it('is installed though another was sent meanwhile, which still waits', async () => {
+        await says({ fw: BUILD, ota_send: id });
+        await send(await upload(firmwareImage({ build: '11111111' })));
+        const newer = heldNotice();
+        await says({ fw: BUILD, ota_send: id, ota_result: 'installed' });
+
+        assert.deepEqual(await states(), ['waiting', 'installed']);
+        assert.equal(heldNotice().send, newer.send);
+      });
+
+      for (const result of ['failed', 'not_yet']) {
+        it(`stays cancelled after ${result}`, async () => {
+          await cancel();
+          await says({ ota_send: id, ota_result: result });
+
+          assert.deepEqual(await states(), ['cancelled']);
+        });
+      }
+    });
+
+    describe('when another firmware is installed by hand meanwhile', () => {
+      const BY_HAND = '22222222';
+
+      it('is cancelled, and its notice taken back', async () => {
+        await hear(`${NODE}/stats`, checkIn({ fw: BY_HAND }));
+        await noticeCleared();
+
+        assert.deepEqual(await states(), ['cancelled']);
+      });
+
+      it('is cancelled too when the box already says not yet', async () => {
+        await says({
+          fw: BY_HAND,
+          ota_send: id,
+          ota_result: 'not_yet',
+          ota_reason: 'busy',
+        });
+
+        assert.deepEqual(await states(), ['cancelled']);
+      });
+
+      it('leaves an update sent after that', async () => {
+        await says({ fw: BY_HAND });
+        await send(await upload());
+        await says({ fw: BY_HAND });
+
+        assert.deepEqual(await states(), ['waiting', 'cancelled']);
+      });
+
+      it('is told from the update itself going back, before the box says so', async () => {
+        await says({ fw: BUILD, ota_send: id });
+        await says({ ota_send: null });
+        assert.deepEqual(await outcome(), WAITING);
+
+        await says({
+          ota_send: id,
+          ota_result: 'went_back',
+          ota_reason: 'wifi',
+        });
+        assert.equal((await outcome()).state, 'went_back');
+      });
+    });
+
     it('leaves out a reason this app does not know', async () => {
       for (const reason of ['true', '{"a":1}', '2026-12-22T10:00:00']) {
         await says({ ota_send: id, ota_result: 'not_yet', ota_reason: reason });

@@ -13,6 +13,7 @@ import { ResponsiveTileGrid } from '@/components/layout/ResponsiveTileGrid';
 import { useApplyDeviceSettings } from '@/hooks/queries/deviceQueries';
 import { deviceConfigSettings } from '@/lib/deviceDetailsTabs';
 import { deviceEntities, readingNamed } from '@/lib/deviceEntities';
+import { deviceWriteErrorMessage } from '@/lib/deviceControlErrors';
 import { isOffline } from '@/lib/deviceSignalRanking';
 import { BoxCommand } from './BoxCommand';
 import { BoxNumberEdit } from './BoxNumberEdit';
@@ -26,9 +27,11 @@ import {
   KNOWN_WEIGHT,
   LID,
   MEASURE_NOISE,
+  MEASURED_BOX,
   SET_EMPTY_BOX,
 } from './litterboxActions';
 import { SetupFold } from './SetupFold';
+import { UseMeasuredBox } from './UseMeasuredBox';
 import { useBoxNumber } from './useBoxNumber';
 import { useSettingText } from './useSettingText';
 import './ScaleSetup.css';
@@ -118,6 +121,7 @@ export const ScaleSetup: React.FC<ScaleSetupProps> = ({
 }) => {
   const { t } = useTranslation();
   const settingText = useSettingText();
+  const apply = useApplyDeviceSettings(device.id);
   const { controls } = device;
   if (!controls) return null;
   const { actions, procedures, settings } = controls;
@@ -140,6 +144,7 @@ export const ScaleSetup: React.FC<ScaleSetupProps> = ({
   if (!hasRows && !hasTiles && otherSettings.length === 0) return null;
 
   const step = readingNamed(readings, 'Calibration Step');
+  const measured = readingNamed(readings, MEASURED_BOX);
   const noiseTest = readingNamed(readings, 'Scale Noise Test');
   const emptyLabel = t('devices.litterbox_page.empty_box');
   const lidLabel = t('devices.litterbox_page.lid');
@@ -169,6 +174,32 @@ export const ScaleSetup: React.FC<ScaleSetupProps> = ({
                   {...common}
                   setting={emptyBox}
                   label={emptyLabel}
+                />
+              )}
+              {emptyBox && (
+                <UseMeasuredBox
+                  measuredG={typeof measured === 'number' ? measured : null}
+                  storedG={
+                    typeof emptyBox.value === 'number' ? emptyBox.value : null
+                  }
+                  disabled={common.disabled}
+                  isSaving={apply.isPending}
+                  failure={
+                    apply.error
+                      ? deviceWriteErrorMessage(
+                          apply.error,
+                          t,
+                          t('devices.controls.save_failed'),
+                        )
+                      : undefined
+                  }
+                  onOpen={() => apply.reset()}
+                  onSave={(grams, close) =>
+                    apply.mutate(
+                      { [emptyBox.key]: grams },
+                      { onSuccess: close },
+                    )
+                  }
                 />
               )}
               {weighEmpty && (

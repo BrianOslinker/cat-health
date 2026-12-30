@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import {
+  BOX_CAT_SLOTS,
+  catWeightKey,
   createDefaultSettingsResponse,
   type BoxOrdersDTO,
   type StayAwakeDTO,
@@ -23,6 +25,9 @@ const NOTHING_ASKED: BoxOrdersDTO = {
     deep_clean_days: 21,
     box_g: 1500,
     lid_g: 400,
+    measured_box_g: null,
+    auto_box_weight: null,
+    auto_full_litter: null,
     scale_kg: 4.6,
   },
   live: null,
@@ -125,6 +130,18 @@ describe('a sleeping litter box', () => {
         within(await row('Deep clean reminder')).getByText('Every 21 days'),
       );
       assert.ok(within(await row('Miso')).getByText('4.10 kg'));
+    });
+
+    it('list every cat the box knows, up to five', async () => {
+      const names = ['Miso', 'Luna', 'Milo', 'Nori', 'Pip'];
+      const keys = BOX_CAT_SLOTS.map(catWeightKey);
+      const cats = keys.map((key, i) => ({ key, name: names[i], kg: i + 3 }));
+      orders = { ...NOTHING_ASKED, cats };
+      showSettings();
+
+      for (const [i, name] of names.entries()) {
+        assert.ok(within(await row(name)).getByText(`${i + 3}.00 kg`));
+      }
     });
 
     it('are left out when the box takes none from the app', async () => {
@@ -329,7 +346,7 @@ describe('a sleeping litter box', () => {
   describe('weighing its litter as full', () => {
     const weighNow = async () =>
       within(await row('Full litter weight')).getByRole('button', {
-        name: 'Weigh now',
+        name: /^(Weigh now|Use current litter: 2\.9 kg)$/,
       });
     const showWith = async (live: BoxOrdersDTO['live']) => {
       orders = { ...NOTHING_ASKED, live };
@@ -351,7 +368,7 @@ describe('a sleeping litter box', () => {
       await userEvent.click(await showWith({ kg: 4.612, litter_kg: 2.86 }));
       const dialog = await screen.findByRole('dialog');
       within(dialog).getByText(/weighs 2\.9 kg now/);
-      await press(dialog, 'Weigh now');
+      await press(dialog, 'Use as full');
 
       await waitFor(() => assert.deepEqual(asked, [{ litter_full_kg: 2.9 }]));
     });
@@ -360,7 +377,7 @@ describe('a sleeping litter box', () => {
   it('cannot take a weight from a box that has begun to move', async () => {
     orders = { ...NOTHING_ASKED, live: { kg: 4.612, litter_kg: 2.9 } };
     show(<SleepingBoxSettings deviceId={7} />);
-    await press(await row('Full litter weight'), 'Weigh now');
+    await press(await row('Full litter weight'), 'Use current litter: 2.9 kg');
     const dialog = await screen.findByRole('dialog');
     client.setQueriesData(
       { predicate: ({ state }) => state.data === orders },
@@ -368,7 +385,9 @@ describe('a sleeping litter box', () => {
     );
 
     await within(dialog).findByText(/Wait until the box stands still/);
-    const confirm = within(dialog).getByRole('button', { name: 'Weigh now' });
+    const confirm = within(dialog).getByRole('button', {
+      name: 'Use as full',
+    });
     assert.ok(confirm.hasAttribute('disabled'));
   });
 
@@ -400,6 +419,26 @@ describe('a sleeping litter box', () => {
         const edit = within(group).getByRole('button', { hidden: true });
         assert.ok(edit.hasAttribute('disabled'));
       }
+    });
+
+    it('takes the weight of the last deep clean even while it sleeps', async () => {
+      const current = { ...NOTHING_ASKED.current, measured_box_g: 1562 };
+      orders = { ...NOTHING_ASKED, current };
+      next = {
+        ...orders,
+        settings: { state: 'waiting', at: ASKED_AT, values: { box_g: 1562 } },
+      };
+      await showSetup();
+
+      const name = 'Use last deep clean: 1,562 g';
+      const button = within(await shown('Empty box weight')).getByRole(
+        'button',
+        { name, hidden: true },
+      );
+      await userEvent.click(button);
+      await press(await screen.findByRole('dialog'), 'Use this weight');
+      await waitFor(() => assert.deepEqual(asked, [{ box_g: 1562 }]));
+      await waitFor(() => assert.equal(screen.queryByText(name), null));
     });
 
     it('opens no page of a box that sleeps', async () => {

@@ -12,16 +12,18 @@ interface LitterboxStatusLineProps {
   lastSeen: string | null;
   scaleFault: boolean;
   scaleUnsteady: boolean;
+  baseUnstable: boolean;
   catInside: boolean;
 }
 
-/** The one thing to know before reading the page; nothing when all is well. */
+/** What to know before reading the page; nothing when all is well. */
 export const LitterboxStatusLine: React.FC<LitterboxStatusLineProps> = ({
   deviceId,
   offline,
   lastSeen,
   scaleFault,
   scaleUnsteady,
+  baseUnstable,
   catInside,
 }) => {
   const { t } = useTranslation();
@@ -47,12 +49,23 @@ export const LitterboxStatusLine: React.FC<LitterboxStatusLineProps> = ({
   if (scaleFault) {
     return <Callout>{t('devices.litterbox_page.scale_fault')}</Callout>;
   }
-  if (catInside && !scaleUnsteady) {
-    return (
-      <Callout tone="info" icon={<Cat size={18} />}>
-        {t('devices.litterbox_page.cat_inside')}
-      </Callout>
-    );
-  }
-  return <ScaleRepair deviceId={deviceId} scaleUnsteady={scaleUnsteady} />;
+  // Loose wiring explains a wobble too, and that has to be put right first.
+  if (scaleUnsteady) return <ScaleRepair deviceId={deviceId} scaleUnsteady />;
+  return (
+    <>
+      {/* It can last for days, so it does not hide what is going on now. */}
+      {baseUnstable && (
+        <Callout tone="warning">
+          {t('devices.litterbox_page.base_unstable')}
+        </Callout>
+      )}
+      {catInside ? (
+        <Callout tone="info" icon={<Cat size={18} />}>
+          {t('devices.litterbox_page.cat_inside')}
+        </Callout>
+      ) : (
+        <ScaleRepair deviceId={deviceId} scaleUnsteady={false} />
+      )}
+    </>
+  );
 };

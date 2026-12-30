@@ -2,7 +2,10 @@ import { randomBytes } from 'node:crypto';
 
 import type { Kysely } from 'kysely';
 import {
+  BOX_CAT_SLOTS,
   BoxSettingValuesSchema,
+  catNameKey,
+  catWeightKey,
   parseWithSchema,
   type BoxCheckIn,
   type BoxClean,
@@ -103,6 +106,14 @@ export async function dropBoxOrders(
   await db.deleteFrom('box_order').where('device_id', '=', deviceId).execute();
 }
 
+/** The cats a box names, each by its place in it. */
+export const catsOf = (checkIn: BoxCheckIn) =>
+  BOX_CAT_SLOTS.flatMap((slot) => {
+    const name = checkIn[catNameKey(slot)];
+    const key = catWeightKey(slot);
+    return name ? [{ slot, key, name, kg: checkIn[key] ?? null }] : [];
+  });
+
 /**
  * Adds to what waits, takes back what is null, and gives the whole a new id:
  * the box may be reading the old one right now, and answers for that alone.
@@ -113,15 +124,26 @@ export async function changeBoxSettings(
   checkIn: BoxCheckIn,
   changes: PatchBoxSettingsBodyDTO,
 ): Promise<void> {
-  if (
-    (changes.cat1_kg != null && !checkIn.cat1) ||
-    (changes.cat2_kg != null && !checkIn.cat2)
-  ) {
+  const known = new Set(catsOf(checkIn).map(({ key }) => key));
+  const unknown = BOX_CAT_SLOTS.map(catWeightKey).filter(
+    (key) => !known.has(key),
+  );
+  if (unknown.some((key) => changes[key] != null)) {
     throw new BoxOrderRefused('The box does not know that cat');
+  }
+  const autoKeys = ['auto_box_weight', 'auto_full_litter'] as const;
+  const unsupportedAuto = autoKeys.filter((key) => checkIn[key] == null);
+  if (unsupportedAuto.some((key) => changes[key] != null)) {
+    throw new BoxOrderRefused(
+      'The box does not support automatic weight updates yet',
+    );
   }
   await db.transaction().execute(async (trx) => {
     const order = await orderRow(trx, deviceId, 'settings');
     const waiting = order?.state === 'waiting' ? settingsIn(order.payload) : {};
+    // A box refuses all of an order that names a cat or setting it has no place for.
+    for (const key of unknown) delete waiting[key];
+    for (const key of unsupportedAuto) delete waiting[key];
     const merged = Object.entries({ ...waiting, ...changes });
     const values = settingsIn(
       Object.fromEntries(merged.filter(([, value]) => value !== null)),
@@ -141,14 +163,14 @@ export async function lastWeightOrders(
 ): Promise<Map<number, { isWaiting: boolean; askedAtMs: number }>> {
   const order = await orderRow(db, deviceId, 'settings');
   if (!order) return new Map();
-  const { cat1_kg, cat2_kg } = settingsIn(order.payload);
+  const values = settingsIn(order.payload);
   const last = {
     isWaiting: order.state === 'waiting',
     askedAtMs: order.asked_at,
   };
   return new Map(
-    [cat1_kg, cat2_kg].flatMap((kg, index) =>
-      kg == null ? [] : [[index + 1, last]],
+    BOX_CAT_SLOTS.flatMap((slot) =>
+      values[catWeightKey(slot)] == null ? [] : [[slot, last]],
     ),
   );
 }
@@ -264,21 +286,21 @@ export async function getBoxOrders(
     return Date.now() - answered_at < shownMs;
   };
 
-  const cat = (key: 'cat1_kg' | 'cat2_kg', name: string | null | undefined) =>
-    name ? [{ key, name, kg: checkIn[key] ?? null }] : [];
-
   return {
     current: {
       litter_full_kg: checkIn.litter_full_kg || null,
       deep_clean_days: checkIn.deep_clean_days ?? null,
       box_g: checkIn.box_g ?? null,
       lid_g: checkIn.lid_g ?? null,
+      measured_box_g: checkIn.measured_box_g ?? null,
+      auto_box_weight: checkIn.auto_box_weight ?? null,
+      auto_full_litter: checkIn.auto_full_litter ?? null,
       scale_kg: checkIn.scale_kg ?? null,
     },
     isAtZero:
       Math.round(checkIn.waste_g ?? NaN) === 0 &&
       checkIn.visits_since_clean === 0,
-    cats: [...cat('cat1_kg', checkIn.cat1), ...cat('cat2_kg', checkIn.cat2)],
+    cats: catsOf(checkIn).map(({ key, name, kg }) => ({ key, name, kg })),
     settings:
       settings && isTold(settings)
         ? { ...standing(settings), values: settingsIn(settings.payload) }
