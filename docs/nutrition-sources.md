@@ -36,8 +36,8 @@ defers to it for the weight-loss protocol.
   is the food floor, `FLOOR_RER_FACTOR` in `food.ts`.
 - Monitoring and Maintenance: the desired rate of loss in cats is 0.5–2 % of
   body weight a week. Faster, raise calories 10 %; slower, cut 10–20 %. Follow
-  up every 2 weeks until the rate settles, then monthly. The app does not check
-  the rate yet.
+  up every 2 weeks until the rate settles, then monthly. The 2 % is where the
+  fast-loss warning starts; see [Weight-loss warnings](#weight-loss-warnings).
 
 ### Lose without a target weight (not built)
 
@@ -110,3 +110,52 @@ DOI 10.1093/jas/skaf434.
 - Total water includes food moisture, which is how the app sums intake.
 - The 42–51 band is an association in healthy cats, not a validated minimum.
 - The NRC's 50–60 ml/kg is based on dogs (introduction).
+
+## `freeman-2016`
+
+Freeman LM, Lachaud M-P, Matthews S, Rhodes L, Zollers B. _Evaluation of Weight
+Loss Over Time in Cats with Chronic Kidney Disease._ J Vet Intern Med
+2016;30(5):1661–1666. DOI [10.1111/jvim.14561](https://doi.org/10.1111/jvim.14561).
+Found through PubMed.
+
+- 569 cats with kidney disease, median age at diagnosis 14.9 years. They lost a
+  median of 8.9 % of body weight in the 12 months before diagnosis.
+- Loss was already present 3 years before diagnosis.
+- Three of the five authors worked for a drug company.
+
+## `greene-2014`
+
+Greene JP, Lefebvre SL, Wang M, Yang M, Lund EM, Polzin DJ. _Risk factors
+associated with the development of chronic kidney disease in cats evaluated at
+primary care veterinary hospitals._ J Am Vet Med Assoc 2014;244(3):320–327. DOI
+[10.2460/javma.244.3.320](https://doi.org/10.2460/javma.244.3.320). Found
+through PubMed (abstract only).
+
+- Median loss over the previous 6 to 12 months: 10.8 % in cats diagnosed with
+  kidney disease, 2.1 % in cats of the same age without it.
+
+## Weight-loss warnings
+
+The rules are in the API's `weightStatus.ts` (fast) and `slowWeightLoss.ts`
+(slow). **No vet has reviewed either limit.** Weight loss has many causes, and a
+warning is a reason to ask a vet, not a diagnosis.
+
+### Fast: 2 % a week
+
+**What it rests on.** It is the top of the 0.5–2 % a week that `aaha-2014`
+advises for a cat on a planned diet. A cat losing faster than that is losing
+faster than a diet should make her.
+
+**What speaks against it.** The guideline gives a target for diets, not a limit
+for raising an alarm, and nothing here tests it as one.
+
+### Slow: 4 % over about half a year
+
+**What it rests on.** Cats lose weight long before a kidney diagnosis
+(`freeman-2016`), and more than other cats of their age (`greene-2014`). At
+8.9 % a year that is about 0.17 % a week, far too slow for the fast warning.
+
+**What speaks against it.** No published limit for slow loss at home was found.
+**The 4 % is this app's own choice**, as are the four-week windows and the 14
+days. It lies between the 2.1 % and 10.8 % of `greene-2014`, which makes it
+plausible, not proven.

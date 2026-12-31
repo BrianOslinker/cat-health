@@ -69,7 +69,11 @@ folded: "Litter boxes: Working" opens by itself when one is offline or faulty.
   until the weight comes back or you dismiss it, not when the loss merely slows.
 - **Slow loss:** 4 % between two four-week windows up to half a year apart, lasting 14 days. It is worded as "worth mentioning".
 - Two scales are never mixed in the slow comparison. If they differ by 1 %, a cat changing boxes looks like a cat losing weight.
-
+- **Where the limits come from:** 2 % is the most the [2014 AAHA guidelines](https://doi.org/10.5326/JAAHA-MS-6331) advise for a cat on a
+  planned diet. The slow warning is there because cats lose weight long before a kidney diagnosis: a median of 8.9 % in the year before
+  ([Freeman 2016](https://doi.org/10.1111/jvim.14561)), and 10.8 % over 6 to 12 months against 2.1 % in other cats
+  ([Greene 2014](https://doi.org/10.2460/javma.244.3.320)). The 4 % itself is my own choice: I found no published limit. No vet has reviewed
+  either. More in [the source notes](../nutrition-sources.md#weight-loss-warnings).
 - The arrow beside the weight turns at a change of 1 %, comparing the first and last three weighed days of 15.
 - Home Assistant gets the fast-loss warning as **Fast weight loss**, on for as long as the app shows it.
 
