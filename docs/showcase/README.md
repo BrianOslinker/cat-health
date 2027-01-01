@@ -167,7 +167,8 @@ Code: [`boxOrders.ts`](../../packages/api/src/services/litterbox/boxOrders.ts),
 The messages are described in [`device-signals.md`](../device-signals.md), [`integrations.md`](../integrations.md) and
 [`esphome-device-contract.md`](../esphome-device-contract.md). The firmware is on
 [my fork of the litterbox monitor](https://github.com/BrianOslinker/esphome-litterbox-monitor/blob/share/mains/docs/SHARED-CHANGES.md).
-**The battery box has not passed its full bench test, and hasn't been sent a real settings change yet.**
+**The battery box has not passed its full bench test.** It took its first settings change from the app on 31 December 2026, the two
+switches for the automatic weights.
 
 ## Small fixes that stand alone
 
