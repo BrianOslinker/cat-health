@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { GetEventListItemDTO } from 'shared';
 
-import { answerGet, listEvents, type DemoFiles } from '../recording.ts';
+import {
+  answerGet,
+  firstEvent,
+  listEvents,
+  type DemoFiles,
+} from '../recording.ts';
 
 const NOW = '2026-12-23T19:40:00.000Z';
 
@@ -21,6 +26,7 @@ const event = (
   recorded_at: NOW,
   data: { type: 'litterbox_use', elimination_type: 'urination', duration: 40 },
   human_reviewed: false,
+  attention: [],
   note: null,
   note_updated_at: null,
   ...overrides,
@@ -122,10 +128,47 @@ describe('listEvents', () => {
     assert.deepEqual(ids({ scale_movement: true }, events), [2]);
   });
 
+  it("counts an unnamed visit as any cat's only when asked what needs a person", () => {
+    const events = [
+      event(5, {
+        pet_id: null,
+        caused_by: 'unknown',
+        attention: ['pet_unknown'],
+      }),
+      event(4, { attention: ['pet_unconfirmed'] }),
+      event(3, { pet_id: 2, attention: ['pet_unconfirmed'] }),
+      event(2),
+    ];
+    assert.deepEqual(ids({ pet_id: 1, needs_attention: true }, events), [5, 4]);
+    assert.deepEqual(ids({ pet_id: 1 }, events), [4, 2]);
+  });
+
   it('gives a page at a time and says whether there is more', () => {
     const events = [event(5), event(4), event(3)];
     const first = listEvents(events, { limit: 2, offset: 0 });
     assert.deepEqual([first.total, first.hasMore], [3, true]);
     assert.equal(listEvents(events, { limit: 2, offset: 2 }).hasMore, false);
+  });
+});
+
+describe('firstEvent', () => {
+  const events = [event(5), event(4, { pet_id: 2 }), event(3)];
+
+  it('finds the oldest or the newest match', () => {
+    assert.equal(
+      firstEvent(events, { pet_id: 1, order: 'asc' }).timestamp,
+      event(3).timestamp,
+    );
+    assert.equal(
+      firstEvent(events, { pet_id: 1, order: 'desc' }).timestamp,
+      event(5).timestamp,
+    );
+  });
+
+  it('gives null when nothing matches', () => {
+    assert.equal(
+      firstEvent(events, { pet_id: 3, order: 'asc' }).timestamp,
+      null,
+    );
   });
 });

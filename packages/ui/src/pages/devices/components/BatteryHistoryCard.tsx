@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  BATTERY_HISTORY_DAYS,
   type BatteryHistoryDays,
   type GetBatteryHistoryResponseDTO,
 } from 'shared';
@@ -20,15 +19,14 @@ import type { TimePoint } from '@/components/charts/timePath';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Fold } from '@/components/ui/Fold';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useFormatters } from '@/hooks/context/useRegionalPreferences';
 import { useBatteryHistory } from '@/hooks/queries/batteryQueries';
 import { batteryEstimate } from './batteryEstimate';
+import { DEFAULT_HISTORY_DAYS } from './historyDays';
+import { HistoryRange } from './HistoryRange';
+import { useHistorySpan } from './useHistorySpan';
 import './BatteryHistoryCard.css';
 
-const DEFAULT_DAYS: BatteryHistoryDays = 30;
-const SHORTEST_RANGE_MS = Math.min(...BATTERY_HISTORY_DAYS) * 86_400_000;
-const TIMES_BELOW_MS = 2 * 86_400_000;
 const PERCENT_TICKS = [0, 50, 100];
 /** From where a lithium cell is empty to where it is full. */
 const VOLT_TICKS = [3, 3.6, 4.2];
@@ -51,8 +49,10 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
   const { t } = useTranslation();
   const { formatDateTime, formatDayMonth, formatNumber, formatTime } =
     useFormatters();
-  const [days, setDays] = React.useState<BatteryHistoryDays>(DEFAULT_DAYS);
+  const [days, setDays] =
+    React.useState<BatteryHistoryDays>(DEFAULT_HISTORY_DAYS);
   const [readAt, setReadAt] = React.useState<number | null>(null);
+  const spanOf = useHistorySpan();
   const { data, isError } = useBatteryHistory(deviceId, days);
 
   const percent = (value: number, digits = 1) =>
@@ -197,29 +197,6 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     );
   };
 
-  const spanOf = (history: GetBatteryHistoryResponseDTO) => {
-    const from = Date.parse(history.from);
-    const now = Date.parse(history.to);
-    const edge = (at: number) => {
-      const date = new Date(at);
-      // In a short span both ends can fall on one day, so the time tells more.
-      return now - from < TIMES_BELOW_MS ? moment(date) : formatDayMonth(date);
-    };
-    const spoken = (
-      name: string,
-      points: readonly TimePoint[],
-      say: (value: number) => string,
-    ) =>
-      t('battery_history.spoken', {
-        name,
-        from: edge(from),
-        to: edge(now),
-        first: say(points[0].value),
-        last: say(points[points.length - 1].value),
-      });
-    return { from, now, edge, spoken };
-  };
-
   /** For a box without a gauge, whose volts are all there is to draw. */
   const voltageChart = (history: GetBatteryHistoryResponseDTO) => {
     const { from, now, edge, spoken } = spanOf(history);
@@ -249,23 +226,6 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
     );
   };
 
-  const rangeControl = (
-    <SegmentedControl
-      aria-label={t('battery_history.range')}
-      options={BATTERY_HISTORY_DAYS.map((count) => ({
-        value: String(count),
-        label: t('battery_history.days', { count }),
-      }))}
-      value={String(days)}
-      onValueChange={(value) => {
-        const chosen = BATTERY_HISTORY_DAYS.find(
-          (count) => String(count) === value,
-        );
-        if (chosen) setDays(chosen);
-      }}
-    />
-  );
-
   const content = () => {
     if (!data) {
       return (
@@ -281,15 +241,13 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
           <p className="battery-history-card-note">
             {t('battery_history.empty')}
           </p>
-          {days !== DEFAULT_DAYS && rangeControl}
+          <HistoryRange days={days} onDaysChange={setDays} spanMs={0} />
         </>
       );
     }
 
     const { from, now, edge, spoken } = spanOf(data);
     const levels = levelsOf(data);
-    /* While every range would show the same readings there is nothing to pick. */
-    const hasRanges = days !== DEFAULT_DAYS || now - from > SHORTEST_RANGE_MS;
     const estimate = batteryEstimate(data);
     const end = estimate?.at(-1)?.at ?? now;
     const charges = data.charges.map((at) => Date.parse(at));
@@ -331,7 +289,7 @@ export const BatteryHistoryCard: React.FC<{ deviceId: number }> = ({
         {data.drain && (
           <p className="battery-history-card-drain">{drain(data)}</p>
         )}
-        {hasRanges && rangeControl}
+        <HistoryRange days={days} onDaysChange={setDays} spanMs={now - from} />
         {levels.length === 0 && voltageChart(data)}
         {levels.length > 0 && (
           <div className="battery-history-card-chart">

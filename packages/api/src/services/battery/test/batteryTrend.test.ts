@@ -21,6 +21,7 @@ const hourly = (hours: number, percentAt: (hour: number) => number) =>
       at: hour * HOUR,
       volts: 4,
       percent: percentAt(hour),
+      chip_temp_c: null,
     }),
   );
 
@@ -174,6 +175,20 @@ describe('thinned', () => {
     // Only a group at the very edge can hold nothing but an empty reading.
     assert.ok(levels.filter((level) => level === null).length <= 2);
     assert.ok(levels.every((level) => level === null || level === 50));
+  });
+
+  it('averages the temperatures there are', () => {
+    const readings = hourly(24 * 90, () => 50).map((reading, i) => ({
+      ...reading,
+      chip_temp_c: i < 24 * 45 ? null : 20 + (i % 2),
+    }));
+    const temperatures = thinned(readings, 90 * DAY).map(
+      ({ chip_temp_c }) => chip_temp_c,
+    );
+
+    assert.equal(temperatures[0], null);
+    const last = temperatures.at(-2) ?? 0;
+    assert.ok(last > 20 && last < 21, `${last} is no average`);
   });
 });
 

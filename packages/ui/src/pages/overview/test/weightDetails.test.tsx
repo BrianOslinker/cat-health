@@ -234,6 +234,49 @@ describe('the weight page', () => {
     assert.equal(startOf('.time-line-chart-area'), oldest);
   });
 
+  it('picks a day at its middle weigh-in, not at its last', async () => {
+    const user = userEvent.setup();
+    const upstairs = { device_id: 2, device_name: 'Upstairs box' };
+    weighIns = [
+      weighIn(0, {}),
+      weighIn(3, { weight_g: 7300, ...upstairs }),
+      weighIn(3.1, { weight_g: 7100 }),
+      weighIn(3.3, { weight_g: 7200 }),
+      weighIn(6, {}),
+    ];
+    await renderPage();
+    await user.click(await screen.findByRole('slider'));
+    await user.keyboard('{End}{ArrowLeft}');
+    const dot = document.querySelector<HTMLElement>(
+      '.time-line-chart-reader .time-line-chart-dot',
+    );
+    assert.match(screen.getByRole('slider').ariaValueText ?? '', /7\.20 kg/);
+    assert.equal(
+      dot?.style.background,
+      document.querySelector<HTMLElement>('.weight-history-chart-key')?.style
+        .background,
+    );
+    assert.ok(
+      Math.abs(parseFloat(dot?.style.left ?? '') - (1 - 3.3 / 30) * 100) < 0.01,
+      `the dot is at ${dot?.style.left}`,
+    );
+  });
+
+  it('draws the line on to the newest dot', async () => {
+    weighIns = [
+      weighIn(0, { weight_g: 7300 }),
+      weighIn(0.1, { weight_g: 7100 }),
+      weighIn(0.3, { weight_g: 7200 }),
+      weighIn(5, {}),
+    ];
+    await renderPage();
+    await screen.findByText('Goal 6.50 kg', CHART_GOAL);
+    const line = document
+      .querySelector('.time-line-chart-line')
+      ?.getAttribute('d');
+    assert.match(line ?? '', /400(\.0+)?[ ,][\d.]+$/);
+  });
+
   it('makes room between the dots by the days drawn', async () => {
     const user = userEvent.setup();
     const chart = () => document.querySelector('.weight-history-chart');

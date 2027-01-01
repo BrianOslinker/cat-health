@@ -100,6 +100,7 @@ const VISIT: GetEventListItemDTO = {
     straining: false,
   },
   human_reviewed: false,
+  attention: ['pet_unconfirmed'],
 };
 
 /** The detail fetch, which is where the weight signal comes from. */
@@ -219,6 +220,32 @@ describe('AnnotationWorkspace', () => {
     assert.equal(body.data.segments, null);
     assert.deepEqual(body.data.annotation?.bouts, []);
     assert.equal(body.human_reviewed, false);
+  });
+
+  it('leaves who it was alone when only the reading changed', async () => {
+    const user = userEvent.setup();
+    await renderWorkspace();
+
+    await user.selectOptions(selectOffering('Poop'), 'defecation');
+    await user.click(saveButton());
+
+    await waitFor(() => assert.equal(writes.length, 1));
+    const { body } = writes[0];
+    assert.deepEqual([body.pet_id, body.caused_by], [undefined, undefined]);
+  });
+
+  it('stands behind a guessed cat once the visit is marked reviewed', async () => {
+    const user = userEvent.setup();
+    await renderWorkspace();
+
+    await user.click(screen.getByRole('button', { name: 'Mark as Reviewed' }));
+
+    await waitFor(() => assert.equal(writes.length, 1));
+    const { body } = writes[0];
+    assert.deepEqual(
+      [body.pet_id, body.caused_by, body.human_reviewed],
+      [1, 'pet', true],
+    );
   });
 
   it('puts reviewing and re-analyzing out of reach while there are unsaved edits', async () => {

@@ -1,7 +1,6 @@
 import { devicePollMs } from '@/lib/deviceMonitoring';
 import {
   getDevice,
-  getDeviceEvents,
   getDeviceVisits,
   getDeviceAnnotationEvents,
   getDevices,
@@ -52,7 +51,6 @@ import type {
   PutDeviceRecognitionRequestDTO,
   PatchDeviceRecognitionRequestDTO,
   PatchDeviceCameraRequestDTO,
-  GetEventsResponseDTO,
   PatchDeviceSettingsRequestDTO,
   RunDeviceActionRequestDTO,
   RunProcedureStepRequestDTO,
@@ -62,11 +60,12 @@ import type {
 import { accountHealthPollMs } from '@/lib/accountHealth';
 import { invalidateRescoredVisits } from './invalidateRescoredVisits';
 
-export function useDevices() {
+export function useDevices(options: { staleTime?: number } = {}) {
   return useQuery({
     queryKey: ['devices'],
     queryFn: () => getDevices(),
     refetchInterval: (query) => devicePollMs(query.state.data ?? []),
+    ...options,
   });
 }
 
@@ -232,22 +231,6 @@ export function useDevice(
       options?.refetchInterval === false
         ? false
         : (options?.refetchInterval ?? 1000),
-  });
-}
-
-export function useDeviceEvents(
-  deviceId: number,
-  startTime: string,
-  endTime: string,
-  enabled: boolean,
-) {
-  return useQuery<GetEventsResponseDTO>({
-    queryKey: ['deviceEvents', deviceId, startTime, endTime],
-    queryFn: () => {
-      return getDeviceEvents(deviceId, startTime, endTime);
-    },
-    enabled,
-    placeholderData: keepPreviousData,
   });
 }
 

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  boxKind,
   DEVICE_SIGNAL_KEYS,
   type DeviceFirmwareFileDTO,
   type DeviceFirmwareSendDTO,
@@ -51,8 +52,9 @@ const newestOf = (files: readonly DeviceFirmwareFileDTO[]) =>
 const buildTime = (builtAt: string) => builtAt.slice(0, 16).replace('T', ' ');
 
 /**
- * When the box will collect a waiting update. A sleeping box names the time it
- * is due; one that is online and names none is awake.
+ * When the box will collect a waiting update. One that stays connected waits
+ * until it is idle. A sleeping box names the time it is due; one that is online
+ * and names none is awake.
  */
 function useCollectSentence(deviceId: number, waiting: boolean) {
   const { t } = useTranslation();
@@ -68,6 +70,9 @@ function useCollectSentence(deviceId: number, waiting: boolean) {
     device?.status === 'online' && deviceInactiveReason(device) === null;
   const sentence = () => {
     if (!online || due?.overdue) return t('device_firmware.collect_next');
+    if (boxKind(device) === 'connected') {
+      return t('device_firmware.collect_idle');
+    }
     if (due) return t('device_firmware.collect_at', { time: due.time });
     return t('device_firmware.collect_soon');
   };

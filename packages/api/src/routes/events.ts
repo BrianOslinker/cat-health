@@ -8,6 +8,8 @@ import {
   GetEventSchema,
   GetEventWithChildrenSchema,
   GetEventsQuerySchema,
+  GetFirstEventQuerySchema,
+  GetFirstEventResponseSchema,
   GetEventsResponseSchema,
   PatchEventParamsSchema,
   PatchEventRequestSchema,
@@ -52,6 +54,10 @@ import {
   buildWaterTrends,
 } from '../services/analytics/dailyMetricTrends.ts';
 import { loadWeightTrends } from '../services/analytics/weightTrends.ts';
+import {
+  couldBePet,
+  needsAttention,
+} from '../services/events/eventAttention.ts';
 import { withoutDeclarations } from '../services/events/eventCategory.ts';
 import { eventAndDescendantIds } from '../services/events/eventTree.ts';
 import { releaseEventMedia } from '../services/media/releaseEventMedia.ts';
@@ -122,7 +128,8 @@ async function eventMedia(db: Kysely<Database>, eventId: number) {
   }));
 }
 
-type EventListFilters = Static<typeof GetEventsQuerySchema>;
+type EventListFilters = Static<typeof GetEventsQuerySchema> &
+  Partial<Pick<Static<typeof GetFirstEventQuerySchema>, 'order'>>;
 
 /**
  * One page of `GET /events` and the count of every row its filters match,
@@ -146,6 +153,8 @@ function eventListQueries(
     human_reviewed,
     pet_confirmed,
     scale_movement,
+    needs_attention,
+    order = 'desc',
     eventType,
   } = filters;
 
@@ -156,7 +165,9 @@ function eventListQueries(
   }
 
   if (pet_id !== undefined) {
-    matching = matching.where('pet_id', '=', pet_id);
+    matching = matching.where((eb) =>
+      needs_attention ? couldBePet(eb, pet_id) : eb('pet_id', '=', pet_id),
+    );
   } else if (closedPetIds.length > 0) {
     // A closed profile's history stays out of shared timelines; asking for
     // the pet by id still returns it. See `isProfileClosed`.
@@ -168,7 +179,6 @@ function eventListQueries(
     );
   }
 
-  // `caused_by=unknown` is the review queue: everything nothing has decided.
   if (caused_by !== undefined) {
     matching = matching.where('caused_by', '=', caused_by);
   }
@@ -211,6 +221,12 @@ function eventListQueries(
     matching = matching.where((eb) => (scale_movement ? moved : eb.not(moved)));
   }
 
+  if (needs_attention !== undefined) {
+    matching = matching.where((eb) =>
+      needs_attention ? needsAttention(eb) : eb.not(needsAttention(eb)),
+    );
+  }
+
   // Asking for a type gets that type; a plain list is of what happened.
   if (eventType !== undefined) {
     matching = matching.where('type', '=', eventType);
@@ -229,7 +245,7 @@ function eventListQueries(
   return {
     page: matching
       .select(EVENT_LIST_COLUMNS)
-      .orderBy('timestamp', 'desc')
+      .orderBy('timestamp', order)
       .limit(limit)
       .offset(offset),
     count: matching.select(db.fn.count<number>('id').as('count')),
@@ -418,6 +434,30 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   );
 
+  // Answers from the first match alone; the list above also counts them all.
+  fastify.get(
+    '/first',
+    {
+      schema: {
+        querystring: GetFirstEventQuerySchema,
+        response: {
+          '200': GetFirstEventResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const closedPetIds =
+        request.query.pet_id === undefined ? await fetchClosedPetIds(db) : [];
+      const { page } = eventListQueries(
+        db,
+        { ...request.query, limit: 1 },
+        closedPetIds,
+      );
+      const event = await page.executeTakeFirst();
+      return { timestamp: event?.timestamp.toISOString() ?? null };
+    },
+  );
+
   fastify.get(
     '/:eventId',
     {
@@ -529,8 +569,12 @@ const eventRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const eventTimestamp =
         bodyTimestamp != null ? new Date(bodyTimestamp) : new Date();
 
-      // `pet_id` is required on POST, so the body always states a decision.
-      const columns = attribution ?? attributionColumns('unknown', null, null);
+      // `pet_id` is required on POST, so one that names no pet and gives no
+      // cause has not answered who it was.
+      const columns =
+        attribution && (attribution.pet_id !== null || caused_by !== undefined)
+          ? attribution
+          : attributionColumns('unknown', null, null);
 
       checkTargetWrite(storedEventData, null);
       await assertPresenceWriteAllowed(db, {

@@ -172,7 +172,7 @@ describe('devices API litterbox reidentify', () => {
   /** A visit filed under the light cat whose trace weighs like the heavy one. */
   const insertMislabeledVisit = async (
     at: Date,
-    seed: { human_reviewed?: boolean } = {},
+    seed: { human_reviewed?: boolean; attributed_by?: 'manual' } = {},
   ) => {
     const visit = await insertLitterboxEvent(ctx.db, {
       pet_id: lightPetId,
@@ -181,6 +181,7 @@ describe('devices API litterbox reidentify', () => {
       ...(seed.human_reviewed
         ? { elimination_type: 'urination', elimination_weight: 18 }
         : { elimination_type: 'unknown' }),
+      attributed_by: seed.attributed_by,
       human_reviewed: seed.human_reviewed ?? false,
       raw_data: visitBlob(at, 5200),
     });
@@ -252,7 +253,7 @@ describe('devices API litterbox reidentify', () => {
     assert.equal(reading.weight, 5200);
   });
 
-  it('leaves a human-reviewed visit alone', async () => {
+  it('leaves a human-reviewed visit as it is', async () => {
     const visit = await insertMislabeledVisit(
       new Date('2026-05-01T14:00:00.000Z'),
       { human_reviewed: true },
@@ -271,6 +272,37 @@ describe('devices API litterbox reidentify', () => {
       pet_id: lightPetId,
       weight: 3500,
     });
+  });
+
+  it('keeps the cat a person confirmed and still re-analyzes the rest', async () => {
+    const visit = await insertMislabeledVisit(
+      new Date('2026-05-01T14:00:00.000Z'),
+      { attributed_by: 'manual' },
+    );
+
+    const { updated_pet, updated_analysis } = await reidentify();
+
+    const after = await readVisit(visit.id);
+    assert.equal(after.pet_id, lightPetId);
+    assert.deepEqual([updated_pet, updated_analysis], [0, 1]);
+  });
+
+  it('names no cat once a person said they cannot tell', async () => {
+    const visit = await insertMislabeledVisit(
+      new Date('2026-05-01T15:00:00.000Z'),
+    );
+    const answer = await app.inject({
+      method: 'PATCH',
+      url: `/api/events/${visit.id}`,
+      payload: { pet_id: null, caused_by: 'unknown' },
+    });
+    assert.equal(answer.statusCode, 200);
+
+    await reidentify();
+
+    const after = await readVisit(visit.id);
+    assert.deepEqual([after.pet_id, after.caused_by], [null, 'unknown']);
+    assert.equal(weightReading(after).pet_id, null);
   });
 
   it('skips a visit without raw data', async () => {

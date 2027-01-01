@@ -9,7 +9,6 @@ import {
 
 import {
   deleteEvent,
-  getPetEvents,
   getRecentPetEventsByType,
   getPets,
   getPetWeightTrends,
@@ -48,14 +47,15 @@ import type {
   PutDietaryNeedsRequest,
   LitterboxPetRules,
 } from 'shared';
-import { dateRangeToTimeRange, type DateRange } from '@/lib/utils';
+import type { DateRange } from '@/lib/utils';
 import { invalidateRescoredVisits } from './invalidateRescoredVisits';
 import { useRegionalPreferences } from '@/hooks/context/useRegionalPreferences';
 
-export function usePets() {
+export function usePets(options: { staleTime?: number } = {}) {
   return useQuery({
     queryKey: ['pets'],
     queryFn: () => getPets(),
+    ...options,
   });
 }
 
@@ -64,28 +64,6 @@ export function usePet(petId: number, enabled: boolean) {
     queryKey: ['pet', petId],
     queryFn: () => getPet(petId),
     enabled,
-  });
-}
-
-export function usePetEvents(
-  petId: number,
-  currentDateRange: DateRange,
-  enabled: boolean,
-) {
-  const { timezone } = useRegionalPreferences();
-  return useQuery({
-    queryKey: ['petEvents', petId, currentDateRange, timezone],
-    queryFn: () => {
-      const { startTime, endTime } = dateRangeToTimeRange(
-        currentDateRange,
-        timezone,
-      );
-      return getPetEvents(petId, startTime, endTime, 5000);
-    },
-    enabled,
-    // Keep prior day while the range changes, but never flash another pet's events.
-    placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[1] === petId ? previousData : undefined,
   });
 }
 

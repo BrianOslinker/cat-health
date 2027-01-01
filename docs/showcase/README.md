@@ -11,7 +11,7 @@ saved. **Try another scene**, in the dark strip at the top, picks what is going 
 - [Unsteady scale](https://brianoslinker.github.io/cat-health/?scene=scale): the cats are well, and the Bedroom box has a bad connection.
 - [Nothing wrong](https://brianoslinker.github.io/cat-health/?scene=well): how quiet it is on an ordinary day.
 
-Your `main` up to `cdd54a1` is merged in. Updated 31 December 2026; the demo and pictures are from 29 December. The full list of what differs is in
+Your `main` up to `cc5d279` (28 December) is merged in. This guide, the demo and the pictures are from 1 January 2027. The full list of what differs is in
 [DIFFERENCES.md](DIFFERENCES.md). I wrote it with Claude's help. The limits below are my choices, tried on two cats, and no vet has
 checked them or the wording.
 
@@ -145,6 +145,7 @@ My second box runs on a battery and sleeps between visits, so it talks MQTT inst
 - Settings look the same for both boxes. A change for a sleeping box waits at the broker until its next check-in, says so, and can be
   cancelled. The box answers with the change's id, so the app never takes a matching value for an answer.
 - What needs the box awake is greyed out, with a switch to keep it awake.
+- **Technical readings** has a chart of the chip's temperature, to see whether cold or a busy chip goes with the battery's use.
 - **Estimated time remaining** counts to 10 %, and says "Too soon to say" until there is enough use to go by.
 - **Clean not noticed?** tells either kind of box that it was scooped. The app then records a scoop too.
 - The cats' weights are kept in step between boxes. One that is more than 3 % off the middle of a cat's last three visits is sent that
@@ -153,6 +154,8 @@ My second box runs on a battery and sleeps between visits, so it talks MQTT inst
   isn't signed, so keep this on a network you trust.
 - A box that stays connected can use MQTT too, with the same pages and nothing to wait for. **This part is new:** my mains
   box moved over from the ESPHome API on 30 December 2026.
+- The app can send firmware to a connected box too, and says when a new version restarted and the box went back to the old one. My mains box
+  doesn't have the firmware for this yet, so it has only been tried in tests.
 
 ![A battery box's settings: a change that waits for the next check-in](images/battery-settings.png)
 
@@ -164,13 +167,16 @@ Code: [`boxOrders.ts`](../../packages/api/src/services/litterbox/boxOrders.ts),
 The messages are described in [`device-signals.md`](../device-signals.md), [`integrations.md`](../integrations.md) and
 [`esphome-device-contract.md`](../esphome-device-contract.md). The firmware is on
 [my fork of the litterbox monitor](https://github.com/BrianOslinker/esphome-litterbox-monitor/blob/share/mains/docs/SHARED-CHANGES.md).
-**That box has not passed its full bench test, and hasn't been sent a real settings change yet.**
+**The battery box has not passed its full bench test, and hasn't been sent a real settings change yet.**
 
 ## Small fixes that stand alone
 
-Bugs that are also in your `main` (`cdd54a1`). Each branch there is one commit on it. They merge without conflicts, one by one and all
+Bugs that are also in your `main` (`cdd54a1`). Each branch is one commit on it. They merge without conflicts, one by one and all
 together. I ran your checks on a Mac with Node 22: all together, everything passes. One by one, only the `connectionOptions` test fails,
 as it does on your `main` there, until the last branch is in.
+
+On your `main` of 31 December (`785056b`) they still merge one by one, except `fix/attach-without-https`: a small conflict in
+`EventAttachments.tsx`. I haven't run your checks there.
 
 | Branch                                                                                                              | What goes wrong without it                                                                                          |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |

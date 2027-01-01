@@ -15,10 +15,7 @@ import {
   startMockBroker,
   type MockBroker,
 } from '../../src/services/devices/providers/mqtt/test/mockBroker.ts';
-import {
-  isFirmwareUpdatable,
-  isStayAwakeCapable,
-} from '../../src/services/devices/types.ts';
+import { isStayAwakeCapable } from '../../src/services/devices/types.ts';
 import { insertDevice, insertProviderAccount } from '../helpers/fixtures.ts';
 import { createTestIntegrationManager } from '../helpers/integrationManager.ts';
 import { frameFor, visitWeights } from '../helpers/litterboxVisitFrames.ts';
@@ -414,7 +411,6 @@ describe('litter box that stays connected over MQTT', () => {
       );
       // Half of the owner's 240 g, so no longer without a verdict.
       assert.notEqual(signals[0].severity, undefined);
-      assert.equal(isFirmwareUpdatable(await box()), false);
       assert.equal(isStayAwakeCapable(await box()), false);
     });
 

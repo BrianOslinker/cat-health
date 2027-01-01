@@ -6,11 +6,6 @@ import type {
 } from 'shared';
 import { DEVICE_SIGNAL_KEYS } from 'shared';
 import { saveBatteryReading } from '../../../battery/batteryHistory.ts';
-import {
-  cancelOvertakenSend,
-  firmwareNotice,
-  recordFirmwareResult,
-} from '../../../firmware/deviceFirmware.ts';
 import { takesOrders } from '../../../litterbox/boxOrders.ts';
 import { baseUnstableSignal } from '../../../litterbox/baseUnstableSignal.ts';
 import { scaleFaultSignal } from '../../../litterbox/scaleFaultSignal.ts';
@@ -18,10 +13,7 @@ import type { MqttMessageEvent } from '../../EventBus.ts';
 import { timestampSignal } from '../../signalBuilders.ts';
 import type {
   Device,
-  FirmwareReport,
-  FirmwareUpdatable,
   HeldCatWeight,
-  NoticeReading,
   ProviderDeps,
   StayAwakeCapable,
 } from '../../types.ts';
@@ -47,8 +39,6 @@ import {
 import type { ScaleFaultWatch } from './scaleFault.ts';
 import type { StayAwake } from './stayAwake.ts';
 
-/** Holds the update waiting for the box. This controller alone publishes it. */
-const FIRMWARE_NOTICE_TOPIC = 'cmd/firmware';
 /** A check-in this late is missed, not just slow to connect. */
 const LATE_MS = 5 * 60_000;
 
@@ -66,17 +56,11 @@ export interface MqttLitterboxOptions extends MqttBoxOptions {
  */
 export class MqttLitterboxController
   extends MqttBoxController
-  implements FirmwareUpdatable, StayAwakeCapable
+  implements StayAwakeCapable
 {
   private readonly scale: ScaleFaultWatch;
   private readonly awakeRequest: StayAwake;
   private saidAsleep = false;
-  /** What it ran at the check-in before. */
-  private build: string | undefined;
-  /** All it has run since the app began to listen. */
-  private readonly builds = new Set<string>();
-  /** Results and notices, one at a time, so the last notice is the right one. */
-  private firmwareWork: Promise<void> = Promise.resolve();
 
   constructor(
     device: Device,
@@ -93,15 +77,6 @@ export class MqttLitterboxController
     this.saidAsleep = heard?.asleep === true;
   }
 
-  protected announce(): void {
-    void this.announceFirmware();
-    super.announce();
-  }
-
-  async disconnect(): Promise<void> {
-    await Promise.all([super.disconnect(), this.firmwareWork]);
-  }
-
   getStatus(): DeviceStatus {
     if (!this.contact) return 'unknown';
     return this.isThere(this.contact) ? 'online' : 'offline';
@@ -111,24 +86,9 @@ export class MqttLitterboxController
     return Date.now() < offlineAtMs(contact);
   }
 
-  firmwareReport(): FirmwareReport | null {
-    const checkIn = this.lastCheckIn();
-    if (!checkIn) return null;
-    const { fw, project, chip, slot } = checkIn;
-    return { build: fw.toLowerCase(), project, chip, slot };
-  }
-
-  /**
-   * At each connection the box first sends a check-in that still names the send
-   * before, and a corrected one a moment later. So its last one counts only
-   * once another has come before it on this connection, or it is asleep.
-   */
-  noticeReading(): NoticeReading | null {
-    if (!this.heard || !(this.saidAsleep || this.liveCheckIns > 1)) return null;
-    const { checkIn, receivedAtMs, replayed } = this.heard;
-    const atMs =
-      checkInTimeMs(checkIn, receivedAtMs) ?? (replayed ? null : receivedAtMs);
-    return atMs === null ? null : { send: checkIn.ota_send, atMs };
+  /** Asleep, it has no more to say: its last check-in stands. */
+  protected noticeSettled(): boolean {
+    return this.saidAsleep || super.noticeSettled();
   }
 
   stayAwake(): StayAwakeDTO {
@@ -176,24 +136,6 @@ export class MqttLitterboxController
     return this.catsIn(checkIn);
   }
 
-  announceFirmware(): Promise<void> {
-    return this.queueFirmwareWork(() => this.publishNotice());
-  }
-
-  /** Never rejects: a notice that did not go out goes with the next connection. */
-  private queueFirmwareWork(work: () => Promise<void>): Promise<void> {
-    this.firmwareWork = this.firmwareWork
-      .then(work)
-      .catch((error) => this.warnOf('firmware update', error));
-    return this.firmwareWork;
-  }
-
-  /** Reads what is waiting at the last moment, so it is never out of date. */
-  private async publishNotice(): Promise<void> {
-    const notice = await firmwareNotice(this.deps.db, this.deviceId);
-    await this.hold(FIRMWARE_NOTICE_TOPIC, notice);
-  }
-
   getSignals(): DeviceSignal[] {
     const checkIn = this.lastCheckIn();
     const fault = this.scale.fault();
@@ -235,35 +177,13 @@ export class MqttLitterboxController
     this.scale.hear(heard.checkIn);
   }
 
-  protected keepCheckIn({
-    checkIn,
-    receivedAtMs,
-    replayed,
-  }: HeardCheckIn): void {
-    const sent = { atMs: checkInTimeMs(checkIn, receivedAtMs), replayed };
+  protected keepCheckIn(heard: HeardCheckIn): void {
+    const { checkIn, receivedAtMs, replayed } = heard;
     // Without a time of its own, an old check-in cannot be placed.
-    const readAtMs = sent.atMs ?? (replayed ? null : receivedAtMs);
+    const readAtMs =
+      checkInTimeMs(checkIn, receivedAtMs) ?? (replayed ? null : receivedAtMs);
     if (readAtMs !== null) void this.keepBattery(checkIn, readAtMs);
-    const now = checkIn.fw.toLowerCase();
-    const before = this.build;
-    this.build = now;
-    // One it ran before is an update undone, not a new one put on by hand.
-    const isNew = before !== undefined && !this.builds.has(now);
-    this.builds.add(now);
-    void this.queueFirmwareWork(async () => {
-      const { deviceId } = this;
-      const { db } = this.deps;
-      const ended = await recordFirmwareResult(db, deviceId, checkIn, sent);
-      const overtaken =
-        isNew &&
-        (await cancelOvertakenSend(
-          db,
-          deviceId,
-          { before, now },
-          receivedAtMs,
-        ));
-      if (ended || overtaken) await this.publishNotice();
-    });
+    super.keepCheckIn(heard);
   }
 
   private async keepBattery(checkIn: BoxCheckIn, atMs: number): Promise<void> {

@@ -9,7 +9,12 @@ const NOW = FROM + 20 * DAY;
 const history = {
   from: new Date(FROM).toISOString(),
   to: new Date(NOW).toISOString(),
-  latest: { at: new Date(NOW).toISOString(), volts: 3.9, percent: 60 },
+  latest: {
+    at: new Date(NOW).toISOString(),
+    volts: 3.9,
+    percent: 60,
+    chipTempC: null,
+  },
   daysLeft: 10,
   reservePercent: 10,
 };

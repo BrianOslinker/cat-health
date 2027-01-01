@@ -47,6 +47,7 @@ export async function saveBatteryReading(
       warm_g: checkIn.warm_g ?? null,
       cold_offset_g: checkIn.cold_offset_g ?? null,
       rate: checkIn.battery_rate ?? null,
+      chip_temp_c: checkIn.chip_temp_c ?? null,
     })
     .onConflict((conflict) => conflict.doNothing())
     .execute();
@@ -68,6 +69,7 @@ export async function getBatteryHistory(
       'visit_wakes',
       'false_wakes',
       'awake_s',
+      'chip_temp_c',
     ])
     .where('device_id', '=', deviceId)
     .where('at', '>=', nowMs - Math.max(days, PACE_DAYS) * DAY_MS)
@@ -107,8 +109,9 @@ export async function getBatteryHistory(
   };
 }
 
-const toPoint = ({ at, volts, percent }: BatteryReading) => ({
+const toPoint = ({ at, volts, percent, chip_temp_c }: BatteryReading) => ({
   at: new Date(at).toISOString(),
   volts,
   percent,
+  chipTempC: chip_temp_c,
 });

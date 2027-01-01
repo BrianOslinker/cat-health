@@ -9,6 +9,7 @@ import {
   type ActionControl,
   type DeviceSignal,
   type EntityDTO,
+  type GetBatteryHistoryResponseDTO,
   type GetDeviceResponseDTO,
   type SettingControl,
 } from 'shared';
@@ -25,6 +26,7 @@ let posted: { url?: string; data: unknown }[] = [];
 let patched: unknown[] = [];
 let repairedAt: string | null = null;
 let undone = 0;
+let battery: GetBatteryHistoryResponseDTO | null = null;
 let client: QueryClient;
 
 /** The server's list: a scale movement is in it unless it is left out. */
@@ -55,6 +57,7 @@ apiClient.defaults.adapter = (config) => {
     ['/devices', []],
     ['/devices/7/scale-repair', { repaired_at: repairedAt }],
     ['/devices/providers', []],
+    ...(battery ? ([['/devices/7/battery', battery]] as const) : []),
     ['/pets', [{ id: 1, name: 'Luna' }]],
   ]);
   return Promise.resolve({
@@ -73,6 +76,7 @@ beforeEach(() => {
   patched = [];
   repairedAt = null;
   undone = 0;
+  battery = null;
   window.localStorage.clear();
 });
 
@@ -484,6 +488,43 @@ describe('the folded sections', () => {
   it('gives a long running time in hours', async () => {
     await showBox({ entities: [entity('Uptime', 7560, 'sensor', 's')] });
     assert.ok(within(fold('Technical readings')).getByText('2.1 h'));
+  });
+
+  it('charts the temperature of a battery box below its value', async () => {
+    const now = {
+      at: '2026-12-16T09:00:00.000Z',
+      volts: 4,
+      percent: 80,
+      chipTempC: 19,
+    };
+    battery = {
+      from: '2026-12-15T09:00:00.000Z',
+      to: now.at,
+      points: [{ ...now, at: '2026-12-15T09:00:00.000Z' }, now],
+      gapMs: 10_800_000,
+      silentSince: null,
+      daysLeft: null,
+      reservePercent: 10,
+      latest: now,
+      charges: [],
+      drain: null,
+      wakes: { lastDay: null, perDay: null },
+    };
+    await showBox({
+      provider: 'mqtt',
+      entities: [entity('Chip Temperature', 19, 'sensor', '°C')],
+    });
+
+    const chart = await screen.findByRole('img', {
+      name: /^Chip temperature/,
+      hidden: true,
+    });
+    const technical = fold('Technical readings');
+    assert.ok(technical.contains(chart));
+    const value = within(technical).getByText('Chip temperature (ESP32)');
+    assert.ok(
+      value.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it('offers no corrections for a box that takes none', async () => {

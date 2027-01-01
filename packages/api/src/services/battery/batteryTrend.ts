@@ -27,6 +27,7 @@ export interface BatteryReading {
   at: number;
   volts: number;
   percent: number | null;
+  chip_temp_c: number | null;
 }
 
 /** The width each point of a chart over `spanMs` stands for. */
@@ -55,10 +56,12 @@ export function thinned(
   }
   return [...groups.values()].map((group) => {
     const percents = group.flatMap(({ percent }) => percent ?? []);
+    const temperatures = group.flatMap(({ chip_temp_c }) => chip_temp_c ?? []);
     return {
       at: Math.round(average(group.map(({ at }) => at))),
       volts: average(group.map(({ volts }) => volts)),
       percent: percents.length > 0 ? average(percents) : null,
+      chip_temp_c: temperatures.length > 0 ? average(temperatures) : null,
     };
   });
 }

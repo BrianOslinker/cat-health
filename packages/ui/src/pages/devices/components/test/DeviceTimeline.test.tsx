@@ -1,94 +1,251 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
-import { cleanup, screen } from '@testing-library/react';
+import { afterEach, describe, it } from 'node:test';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import i18n from 'i18next';
-import { createDefaultSettingsResponse } from 'shared';
+import { subDays } from 'date-fns';
+import {
+  createDefaultSettingsResponse,
+  type EventDataDTO,
+  type GetEventListItemDTO,
+} from 'shared';
 
-import { DeviceTimeline } from '../DeviceTimeline.tsx';
 import apiClient from '@/api/apiClient';
 import RegionalPreferencesProvider from '@/contexts/RegionalPreferencesProvider';
-import en from '@/locales/en.json';
-import { ensureTestI18n, renderWithProviders } from '@/test/render.tsx';
+import { isRecord } from '@/lib/utils';
+import { renderWithProviders } from '@/test/render.tsx';
+import { DeviceTimeline } from '../DeviceTimeline.tsx';
 
-let events: object[] = [];
-let client: QueryClient;
+/* The list, its filter and the popup's neighbours together, over a mock server
+   that applies the query the way `GET /events` documents it. */
 
-/* Installed for the life of the process, so no request reaches the network. */
+const queryClients: QueryClient[] = [];
+let stored: GetEventListItemDTO[] = [];
+
+function listEvents(params: Record<string, unknown>): GetEventListItemDTO[] {
+  const { startTime, endTime, eventType, order, limit } = params;
+  const newestFirst = stored
+    .filter(
+      (e) =>
+        (typeof startTime !== 'string' || e.timestamp >= startTime) &&
+        (typeof endTime !== 'string' || e.timestamp <= endTime) &&
+        (eventType === undefined || e.data.type === eventType) &&
+        (params.needs_attention !== true || e.attention.length > 0),
+    )
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  const ordered = order === 'asc' ? newestFirst.reverse() : newestFirst;
+  return ordered.slice(0, typeof limit === 'number' ? limit : 100);
+}
+
+function answer(url: string, params: unknown): unknown {
+  if (url.endsWith('/settings')) return createDefaultSettingsResponse();
+  if (url.endsWith('/events/first')) {
+    const found = listEvents({ ...(isRecord(params) && params), limit: 1 });
+    return { timestamp: found[0]?.timestamp ?? null };
+  }
+  if (!url.endsWith('/events') && !/\/events\/\d+$/.test(url)) return [];
+  const detail = /\/events\/(\d+)$/.exec(url);
+  if (detail) {
+    const event = stored.find((e) => e.id === Number(detail[1]));
+    return { ...event, raw_data: null, children: [] };
+  }
+  const data = listEvents(isRecord(params) ? params : {});
+  return { data, total: data.length, limit: 100, offset: 0 };
+}
+
+/* Installed for the life of the process — see LogFoodSheet's test for why a
+   restore mid-run lets a late refetch escape to the network. */
 apiClient.defaults.adapter = async (config) => ({
-  data:
-    config.url === '/events'
-      ? { data: events, total: events.length }
-      : config.url === '/settings'
-        ? createDefaultSettingsResponse()
-        : [],
+  data: answer(config.url ?? '', config.params),
   status: 200,
-  statusText: '',
+  statusText: 'OK',
   headers: {},
   config,
 });
 
-let nextId = 1;
-
-/** A record at some minutes past noon, newest first as the server lists them. */
-const record = (minute: number, data: object) => ({
-  id: nextId++,
-  parent_event_id: null,
-  pet_id: null,
-  caused_by: 'unknown',
-  attributed_by: null,
-  device_id: 7,
-  timestamp: new Date(2026, 11, 24, 12, minute).toISOString(),
-  timestamp_precision: null,
-  recorded_at: null,
-  human_reviewed: false,
-  note: null,
-  note_updated_at: null,
-  raw_data: null,
-  data: {
-    type: 'litterbox_use',
-    elimination_type: 'no_elimination',
-    duration: 8,
-    sample_rate_hz: 10,
-    segments: null,
-    ...data,
-  },
-});
-const movement = (minute: number) => record(minute, { below_cat_weight: true });
-const pee = (minute: number) =>
-  record(minute, { elimination_type: 'urination', elimination_weight: 41 });
-
-beforeEach(() => {
-  events = [];
-});
-
 afterEach(() => {
   cleanup();
-  client.clear();
+  for (const client of queryClients.splice(0)) client.clear();
 });
 
-async function showTimeline() {
-  await ensureTestI18n();
-  i18n.addResourceBundle('en', 'translation', en, true, true);
-  client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
-  client.setQueryData(['settings'], createDefaultSettingsResponse());
-  await renderWithProviders(
-    <QueryClientProvider client={client}>
-      <RegionalPreferencesProvider>
-        <DeviceTimeline deviceId={7} />
-      </RegionalPreferencesProvider>
-    </QueryClientProvider>,
-    { router: {} },
+const VISIT: EventDataDTO = {
+  type: 'litterbox_use',
+  elimination_type: 'urination',
+  duration: 40,
+};
+const SCOOP: EventDataDTO = {
+  type: 'litterbox_maintenance',
+  maintenance_type: 'scoop',
+};
+
+interface Seed {
+  daysAgo: number;
+  /** Told apart in the popup by its note. */
+  note: string;
+  data?: EventDataDTO;
+  needsAttention?: boolean;
+}
+
+function store(...seeds: Seed[]) {
+  stored = seeds.map(
+    ({ daysAgo, note, data = VISIT, needsAttention = false }, i) => ({
+      id: i + 1,
+      parent_event_id: null,
+      pet_id: null,
+      caused_by: 'unknown',
+      attributed_by: null,
+      device_id: 7,
+      timestamp: subDays(new Date(), daysAgo).toISOString(),
+      timestamp_precision: null,
+      recorded_at: null,
+      data,
+      human_reviewed: !needsAttention,
+      attention: needsAttention ? ['pet_unknown'] : [],
+      note,
+      note_updated_at: null,
+    }),
   );
 }
 
-describe("a box's history", () => {
-  it('folds scale movements that follow each other', async () => {
-    events = [movement(50), movement(40), pee(30), movement(20), movement(10)];
-    await showTimeline();
+async function renderTimeline(type: 'litterbox' | 'water_fountain') {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  });
+  queryClients.push(client);
+  await renderWithProviders(
+    <QueryClientProvider client={client}>
+      <RegionalPreferencesProvider>
+        <DeviceTimeline device={{ id: 7, type }} />
+      </RegionalPreferencesProvider>
+    </QueryClientProvider>,
+  );
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+const row = (text: RegExp) => screen.findByText(text, { selector: 'li *' });
+const earlier = () => screen.getByRole('button', { name: 'Earlier event' });
+const isDisabled = (el: HTMLElement) => el.hasAttribute('disabled');
+
+/** The note on the page in front; the neighbours waiting beside it are hidden. */
+async function assertShows(note: string) {
+  await waitFor(() =>
+    assert.ok(
+      screen
+        .getAllByText(note)
+        .some((el) => el.closest('[role="dialog"] [aria-hidden]') === null),
+    ),
+  );
+}
+
+async function stepEarlier(user: User) {
+  await waitFor(() => assert.equal(isDisabled(earlier()), false));
+  await user.click(earlier());
+}
+
+async function openFilter(user: User) {
+  await user.click(screen.getByRole('button', { name: 'Filter' }));
+  return screen.findByRole('dialog', { name: 'Filter' });
+}
+
+describe('DeviceTimeline', () => {
+  it('goes from one event to the next across days with nothing in them', async () => {
+    const user = userEvent.setup();
+    store(
+      { daysAgo: 0, note: 'today' },
+      { daysAgo: 4, note: 'four days back' },
+      { daysAgo: 60, note: 'two months back' },
+    );
+    await renderTimeline('litterbox');
+    await user.click(await row(/^Pee$/));
+    await assertShows('today');
+
+    await stepEarlier(user);
+    await assertShows('four days back');
+    await stepEarlier(user);
+    await assertShows('two months back');
+    await waitFor(() => assert.equal(isDisabled(earlier()), true));
+  });
+
+  it('answers to the arrow keys', async () => {
+    const user = userEvent.setup();
+    store({ daysAgo: 0, note: 'today' }, { daysAgo: 1, note: 'yesterday' });
+    await renderTimeline('litterbox');
+    await user.click(await row(/^Pee$/));
+    await waitFor(() => assert.equal(isDisabled(earlier()), false));
+
+    await user.keyboard('{ArrowLeft}');
+    await assertShows('yesterday');
+    await user.keyboard('{ArrowRight}');
+    await assertShows('today');
+  });
+
+  it('skips what the filter leaves out', async () => {
+    const user = userEvent.setup();
+    store(
+      { daysAgo: 0, note: 'open today', needsAttention: true },
+      { daysAgo: 1, note: 'settled' },
+      { daysAgo: 2, note: 'open before', needsAttention: true },
+    );
+    await renderTimeline('litterbox');
+    const filter = await openFilter(user);
+    await user.click(
+      within(filter).getByRole('switch', { name: 'Needs attention' }),
+    );
+    await user.keyboard('{Escape}');
+    await user.click(await row(/^Pee$/));
+
+    await stepEarlier(user);
+    await assertShows('open before');
+  });
+
+  it('narrows the day to one kind of event', async () => {
+    const user = userEvent.setup();
+    store(
+      { daysAgo: 0, note: 'visit' },
+      { daysAgo: 0, note: 'scoop', data: SCOOP },
+    );
+    await renderTimeline('litterbox');
+    await row(/Scoop/);
+
+    const filter = await openFilter(user);
+    await user.click(
+      within(filter).getByRole('radio', { name: 'Litter box visit' }),
+    );
+    await user.keyboard('{Escape}');
+
+    await row(/^Pee$/);
+    assert.equal(screen.queryByText(/Scoop/), null);
+  });
+
+  it('offers no kinds where the device records only one', async () => {
+    const user = userEvent.setup();
+    store();
+    await renderTimeline('water_fountain');
+
+    const filter = await openFilter(user);
+
+    assert.ok(within(filter).getByRole('switch', { name: 'Needs attention' }));
+    assert.equal(within(filter).queryByRole('radio'), null);
+  });
+});
+
+const NOTHING_LEFT: EventDataDTO = {
+  type: 'litterbox_use',
+  elimination_type: 'no_elimination',
+  duration: 8,
+};
+const MOVEMENT: EventDataDTO = { ...NOTHING_LEFT, below_cat_weight: true };
+const PEE: EventDataDTO = { ...VISIT, elimination_weight: 41 };
+
+/** One day's records, whose order does not matter to the test. */
+const storeDay = (...records: EventDataDTO[]) =>
+  store(...records.map((data, i) => ({ daysAgo: 0, note: `${i}`, data })));
+
+describe("a box's scale movements", () => {
+  it('fold when they follow each other', async () => {
+    storeDay(MOVEMENT, MOVEMENT, PEE, MOVEMENT, MOVEMENT);
+    await renderTimeline('litterbox');
     const groups = await screen.findAllByRole('button', {
       name: '2 movements',
     });
@@ -97,10 +254,10 @@ describe("a box's history", () => {
     assert.ok(screen.getByText('41 g'));
   });
 
-  it('opens and closes a fold', async () => {
+  it('open and close as one', async () => {
     const user = userEvent.setup();
-    events = [movement(50), movement(40), movement(30)];
-    await showTimeline();
+    storeDay(MOVEMENT, MOVEMENT, MOVEMENT);
+    await renderTimeline('litterbox');
     const group = await screen.findByRole('button', { name: '3 movements' });
     assert.equal(group.getAttribute('aria-expanded'), 'false');
 
@@ -113,16 +270,16 @@ describe("a box's history", () => {
     assert.equal(screen.queryByText('Scale movement'), null);
   });
 
-  it('leaves a single movement as it is', async () => {
-    events = [movement(50), pee(30)];
-    await showTimeline();
+  it('stay as they are when alone', async () => {
+    storeDay(MOVEMENT, PEE);
+    await renderTimeline('litterbox');
     assert.ok(await screen.findByText('Scale movement'));
     assert.equal(screen.queryByRole('button', { name: /movement/ }), null);
   });
 
-  it('never folds a visit without a cat', async () => {
-    events = [record(50, {}), record(40, {})];
-    await showTimeline();
+  it('never take in a visit without a cat', async () => {
+    storeDay(NOTHING_LEFT, NOTHING_LEFT);
+    await renderTimeline('litterbox');
     await screen.findAllByRole('listitem');
     assert.equal(screen.queryByRole('button', { name: /movement/ }), null);
   });

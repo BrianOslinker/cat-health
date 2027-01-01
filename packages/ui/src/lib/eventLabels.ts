@@ -11,7 +11,7 @@ import type { TranslationKey } from '@/lib/translationKey';
  * The name of each kind of event. Keyed by the full `EventType` union, so a new
  * event type without a title fails the build instead of rendering the key.
  */
-const EVENT_TITLE_KEYS: Record<EventType, TranslationKey> = {
+export const EVENT_TITLE_KEYS: Record<EventType, TranslationKey> = {
   weight_measurement: 'event_details.title_weight_measurement',
   water_intake: 'event_details.title_water_intake',
   litterbox_use: 'event_details.title_litterbox_use',

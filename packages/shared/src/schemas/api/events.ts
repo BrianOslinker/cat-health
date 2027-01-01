@@ -1,6 +1,7 @@
 import { Type, type Static } from '@fastify/type-provider-typebox';
 import { TimestampPrecisionSchema } from '../../eventTime.ts';
 import { getPaginatedResponseSchema } from './common.ts';
+import { literalUnion } from '../runtimeSchema.ts';
 import { ATTACHMENTS_PER_EVENT, NewAttachmentSchema } from './media.ts';
 import {
   EventDataSchema,
@@ -84,6 +85,19 @@ export type EventAttributionSourceDTO = Static<
   typeof EventAttributionSourceSchema
 >;
 
+/**
+ * What a person can still have to settle about an event. The API decides which
+ * apply, and each one goes away on its own answer.
+ */
+export const ATTENTION_REASONS = [
+  /** No pet was found. */
+  'pet_unknown',
+  /** The pet is a guess nobody confirmed. */
+  'pet_unconfirmed',
+] as const;
+export const AttentionReasonSchema = literalUnion(ATTENTION_REASONS);
+export type AttentionReasonDTO = Static<typeof AttentionReasonSchema>;
+
 const GetEventFieldsSchema = Type.Object({
   id: Type.Number(),
   parent_event_id: Type.Union([Type.Number(), Type.Null()]),
@@ -100,6 +114,8 @@ const GetEventFieldsSchema = Type.Object({
   raw_data: Type.Union([Type.Null(), Type.Array(Type.Number())]),
   /** A person checked the whole event or entered it; see `eventCheckState`. */
   human_reviewed: Type.Boolean(),
+  /** What a person still has to settle; empty when nothing. */
+  attention: Type.Array(AttentionReasonSchema),
   /**
    * The owner's free-text note, or null. The one field on an event surface
    * that is neither measured nor guessed, so it is edited in place rather
@@ -150,6 +166,7 @@ export const PostEventRequestSchema = Type.Intersect([
     'raw_data',
     'caused_by',
     'attributed_by',
+    'attention',
     'note',
     'note_updated_at',
   ]),
@@ -205,26 +222,47 @@ export const PatchEventRequestSchema = Type.Object({
 });
 export type PatchEventRequestDTO = Static<typeof PatchEventRequestSchema>;
 
-export const GetEventsQuerySchema = Type.Object({
+/** Which events, whether a page of them is wanted or only the first. */
+const eventFilters = {
   pet_id: Type.Optional(Type.Number()),
-  /** `unknown` is the "needs a human" queue. */
   caused_by: Type.Optional(EventCauseSchema),
   attributed_by: Type.Optional(EventAttributionSourceSchema),
   device_id: Type.Optional(Type.Number()),
   startTime: Type.Optional(Type.String({ format: 'date-time' })), // ISO 8601 format
   endTime: Type.Optional(Type.String({ format: 'date-time' })),
-  limit: Type.Optional(Type.Number({ minimum: 1, maximum: 5000 })),
-  offset: Type.Optional(Type.Number({ minimum: 0 })),
   includeChildren: Type.Optional(Type.Boolean()),
   human_reviewed: Type.Optional(Type.Boolean()),
   /** Whether the pet is known: positively identified or reviewed by a person. */
   pet_confirmed: Type.Optional(Type.Boolean()),
   /** What `isScaleMovement` says: true for those alone, false for the rest. */
   scale_movement: Type.Optional(Type.Boolean()),
+  /** Whether an attention reason applies. With `pet_id`, unnamed events count as that pet's. */
+  needs_attention: Type.Optional(Type.Boolean()),
   /** Filters on `data.type` — e.g. `food_intake` for the log flow's recents. */
   eventType: Type.Optional(EventTypeSchema),
+};
+
+export const GetEventsQuerySchema = Type.Object({
+  ...eventFilters,
+  limit: Type.Optional(Type.Number({ minimum: 1, maximum: 5000 })),
+  offset: Type.Optional(Type.Number({ minimum: 0 })),
 });
 export type GetEventsQueryDTO = Static<typeof GetEventsQuerySchema>;
+
+export const GetFirstEventQuerySchema = Type.Object({
+  ...eventFilters,
+  /** `asc` finds the oldest match, `desc` the newest. */
+  order: literalUnion(['asc', 'desc']),
+});
+export type GetFirstEventQueryDTO = Static<typeof GetFirstEventQuerySchema>;
+
+export const GetFirstEventResponseSchema = Type.Object({
+  /** Null when nothing matches. */
+  timestamp: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+});
+export type GetFirstEventResponseDTO = Static<
+  typeof GetFirstEventResponseSchema
+>;
 
 export const GetEventsResponseSchema =
   getPaginatedResponseSchema(GetEventsSchema);

@@ -66,18 +66,20 @@ export const boxColor = ({ tone }: WeighBox) =>
   tone === null ? 'var(--color-text-muted)' : BOX_COLORS[tone];
 
 /**
- * The middle weight of a day, and the box it is from: null when it lies between
- * the weights of two boxes. An empty day has none.
+ * The middle weight of a day, when it was taken, and the box it is from: halfway
+ * in time between two weigh-ins, and null when those are of two boxes. An empty
+ * day has none.
  */
 export function middleOf(
   weighIns: readonly WeighInDTO[],
-): { grams: number; box: string | null } | null {
+): { at: number; grams: number; box: string | null } | null {
   const sorted = [...weighIns].sort((a, b) => a.weight_g - b.weight_g);
   const middle = (sorted.length - 1) / 2;
   const low = sorted.at(Math.floor(middle));
   const high = sorted.at(Math.ceil(middle));
   if (!low || !high) return null;
   return {
+    at: (Date.parse(low.timestamp) + Date.parse(high.timestamp)) / 2,
     grams: (low.weight_g + high.weight_g) / 2,
     box: boxKey(low) === boxKey(high) ? boxKey(low) : null,
   };

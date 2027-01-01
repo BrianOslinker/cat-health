@@ -8,6 +8,7 @@ import {
   type BoxOrdersDTO,
   type DeviceSignal,
   type EntityDTO,
+  type GetDeviceFirmwareResponseDTO,
   type GetDeviceResponseDTO,
 } from 'shared';
 
@@ -49,6 +50,22 @@ const FAULT = {
   icon: 'scale',
   category: 'primary',
 } as DeviceSignal;
+
+const UPDATES: GetDeviceFirmwareResponseDTO = {
+  running: '0a1b2c3d',
+  files: [],
+  sends: [
+    {
+      id: 'aaaa0001',
+      build: '7be20312',
+      state: 'waiting',
+      reason: null,
+      sentAt: '2026-12-16T09:00:00.000Z',
+      finishedAt: null,
+      unseen: false,
+    },
+  ],
+};
 
 const reading = (
   name: string,
@@ -99,11 +116,13 @@ const box = (more: Partial<GetDeviceResponseDTO> = {}): GetDeviceResponseDTO =>
 describe('a litter box that stays connected over MQTT', () => {
   let orders: BoxOrdersDTO;
   let requested: string[];
+  let device: GetDeviceResponseDTO;
   let client: QueryClient;
 
   beforeEach(() => {
     orders = ONLINE;
     requested = [];
+    device = box();
     client = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { gcTime: 0 } },
     });
@@ -115,6 +134,8 @@ describe('a litter box that stays connected over MQTT', () => {
         ['/events', { data: [], total: 0 }],
         ['/devices/7/scale-repair', { repaired_at: null }],
         ['/devices/7/box-orders', orders],
+        ['/devices/7', device],
+        ['/devices/7/firmware', UPDATES],
         [
           '/devices/providers',
           [
@@ -187,6 +208,27 @@ describe('a litter box that stays connected over MQTT', () => {
       assert.ok(screen.getByText(/weighed 80 g less than the stored weight/));
     });
 
+    it('still asks with the automatic updates on, as they wait for the next clean or refill', async () => {
+      const current = {
+        ...ONLINE.current,
+        measured_box_g: 1420,
+        auto_box_weight: true,
+        auto_full_litter: true,
+      };
+      orders = { ...ONLINE, current };
+      const litter = {
+        key: 'litter_remaining',
+        label_key: 'devices.signals.litter_remaining',
+        value: { kind: 'number', value: 4.8, unit: 'kg', decimals: 1 },
+        display: { kind: 'none' },
+        icon: 'litter',
+        category: 'primary',
+      } as DeviceSignal;
+      await showPage(box({ signals: [litter] }));
+      assert.ok(screen.getByText(/weighed 80 g less than the stored weight/));
+      assert.ok(screen.getByText(/400 g more litter than your full weight/));
+    });
+
     it('does not ask again while the new weight is on its way', async () => {
       const current = { ...ONLINE.current, measured_box_g: 1420 };
       const values = { box_g: 1420 };
@@ -229,7 +271,7 @@ describe('a litter box that stays connected over MQTT', () => {
     const showSettings = async () => {
       await show(
         <DeviceSettingsTab
-          device={box()}
+          device={device}
           onDirtyChange={() => {}}
           onAddCamera={() => {}}
         />,
@@ -246,7 +288,30 @@ describe('a litter box that stays connected over MQTT', () => {
       assert.ok(screen.getByText('Scale setup'));
       assert.equal(screen.queryByText(/Stay awake/), null);
       assert.deepEqual(asked('stay-awake'), []);
-      assert.deepEqual(asked('firmware'), []);
+    });
+
+    it('shows the firmware card on its settings', async () => {
+      await showSettings();
+      assert.ok(
+        screen.getByRole('button', {
+          name: 'Upload firmware file',
+          hidden: true,
+        }),
+      );
+    });
+
+    it('says it collects an update once it is idle', async () => {
+      await showSettings();
+      screen.getByText(
+        'The box will collect it once nobody is in it and it has been still for 10 seconds.',
+      );
+      assert.equal(screen.queryByText(/awake/i), null);
+    });
+
+    it('says an offline one collects it when it next checks in', async () => {
+      device = box({ status: 'offline' });
+      await showSettings();
+      screen.getByText('The box will collect it when it next checks in.');
     });
 
     it('can be changed while it is online, and its pages opened', async () => {

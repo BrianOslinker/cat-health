@@ -24,4 +24,6 @@ export interface BatteryReadingTable {
   cold_offset_g: number | null;
   /** The fuel gauge's own % an hour, above zero while charging. */
   rate: number | null;
+  /** The chip's own reading in °C, taken as the box wakes. */
+  chip_temp_c: number | null;
 }

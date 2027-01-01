@@ -142,7 +142,7 @@ const DeviceSettingsTab: React.FC<DeviceSettingsTabProps> = ({
         <SleepingBoxSetup deviceId={device.id} />
       )}
       {isConnected && <ConnectedBoxSetup deviceId={device.id} />}
-      {!isConnected && capabilities?.supports_firmware && (
+      {kind !== 'direct' && capabilities?.supports_firmware && (
         <DeviceFirmwareCard deviceId={device.id} />
       )}
       <section>

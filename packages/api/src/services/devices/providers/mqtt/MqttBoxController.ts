@@ -16,6 +16,11 @@ import {
 } from 'shared';
 import type { BoxOrderKind } from '../../../../database/types/BoxOrderTable.ts';
 import {
+  cancelOvertakenSend,
+  firmwareNotice,
+  recordFirmwareResult,
+} from '../../../firmware/deviceFirmware.ts';
+import {
   boxLevelSignals,
   capacity,
   type BoxLevels,
@@ -44,11 +49,15 @@ import type {
   CatWeightHolder,
   Device,
   DeviceController,
+  FirmwareReport,
+  FirmwareUpdatable,
   HeldCatWeight,
   MqttTransport,
+  NoticeReading,
   ProviderDeps,
 } from '../../types.ts';
 import {
+  checkInTimeMs,
   contactFrom,
   contactFromVisit,
   offlineAtMs,
@@ -75,6 +84,8 @@ const ORDER_TOPICS: Record<BoxOrderKind, string> = {
   settings: 'cmd/settings',
   clean: 'cmd/clean',
 };
+/** Holds the update waiting for the box. This controller alone publishes it. */
+const FIRMWARE_NOTICE_TOPIC = 'cmd/firmware';
 /** How long the broker may take to confirm a notice. */
 const NOTICE_WAIT_MS = 2_000;
 /** The interval a box is judged by until its check-in names its own. */
@@ -107,11 +118,15 @@ export type BoxReading = [
 
 /**
  * What every litter box on a broker has in common: check-ins, visit records,
- * live readings, and the settings and cleans the app asks of it. When a box
- * counts as online is for each kind to say.
+ * live readings, firmware updates, and the settings and cleans the app asks of
+ * it. When a box counts as online is for each kind to say.
  */
 export abstract class MqttBoxController
-  implements DeviceController, BoxOrdersCapable, CatWeightHolder
+  implements
+    DeviceController,
+    BoxOrdersCapable,
+    CatWeightHolder,
+    FirmwareUpdatable
 {
   readonly deviceId: number;
   protected readonly deps: ProviderDeps;
@@ -140,6 +155,12 @@ export abstract class MqttBoxController
   private unreadable = false;
   /** Answers and orders, one at a time, so the last message is the right one. */
   private orderWork: Promise<void> = Promise.resolve();
+  /** What it ran at the check-in before. */
+  private build: string | undefined;
+  /** All it has run since the app began to listen. */
+  private readonly builds = new Set<string>();
+  /** Results and notices, one at a time, so the last notice is the right one. */
+  private firmwareWork: Promise<void> = Promise.resolve();
   protected readonly stopped = new AbortController();
   private stopAnnouncing: () => void = () => {};
 
@@ -187,6 +208,7 @@ export abstract class MqttBoxController
 
   /** Has the broker hold what waits for the box, at each connection to it. */
   protected announce(): void {
+    void this.announceFirmware();
     void this.announceBoxOrders();
   }
 
@@ -200,11 +222,54 @@ export abstract class MqttBoxController
     this.deps.presence.reportOffline(this.deviceId, {
       lastActivityMs: this.contact?.atMs ?? this.storedContactMs,
     });
-    await this.orderWork;
+    await Promise.all([this.orderWork, this.firmwareWork]);
   }
 
   lastCheckIn(): BoxCheckIn | null {
     return this.heard?.checkIn ?? null;
+  }
+
+  firmwareReport(): FirmwareReport | null {
+    const checkIn = this.lastCheckIn();
+    if (!checkIn) return null;
+    const { fw, project, chip, slot } = checkIn;
+    return { build: fw.toLowerCase(), project, chip, slot };
+  }
+
+  /**
+   * At each connection the box first sends a check-in that still names the send
+   * before, and a corrected one a moment later. So its last one counts only
+   * once `noticeSettled` says it is not that first one.
+   */
+  noticeReading(): NoticeReading | null {
+    if (!this.heard || !this.noticeSettled()) return null;
+    const { checkIn, receivedAtMs, replayed } = this.heard;
+    const atMs =
+      checkInTimeMs(checkIn, receivedAtMs) ?? (replayed ? null : receivedAtMs);
+    return atMs === null ? null : { send: checkIn.ota_send, atMs };
+  }
+
+  /** Whether another check-in has come before the last on this connection. */
+  protected noticeSettled(): boolean {
+    return this.liveCheckIns > 1;
+  }
+
+  announceFirmware(): Promise<void> {
+    return this.queueFirmwareWork(() => this.publishNotice());
+  }
+
+  /** Never rejects: a notice that did not go out goes with the next connection. */
+  private queueFirmwareWork(work: () => Promise<void>): Promise<void> {
+    this.firmwareWork = this.firmwareWork
+      .then(work)
+      .catch((error) => this.warnOf('firmware update', error));
+    return this.firmwareWork;
+  }
+
+  /** Reads what is waiting at the last moment, so it is never out of date. */
+  private async publishNotice(): Promise<void> {
+    const notice = await firmwareNotice(this.deps.db, this.deviceId);
+    await this.hold(FIRMWARE_NOTICE_TOPIC, notice);
   }
 
   protected webPage(): string | null {
@@ -420,8 +485,34 @@ export abstract class MqttBoxController
     if (!replayed) this.awake = true;
   }
 
-  /** What a kind of box stores of its check-ins. */
-  protected abstract keepCheckIn(heard: HeardCheckIn): void;
+  /** What is stored of a check-in: here, what it says of firmware. */
+  protected keepCheckIn({
+    checkIn,
+    receivedAtMs,
+    replayed,
+  }: HeardCheckIn): void {
+    const sent = { atMs: checkInTimeMs(checkIn, receivedAtMs), replayed };
+    const now = checkIn.fw.toLowerCase();
+    const before = this.build;
+    this.build = now;
+    // One it ran before is an update undone, not a new one put on by hand.
+    const isNew = before !== undefined && !this.builds.has(now);
+    this.builds.add(now);
+    void this.queueFirmwareWork(async () => {
+      const { deviceId } = this;
+      const { db } = this.deps;
+      const ended = await recordFirmwareResult(db, deviceId, checkIn, sent);
+      const overtaken =
+        isNew &&
+        (await cancelOvertakenSend(
+          db,
+          deviceId,
+          { before, now },
+          receivedAtMs,
+        ));
+      if (ended || overtaken) await this.publishNotice();
+    });
+  }
 
   private handleVisitRecord(event: MqttMessageEvent): void {
     const decoded = decodeLitterboxVisitFrame(event.payload);

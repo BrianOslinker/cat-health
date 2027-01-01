@@ -82,8 +82,6 @@ function useWeights(device: GetDeviceResponseDTO, readings: DeviceEntities) {
       measuredG: box ? numberOr(readingNamed(readings, MEASURED_BOX)) : null,
       boxG: numberOr(box?.value),
       fullKg: numberOr(full?.value),
-      autoBoxWeight: false,
-      autoFullLitter: false,
       isSaving: apply.isPending,
       failure: apply.error
         ? deviceWriteErrorMessage(
@@ -110,9 +108,6 @@ function useWeights(device: GetDeviceResponseDTO, readings: DeviceEntities) {
     measuredG: current?.measured_box_g ?? null,
     boxG: coming.box_g ?? current?.box_g ?? null,
     fullKg: coming.litter_full_kg ?? current?.litter_full_kg ?? null,
-    autoBoxWeight: coming.auto_box_weight ?? current?.auto_box_weight === true,
-    autoFullLitter:
-      coming.auto_full_litter ?? current?.auto_full_litter === true,
     isSaving: change.isPending,
     failure: change.error
       ? apiErrorMessage(change.error, t('box_orders.save_error'))
@@ -157,17 +152,14 @@ export const WeightReminders: React.FC<WeightRemindersProps> = ({
     </Button>
   );
 
-  const changeG = weights.autoBoxWeight
-    ? null
-    : emptyBoxChange(measuredG, boxG, dismissed.at('empty_box'));
+  // Asked with the automatic updates on too: they act only at the next clean or refill.
+  const changeG = emptyBoxChange(measuredG, boxG, dismissed.at('empty_box'));
   const litterG = litterKg === null ? null : Math.round(litterKg * 1000);
-  const overG = weights.autoFullLitter
-    ? null
-    : litterOverFull(
-        litterG,
-        fullKg === null ? null : Math.round(fullKg * 1000),
-        dismissed.at('full_litter'),
-      );
+  const overG = litterOverFull(
+    litterG,
+    fullKg === null ? null : Math.round(fullKg * 1000),
+    dismissed.at('full_litter'),
+  );
   const newFullKg =
     litterKg === null
       ? 0

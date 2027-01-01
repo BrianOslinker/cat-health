@@ -204,30 +204,6 @@ export async function runProcedureStep(
   return data;
 }
 
-/** The most the API gives at once; a loose scale can record hundreds in a day. */
-const DEVICE_EVENTS_MAX = 5000;
-
-export async function getDeviceEvents(
-  deviceId: number,
-  startTime?: string,
-  endTime?: string,
-) {
-  const params: Record<string, unknown> = {
-    device_id: deviceId,
-    limit: DEVICE_EVENTS_MAX,
-  };
-  if (startTime) {
-    params.startTime = startTime;
-  }
-  if (endTime) {
-    params.endTime = endTime;
-  }
-  const { data } = await apiClient.get<GetEventsResponseDTO>('/events', {
-    params,
-  });
-  return data;
-}
-
 /** A box's visits, without the records of its scale moving. */
 export async function getDeviceVisits(
   deviceId: number,

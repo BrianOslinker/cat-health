@@ -931,6 +931,7 @@ describe('battery litter box over MQTT', () => {
         cold_offset_g: null,
         battery_pct: 78.43,
         battery_rate: -0.2,
+        chip_temp_c: 19.3,
       };
       await say(`${NODE}/stats`, checkIn({ at, ...wakes }));
       await say(`${NODE}/stats`, checkIn({ at, ...wakes }), true);
@@ -955,11 +956,14 @@ describe('battery litter box over MQTT', () => {
           warm_g: 5118.2,
           cold_offset_g: null,
           rate: -0.2,
+          chip_temp_c: 19.3,
         },
       );
       assert.equal(second.volts, 3.9);
       // Firmware before 24 December 2026 sends no rate.
       assert.equal(second.rate, null);
+      // Nor before 30 December 2026 a temperature.
+      assert.equal(second.chip_temp_c, null);
     });
 
     it('keeps nothing without a battery, or without a time to place it', async () => {
@@ -1044,6 +1048,7 @@ describe('battery litter box over MQTT', () => {
             visit_wakes: 3 * day,
             false_wakes: day,
             awake_s: 600 * day,
+            chip_temp_c: day < 20 ? null : 19.3,
           })),
         )
         .execute();
@@ -1062,6 +1067,11 @@ describe('battery litter box over MQTT', () => {
       assert.equal(week.points.length, 7);
       assert.equal(week.from, week.points[0].at);
       assert.equal(week.points.at(-1)?.percent, 60);
+      assert.deepEqual(
+        week.points.slice(-2).map(({ chipTempC }) => chipTempC),
+        [null, 19.3],
+      );
+      assert.equal(week.latest?.chipTempC, 19.3);
       // 50 % above the reserve, at 2 % a day.
       assert.equal(Math.round(week.daysLeft ?? 0), 25);
       assert.equal(week.drain?.percentPerDay.toFixed(1), '2.0');

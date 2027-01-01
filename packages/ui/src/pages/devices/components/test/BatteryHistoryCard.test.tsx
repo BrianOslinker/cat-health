@@ -18,14 +18,29 @@ const history = (
   from: '2026-12-01T10:00:00.000Z',
   to: '2026-12-21T10:00:00.000Z',
   points: [
-    { at: '2026-12-01T10:00:00.000Z', volts: 4.1, percent: 95.04 },
-    { at: '2026-12-21T10:00:00.000Z', volts: 3.85, percent: 61 },
+    {
+      at: '2026-12-01T10:00:00.000Z',
+      volts: 4.1,
+      percent: 95.04,
+      chipTempC: null,
+    },
+    {
+      at: '2026-12-21T10:00:00.000Z',
+      volts: 3.85,
+      percent: 61,
+      chipTempC: null,
+    },
   ],
   gapMs: 10_800_000,
   silentSince: null,
   daysLeft: 35.9,
   reservePercent: 10,
-  latest: { at: '2026-12-21T10:00:00.000Z', volts: 3.85, percent: 61 },
+  latest: {
+    at: '2026-12-21T10:00:00.000Z',
+    volts: 3.85,
+    percent: 61,
+    chipTempC: null,
+  },
   charges: [],
   drain: { percentPerDay: 1.42, rough: false },
   wakes: {
@@ -181,7 +196,12 @@ describe('BatteryHistoryCard', () => {
   });
 
   it('gives no time for a battery that is due, silent or without a gauge', async () => {
-    const latest = { at: '2026-12-21T10:00:00.000Z', volts: 3.4, percent: 9.6 };
+    const latest = {
+      at: '2026-12-21T10:00:00.000Z',
+      volts: 3.4,
+      percent: 9.6,
+      chipTempC: null,
+    };
     const cases = [
       { latest },
       { daysLeft: 0.2 },
@@ -200,7 +220,12 @@ describe('BatteryHistoryCard', () => {
     show(
       history({
         daysLeft: null,
-        latest: { at: '2026-12-21T10:00:00.000Z', volts: 3.4, percent: 9.6 },
+        latest: {
+          at: '2026-12-21T10:00:00.000Z',
+          volts: 3.4,
+          percent: 9.6,
+          chipTempC: null,
+        },
       }),
     );
 
@@ -213,7 +238,12 @@ describe('BatteryHistoryCard', () => {
       history({
         daysLeft: null,
         silentSince: '2026-12-10T10:00:00.000Z',
-        latest: { at: '2026-12-10T10:00:00.000Z', volts: 3.3, percent: 3 },
+        latest: {
+          at: '2026-12-10T10:00:00.000Z',
+          volts: 3.3,
+          percent: 3,
+          chipTempC: null,
+        },
       }),
     );
     await screen.findByText(/^Charge it now\. No reading since .*Dec/);
@@ -223,7 +253,12 @@ describe('BatteryHistoryCard', () => {
     show(
       history({
         daysLeft: null,
-        latest: { at: '2026-12-21T10:00:00.000Z', volts: 3.5, percent: 10.04 },
+        latest: {
+          at: '2026-12-21T10:00:00.000Z',
+          volts: 3.5,
+          percent: 10.04,
+          chipTempC: null,
+        },
       }),
     );
     await screen.findByText('Charge it now');
@@ -261,7 +296,12 @@ describe('BatteryHistoryCard', () => {
         points: [],
         silentSince: '2026-12-01T10:00:00.000Z',
         daysLeft: null,
-        latest: { at: '2026-12-01T10:00:00.000Z', volts: 3.5, percent: 8 },
+        latest: {
+          at: '2026-12-01T10:00:00.000Z',
+          volts: 3.5,
+          percent: 8,
+          chipTempC: null,
+        },
       }),
     );
 

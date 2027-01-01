@@ -5,7 +5,12 @@ import type {
   MockEntityType,
   MockState,
 } from '../../../test/helpers/mockEspHomeDevice.ts';
-import { batteryAt, WAKE_TOTALS, wakeTotalsAt } from './household.ts';
+import {
+  batteryAt,
+  chipTemperatureAt,
+  WAKE_TOTALS,
+  wakeTotalsAt,
+} from './household.ts';
 import type { Scene } from './scenes.ts';
 
 type Reading = [
@@ -169,6 +174,13 @@ export function batteryCheckIn(now: Date, { catsAreIll }: Scene): BoxCheckIn {
     scale_kg: 5.19,
     box_g: 1700,
     lid_g: 460,
+    measured_box_g: 1703,
+    wobble_g: 1.1,
+    litter_added_g: 620,
+    base_unstable: false,
+    auto_box_weight: true,
+    auto_full_litter: false,
+    chip_temp_c: chipTemperatureAt(now),
     set_id: null,
     set_result: null,
     clean_id: null,

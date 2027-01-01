@@ -48,18 +48,6 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
 
   return (
     <div className={cn('date-navigation', className)}>
-      {!isToday && (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon
-          onClick={onReset}
-          title={t('overview.today')}
-          className={'date-navigation-today-btn'}
-        >
-          <RotateCcw size={16} />
-        </Button>
-      )}
       <Button
         variant="ghost"
         size="sm"
@@ -85,6 +73,17 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
         aria-label={nextLabel}
       >
         <ChevronRight size={20} />
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon
+        onClick={onReset}
+        disabled={isToday}
+        title={t('overview.today')}
+        aria-label={t('overview.today')}
+      >
+        <RotateCcw size={16} />
       </Button>
     </div>
   );

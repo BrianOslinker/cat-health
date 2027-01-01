@@ -14,6 +14,8 @@ export const BatteryPointSchema = Type.Object({
   at: Timestamp,
   volts: Type.Number(),
   percent: Type.Union([Type.Number(), Type.Null()]),
+  /** How warm the box's chip was as it woke; null when it didn't say. */
+  chipTempC: Type.Union([Type.Number(), Type.Null()]),
 });
 export type BatteryPointDTO = Static<typeof BatteryPointSchema>;
 

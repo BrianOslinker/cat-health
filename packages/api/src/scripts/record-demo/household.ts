@@ -442,6 +442,15 @@ export const batteryAt = (daysAgo: number) => {
   return { percent, volts: 3.45 + (percent / 100) * 0.7 };
 };
 
+/** The chip runs warmer than the room, which is warmest in the evening. */
+export function chipTemperatureAt(at: Date): number {
+  const hours = at.getTime() / 3_600_000;
+  const ofDay = Math.cos(((hours - 18) / 24) * 2 * Math.PI) * 1.8;
+  const weather = Math.sin(hours / 70) * 1.2;
+  const wobble = (pseudoRand(Math.floor(hours)) - 0.5) * 0.8;
+  return Math.round((25.5 + ofDay + weather + wobble) * 10) / 10;
+}
+
 /** What the box counts while it sleeps: a check of the scale every 2.5 s. */
 export const WAKE_TOTALS = {
   hours: BATTERY_DAYS * 24,
@@ -483,6 +492,7 @@ async function fillBatteryHistory(
       warm_g: null,
       cold_offset_g: null,
       rate: 0,
+      chip_temp_c: chipTemperatureAt(new Date(atMs)),
     };
   });
   for (let i = 0; i < rows.length; i += 50) {

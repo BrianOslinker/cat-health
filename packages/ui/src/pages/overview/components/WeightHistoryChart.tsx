@@ -61,20 +61,22 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
   const [readAt, setReadAt] = React.useState<number | null>(null);
 
   const daily = byDay(weighIns)
-    .flatMap(({ date, weighIns: day }, index, all) => {
+    .flatMap(({ date, weighIns: day }) => {
       const middle = middleOf(day);
       if (!middle) return [];
-      /* The oldest day stands at its first weigh-in, or the line would start
-         after that day's other dots. */
-      const isOldest = index === all.length - 1;
-      const at = Date.parse(day[isOldest ? day.length - 1 : 0].timestamp);
-      return [{ date, at, value: middle.grams, box: middle.box }];
+      return [{ date, at: middle.at, value: middle.grams, box: middle.box }];
     })
     .reverse();
-  const first = daily[0].at;
+  const first = Date.parse(weighIns[weighIns.length - 1].timestamp);
+  const last = Date.parse(weighIns[0].timestamp);
+  /* Level out to the oldest and newest dots, which the days' middles can miss. */
+  const line: TimePoint[] = [...daily];
+  if (first < daily[0].at) line.unshift({ ...daily[0], at: first });
+  const newestDay = daily[daily.length - 1];
+  if (last > newestDay.at) line.push({ ...newestDay, at: last });
   const from =
     days === undefined ? Math.min(first, now - DAY_MS) : now - days * DAY_MS;
-  const to = Math.max(now, daily[daily.length - 1].at);
+  const to = Math.max(now, last);
   const ticks = weightTicks([
     ...weighIns.map((weighIn) => weighIn.weight_g),
     ...(goalG === null ? [] : [goalG]),
@@ -115,7 +117,7 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
     <div className={cn('weight-history-chart', densityOf(to - from))}>
       <p className="weight-history-chart-reading">{reading}</p>
       <TimeLineChart
-        points={daily}
+        points={line}
         from={from}
         to={to}
         ticks={ticks}
@@ -125,7 +127,7 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
             from: edge(first),
             to: edge(to),
             first: formatWeight(daily[0].value),
-            last: formatWeight(daily[daily.length - 1].value),
+            last: formatWeight(newestDay.value),
           }),
           goalLabel,
         ]
@@ -152,6 +154,7 @@ const WeightHistoryChart: React.FC<WeightHistoryChartProps> = ({
           <TimeLineLevel value={goalG} label={goalLabel} />
         )}
         <TimeLineReader
+          points={daily}
           at={readAt}
           onRead={setReadAt}
           label={t('weight_page.reading')}

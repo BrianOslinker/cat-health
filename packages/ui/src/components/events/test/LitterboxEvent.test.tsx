@@ -32,6 +32,7 @@ const MOVEMENT: GetEventListItemDTO = {
     below_cat_weight: true,
   },
   human_reviewed: false,
+  attention: [],
   note: null,
   note_updated_at: null,
 };

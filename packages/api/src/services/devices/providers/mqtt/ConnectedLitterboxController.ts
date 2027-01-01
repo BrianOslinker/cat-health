@@ -173,6 +173,4 @@ export class ConnectedLitterboxController extends MqttBoxController {
       ...super.readingsIn(checkIn),
     ];
   }
-
-  protected keepCheckIn(): void {}
 }

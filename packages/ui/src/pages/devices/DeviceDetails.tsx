@@ -187,7 +187,7 @@ const DeviceDetails: React.FC = () => {
         )}
         {visibleTabs.includes('history') && (
           <TabsContent value="history">
-            <DeviceTimeline deviceId={device.id} />
+            <DeviceTimeline device={device} />
           </TabsContent>
         )}
         {visibleTabs.includes('camera') && (

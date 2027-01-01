@@ -35,6 +35,7 @@ import {
 import { signalStrengthText } from '@/lib/signalQuality';
 import { cn } from '@/lib/utils';
 import { BatteryHistoryCard } from '../BatteryHistoryCard';
+import { ChipTemperatureChart } from './ChipTemperatureChart';
 import { CleanCorrections } from './CleanCorrections';
 import { LastVisitCard } from './LastVisitCard';
 import { LitterboxStatusLine } from './LitterboxStatusLine';
@@ -233,6 +234,7 @@ export const LitterboxPage: React.FC<LitterboxPageProps> = ({
             </Fold>
             <Fold title={t('devices.litterbox_page.technical')}>
               <LabelValueRows rows={[...boxRows, ...deviceRows]} />
+              {hasBattery && <ChipTemperatureChart deviceId={device.id} />}
             </Fold>
             {sensorRows.length > 0 && (
               <Fold title={t('devices.litterbox_page.sensors')}>

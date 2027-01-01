@@ -38,6 +38,8 @@ export function TimeLineMarks({ times, icon }: TimeLineMarksProps) {
 }
 
 interface TimeLineReaderProps {
+  /** What can be picked, oldest first; the line's own points when left out. */
+  points?: readonly TimePoint[];
   /** The time of the point being read, or null. */
   at: number | null;
   onRead: (at: number | null) => void;
@@ -53,13 +55,16 @@ interface TimeLineReaderProps {
  * stays. The arrow keys step from point to point.
  */
 export function TimeLineReader({
+  points: pickable,
   at,
   onRead,
   label,
   valueText,
   color,
 }: TimeLineReaderProps) {
-  const { points, from, to, leftOf, bottomOf } = useTimeLineScale();
+  const scale = useTimeLineScale();
+  const { from, to, leftOf, bottomOf } = scale;
+  const points = pickable ?? scale.points;
   const last = points.length - 1;
   const index = points.findIndex((point) => point.at === at);
   const picked = points.at(index === -1 ? points.length : index);

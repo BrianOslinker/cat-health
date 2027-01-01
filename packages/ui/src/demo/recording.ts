@@ -1,4 +1,8 @@
-import type { GetEventListItemDTO, GetEventsResponseDTO } from 'shared';
+import type {
+  GetEventListItemDTO,
+  GetEventsResponseDTO,
+  GetFirstEventResponseDTO,
+} from 'shared';
 
 /** What `record-demo` saved from the real server. */
 export interface Recording {
@@ -39,6 +43,9 @@ export async function answerGet(
 ): Promise<DemoAnswer> {
   if (path === '/events') {
     return { status: 200, data: listEvents(await files.events(), params) };
+  }
+  if (path === '/events/first') {
+    return { status: 200, data: firstEvent(await files.events(), params) };
   }
   if (/^\/events\/\d+\/media$/.test(path)) return { status: 200, data: [] };
 
@@ -87,16 +94,44 @@ export function listEvents(
   events: readonly GetEventListItemDTO[],
   params: Readonly<Record<string, unknown>>,
 ): GetEventsResponseDTO {
-  const { limit: asked, offset: skipped, startTime, endTime } = params;
+  const { limit: asked, offset: skipped } = params;
   const limit = typeof asked === 'number' ? asked : 100;
   const offset = typeof skipped === 'number' ? skipped : 0;
+  const matching = matchingEvents(events, params);
+  const data = matching.slice(offset, offset + limit);
+  return {
+    data,
+    total: matching.length,
+    limit,
+    offset,
+    hasMore: offset + data.length < matching.length,
+  };
+}
+
+/** `GET /events/first` over the saved events. */
+export function firstEvent(
+  events: readonly GetEventListItemDTO[],
+  params: Readonly<Record<string, unknown>>,
+): GetFirstEventResponseDTO {
+  const matching = matchingEvents(events, params);
+  const first = params.order === 'asc' ? matching.at(-1) : matching.at(0);
+  return { timestamp: first?.timestamp ?? null };
+}
+
+function matchingEvents(
+  events: readonly GetEventListItemDTO[],
+  params: Readonly<Record<string, unknown>>,
+): GetEventListItemDTO[] {
+  const { startTime, endTime } = params;
   const isWanted = (name: string, value: unknown) =>
     params[name] === undefined || params[name] === value;
 
-  const matching = events.filter(
+  return events.filter(
     (event) =>
       (params.includeChildren === true || event.parent_event_id == null) &&
-      isWanted('pet_id', event.pet_id) &&
+      (isWanted('pet_id', event.pet_id) ||
+        (params.needs_attention === true && event.caused_by === 'unknown')) &&
+      isWanted('needs_attention', event.attention.length > 0) &&
       isWanted('device_id', event.device_id) &&
       isWanted('human_reviewed', event.human_reviewed) &&
       isWanted('scale_movement', isMovement(event)) &&
@@ -106,14 +141,6 @@ export function listEvents(
       (endTime === undefined ||
         Date.parse(event.timestamp) <= Date.parse(String(endTime))),
   );
-  const data = matching.slice(offset, offset + limit);
-  return {
-    data,
-    total: matching.length,
-    limit,
-    offset,
-    hasMore: offset + data.length < matching.length,
-  };
 }
 
 function isMovement({ caused_by, data }: GetEventListItemDTO): boolean {
